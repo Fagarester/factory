@@ -5,13 +5,22 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId 'com.factorynative'
+        // A separate app next to FNative (com.factorynative): its own name, settings and folder in Download; the game
+        // folder may be the same. Back to FNative: these three lines.
+        applicationId 'com.factorynative.refactor'
+        resValue 'string', 'app_name', 'FNative Рефакторинг'
+        buildConfigField 'String', 'WORK_DIR', '"Download/FNativeRefactor"'
         minSdk 29
         // 29 + requestLegacyExternalStorage: the game folder is read from shared storage
         targetSdk 29
-        versionCode 206
-        versionName '0.206-native-test'
+        versionCode 207
+        versionName '0.207-refactor'
         ndk { abiFilters 'arm64-v8a' }
+    }
+
+    buildFeatures {
+        buildConfig true
+        resValues true
     }
 
     // Own release key (not the public Android debug key, which Play Protect

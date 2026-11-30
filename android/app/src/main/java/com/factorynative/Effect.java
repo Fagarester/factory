@@ -1,5 +1,7 @@
 package com.factorynative;
 
+import static com.factorynative.KeyStyles.*;
+import com.factorynative.KeyStyles.KeyStyle;
 import android.graphics.Color;
 import java.io.File;
 import android.os.Bundle;

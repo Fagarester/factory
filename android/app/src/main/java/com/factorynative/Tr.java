@@ -51,9 +51,16 @@ final class Tr {
 
     /** The text in the phone's language (source text in Russian). */
     static String t(String source) {
-        if (russian || lang == null || source == null) return source;
+        if (russian || lang == null || source == null) return workDir(source);
         String s = lang.get(source);
         if (s == null && lang != english) s = english.get(source);
-        return s != null ? s : source;
+        return workDir(s != null ? s : source);
     }
+
+    /** Texts name the app's folder as "Download/FactorioNative" (in every language): this build's folder instead. */
+    private static String workDir(String s) {
+        return s != null && s.contains(OLD_DIR) ? s.replace(OLD_DIR, BuildConfig.WORK_DIR) : s;
+    }
+
+    private static final String OLD_DIR = "Download/FactorioNative";
 }
