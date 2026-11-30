@@ -5,16 +5,15 @@ android {
     compileSdk 36
 
     defaultConfig {
-        // A separate app next to FNative (com.factorynative): its own name, settings and folder in Download; the game
-        // folder may be the same. Back to FNative: these three lines.
-        applicationId 'com.factorynative.refactor'
-        resValue 'string', 'app_name', 'FNative Рефакторинг'
-        buildConfigField 'String', 'WORK_DIR', '"Download/FNativeRefactor"'
+        // A separate test app next to FNative: change these three lines (package, name, folder in Download).
+        applicationId 'com.factorynative'
+        resValue 'string', 'app_name', 'FNative'
+        buildConfigField 'String', 'WORK_DIR', '"Download/FactorioNative"'
         minSdk 29
         // 29 + requestLegacyExternalStorage: the game folder is read from shared storage
         targetSdk 29
         versionCode 207
-        versionName '0.207-refactor'
+        versionName '0.207-native-test'
         ndk { abiFilters 'arm64-v8a' }
     }
 

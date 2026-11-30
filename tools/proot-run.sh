@@ -7,7 +7,7 @@ T=${1:?seconds}
 shift
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 D=${FNR_DIR:-/tmp/fnr}
-B=/data/data/com.termux/cache/fn-refactor
+B=/data/data/com.termux/cache/fn-run
 GAME=${GAME:-/root/factorio-test/game/bin/arm64/factorio}
 mkdir -p "$B" "$D/write"
 cp "$ROOT/out/fnative" "$ROOT/out/libfnsdl.so" "$ROOT/work/sdl3-host/libSDL3.so.0" "$B/"

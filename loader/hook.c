@@ -8,6 +8,7 @@
 // During loading the image and the trampolines are writable. Afterwards (libfnsdl's redirects, while game threads
 // already run) the pages are made writable AND stay executable for the write: a moment of "not executable" crashed
 // any thread running code on the same page.
+#include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
@@ -224,4 +225,13 @@ __attribute__((visibility("default"))) int fn_game_poke(void *at, void *value) {
   if (mprotect(a, n, PROT_READ | PROT_WRITE)) return -1;
   __atomic_store_n((void **)at, value, __ATOMIC_RELEASE);
   return mprotect(a, n, PROT_READ);
+}
+
+// "symbol+0x1c" for an address inside the game (diagnostics: libfnsdl's call chains), else 0.
+__attribute__((visibility("default"))) int fn_game_describe(const void *pc, char *out, size_t n) {
+  const Elf64_Sym *s = fn_symbol_at(&fn_img, (uintptr_t)pc);
+  if (!s) return 0;
+  snprintf(out, n, "%s+0x%lx", fn_img.strtab + s->st_name,
+           (unsigned long)((uintptr_t)pc - (uintptr_t)fn_img.base - s->st_value));
+  return 1;
 }

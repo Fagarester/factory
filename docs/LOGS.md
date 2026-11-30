@@ -2,7 +2,7 @@
 
 All logs are off by default: nothing is written and nothing is slowed down. The test screen (hold the app icon →
 "Тесты" → "Журналы") switches them on; every later start of the game uses the choice. Files go to the app's folder,
-`Download/FNativeRefactor` in the refactor build (`BuildConfig.WORK_DIR`).
+`Download/FactorioNative` (`BuildConfig.WORK_DIR`).
 
 ## Native logs: `fnative.log`
 
