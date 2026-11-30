@@ -1,4 +1,14 @@
-# Factorio native — ветка refactor (/root/factorio-native-refactor), 2026-11-30
+# Factorio native — рефакторинг перенесён в основу (master), 2026-11-30
+
+Перенос 2026-11-30 (команда пользователя «доволен, делай перенос в основу»): ветка refactor влита в master
+fast-forward (a6ba621 → 19cd82d). Приложению возвращено FNative: com.factorynative, «FNative», Download/FactorioNative
+(android/app/build.gradle, три строки). Удалены случайно закоммиченные javac.*.args. Не опубликовано (GitHub — по команде).
+APK: out/FNative-0.207-native-test.apk (versionCode 207, подпись = 0.206, копия в Download). Проверено в proot:
+сборка, GLES и nvk до главного меню (GLES ≈59 FPS). Замечено: nvk в proot при выходе по SIGINT пишет «Received second
+SIGINT, terminating immediately» (GLES — нормальный Goodbye); причина не выяснена. Копия /root/factorio-native-refactor
+остаётся как была (ветка refactor, приложение com.factorynative.refactor).
+
+## Рефакторинг (история, было в /root/factorio-native-refactor)
 
 Отдельная копия проекта для полного рефакторинга (просьба пользователя 2026-11-30): «полный рефакторинг и
 реструктуризация, чистка от мусора, упор в производительность; правильный и читабельный код; отдельное приложение с
