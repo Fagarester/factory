@@ -335,6 +335,7 @@ public class GameActivity extends SDLActivity {
     final QuickBarPanel qb = new QuickBarPanel(this);
     final GraphicsPage graphics = new GraphicsPage(this);
     final GameFilesSection files = new GameFilesSection(this);
+    final StylePicker picker = new StylePicker(this);
     private Hud hud;
     private Benchmark bench;
 
@@ -885,15 +886,15 @@ public class GameActivity extends SDLActivity {
     private final java.util.List<TextView> styledKeys = new java.util.ArrayList<>();
     private View modeGroup;
     Stick stickView;
-    private android.widget.CheckBox[] styleBoxes;
+    android.widget.CheckBox[] styleBoxes;
     private View stylePanel;
 
     /** Key / panel background: gradient with an edge, effect, bevel lines. */
-    private android.graphics.drawable.Drawable background(KeyStyle s, boolean pressed, boolean panel) {
+    android.graphics.drawable.Drawable background(KeyStyle s, boolean pressed, boolean panel) {
         return background(s, pressed, panel, true);
     }
 
-    private android.graphics.drawable.Drawable background(KeyStyle s, boolean pressed, boolean panel, boolean round) {
+    android.graphics.drawable.Drawable background(KeyStyle s, boolean pressed, boolean panel, boolean round) {
         if (round && s.circle && !panel) return new CircleBg(this, s, pressed);
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
@@ -929,7 +930,7 @@ public class GameActivity extends SDLActivity {
         return l;
     }
 
-    private void styleText(TextView t, KeyStyle s, int color, boolean shadow) {
+    void styleText(TextView t, KeyStyle s, int color, boolean shadow) {
         t.setTextColor(color);
         t.setTypeface(s.mono ? android.graphics.Typeface.MONOSPACE : android.graphics.Typeface.DEFAULT,
                 s.bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
@@ -938,7 +939,7 @@ public class GameActivity extends SDLActivity {
     }
 
     /** Draws a key in style s: background, label, and in icon styles an icon over a small label. */
-    private void paintKeyAs(TextView t, KeyStyle s, boolean pressed) {
+    void paintKeyAs(TextView t, KeyStyle s, boolean pressed) {
         t.setBackground(background(s, pressed, false));
         // the key's own label is kept in the content description (the text may be CAPS or empty)
         if (t.getContentDescription() == null) t.setContentDescription(t.getText());
@@ -976,7 +977,7 @@ public class GameActivity extends SDLActivity {
         tintGroup(g);
     }
 
-    private void tintGroup(android.view.ViewGroup g) {
+    void tintGroup(android.view.ViewGroup g) {
         for (int k = 0; k < g.getChildCount(); k++) {
             View c = g.getChildAt(k);
             if ("preview".equals(c.getTag()) || "tab".equals(c.getTag())) continue;  // previews and tabs keep their own look
@@ -987,13 +988,13 @@ public class GameActivity extends SDLActivity {
         }
     }
 
-    private void applyStyle(int i) {
+    void applyStyle(int i) {
         style = STYLES[Math.max(0, Math.min(STYLES.length - 1, i))];
         getSharedPreferences("game", MODE_PRIVATE).edit().putString("keyStyleName", style.name).apply();
         for (TextView t : styledKeys) paintKey(t, Boolean.TRUE.equals(t.getTag()));
         if (modeGroup != null) paintPanel((android.view.ViewGroup) modeGroup);
         if (stylePanel != null) paintPanel((android.view.ViewGroup) stylePanel);
-        paintTabs();
+        picker.paintTabs();
         paintMenuTabs();
         if (stylePanel != null && stylePanel.getBackground() != null) stylePanel.getBackground().setAlpha(225);  // see-through
         applySkin();
@@ -1001,138 +1002,6 @@ public class GameActivity extends SDLActivity {
         if (wheelPopup != null) wheelPopup.invalidate();
     }
 
-    private int pickerTab;
-    private TextView[] tabViews;
-
-    private void paintTabs() {
-        if (tabViews == null) return;
-        for (int t = 0; t < tabViews.length; t++) {
-            boolean on = t == pickerTab;
-            if (skinned()) skinTab(tabViews[t], on);
-            else {
-                tabViews[t].setBackground(background(style, on, false, false));
-                styleText(tabViews[t], style, on ? style.pText : style.text, !on);
-            }
-        }
-    }
-
-    /**
-     * The gear menu's "Темы" page: a row of tabs (scrolls left/right), and the
-     * styles of the chosen tab (scrolls up/down): checkbox with the name and a
-     * sample key in that style. Only one style is on. A sideways swipe over the
-     * list goes to the next / previous tab.
-     */
-    private View stylePicker() {
-        android.content.SharedPreferences prefs = getSharedPreferences("game", MODE_PRIVATE);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-
-        android.widget.HorizontalScrollView tabScroll = new android.widget.HorizontalScrollView(this);
-        tabScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout tabRow = new LinearLayout(this);
-        tabRow.setOrientation(LinearLayout.HORIZONTAL);
-        tabViews = new TextView[TABS.length];
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        android.widget.ScrollView[] scrollRef = new android.widget.ScrollView[1];
-        styleBoxes = new android.widget.CheckBox[STYLES.length];
-
-        java.util.function.IntConsumer showTab = new java.util.function.IntConsumer() {
-            @Override
-            public void accept(int t) {
-                pickerTab = (t + TABS.length) % TABS.length;
-                prefs.edit().putInt("keyStyleTab", pickerTab).apply();
-                paintTabs();
-                View tv = tabViews[pickerTab];
-                tabScroll.post(() -> tabScroll.smoothScrollTo(Math.max(0, tv.getLeft() - dp(24)), 0));
-                list.removeAllViews();
-                java.util.Arrays.fill(styleBoxes, null);
-                int chosenRow = -1;
-                for (int k = 1; k < TABS[pickerTab].length; k++) {
-                    final int n = styleIndex(TABS[pickerTab][k]);
-                    LinearLayout row = new LinearLayout(GameActivity.this);
-                    row.setOrientation(LinearLayout.HORIZONTAL);
-                    row.setGravity(Gravity.CENTER_VERTICAL);
-                    android.widget.CheckBox b = new android.widget.CheckBox(GameActivity.this);
-                    b.setText(Tr.t(STYLES[n].name));
-                    b.setTextSize(13);
-                    b.setChecked(STYLES[n] == style);
-                    if (STYLES[n] == style) chosenRow = k - 1;
-                    View.OnClickListener pick = v -> {
-                        for (android.widget.CheckBox o : styleBoxes) if (o != null) o.setChecked(o == styleBoxes[n]);  // a tap on the current one keeps it on
-                        applyStyle(n);
-                    };
-                    b.setOnClickListener(pick);
-                    styleBoxes[n] = b;
-                    row.addView(b, new LinearLayout.LayoutParams(dp(150), dp(40)));
-                    TextView sample = new TextView(GameActivity.this);
-                    sample.setTag("preview");
-                    sample.setText("R");
-                    sample.setGravity(Gravity.CENTER);
-                    paintKeyAs(sample, STYLES[n], false);
-                    sample.setOnClickListener(pick);
-                    LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(48), dp(36));
-                    sp.setMargins(dp(4), dp(2), dp(2), dp(2));
-                    row.addView(sample, sp);
-                    list.addView(row);
-                }
-                tintGroup(list);
-                if (skinned()) skin.skin(list);
-                final int rowIndex = chosenRow;
-                android.widget.ScrollView scroll = scrollRef[0];
-                scroll.post(() -> {  // show the chosen style, else the top
-                    View r = rowIndex >= 0 ? list.getChildAt(rowIndex) : null;
-                    scroll.scrollTo(0, r != null ? Math.max(0, r.getTop() - scroll.getHeight() / 3) : 0);
-                });
-            }
-        };
-
-        for (int t = 0; t < TABS.length; t++) {
-            final int n = t;
-            TextView tv = new TextView(this);
-            tv.setTag("tab");
-            tv.setText(Tr.t(TABS[t][0]));
-            tv.setTextSize(13);
-            tv.setGravity(Gravity.CENTER);
-            tv.setPadding(dp(10), 0, dp(10), 0);
-            tv.setOnClickListener(v -> showTab.accept(n));
-            tabViews[t] = tv;
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34));
-            tp.setMargins(dp(2), dp(2), dp(2), dp(4));
-            tabRow.addView(tv, tp);
-        }
-        tabScroll.addView(tabRow);
-        box.addView(tabScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-
-        // sideways swipe over the list = next / previous tab; up/down still scrolls
-        android.view.GestureDetector swipe = new android.view.GestureDetector(this, new android.view.GestureDetector.SimpleOnGestureListener() {
-            @Override
-            public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
-                if (a == null || Math.abs(vx) < dp(400) || Math.abs(vx) < Math.abs(vy) * 1.5f) return false;
-                showTab.accept(pickerTab + (vx < 0 ? 1 : -1));
-                return true;
-            }
-        });
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this) {
-            @Override
-            public boolean dispatchTouchEvent(MotionEvent e) {
-                if (swipe.onTouchEvent(e)) {  // a swipe is not a tap on the row under the finger
-                    MotionEvent c = MotionEvent.obtain(e);
-                    c.setAction(MotionEvent.ACTION_CANCEL);
-                    super.dispatchTouchEvent(c);
-                    c.recycle();
-                    return true;
-                }
-                return super.dispatchTouchEvent(e);
-            }
-        };
-        scroll.setScrollbarFadingEnabled(false);
-        scrollRef[0] = scroll;
-        scroll.addView(list);
-        box.addView(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        showTab.accept(prefs.getInt("keyStyleTab", tabOf(style.name)));
-        return box;
-    }
 
     // ---- the gear (bottom-right corner) and its menu over the on-screen keys:
     // Управление (touch / cursor), Темы (key styles), Производительность (HUD), Графика, Сеть (NetPage), Чат (NetChat).
@@ -1303,17 +1172,17 @@ public class GameActivity extends SDLActivity {
     }
 
     // ---- the "Factorio" theme: the menu in the game's own look (FactorioSkin, the game's sprites and fonts)
-    private FactorioSkin skin;
+    FactorioSkin skin;
     private View menuTabRow, menuTitleRow, menuGrip, menuCloseMark, menuPagesBox, menuHead;
     private TextView menuTitle;
     private android.widget.ImageView menuCloseBtn;
     boolean skinOn;
 
-    private boolean skinned() {
+    boolean skinned() {
         return skinOn && skin != null;
     }
 
-    private void skinTab(TextView t, boolean on) {
+    void skinTab(TextView t, boolean on) {
         t.setBackground(skin.tab(on));
         t.setTypeface(skin.semibold);
         t.setTextColor(on ? FactorioSkin.CAPTION : 0xFF000000);
@@ -1352,7 +1221,7 @@ public class GameActivity extends SDLActivity {
             if (stylePanel != null) paintPanel((android.view.ViewGroup) stylePanel);
             if (stylePanel != null && stylePanel.getBackground() != null) stylePanel.getBackground().setAlpha(225);
         }
-        paintTabs();
+        picker.paintTabs();
         paintMenuTabs();
     }
 
@@ -1652,7 +1521,7 @@ public class GameActivity extends SDLActivity {
         menuPages[0] = controlsScroll;
 
         // Темы: the key styles
-        menuPages[1] = stylePicker();
+        menuPages[1] = picker.stylePicker();
 
         // Производительность: the HUD and its panels
         LinearLayout perf = new LinearLayout(this);
