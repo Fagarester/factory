@@ -1,0 +1,161 @@
+package com.factorynative;
+
+import static com.factorynative.KeyStyles.*;
+import com.factorynative.KeyStyles.KeyStyle;
+import android.graphics.Color;
+import java.io.File;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.RelativeLayout;
+import android.widget.TextView;
+import org.libsdl.app.SDLActivity;
+
+/** The quick bar panel (Ctrl swiped right): the game's two visible quick bar rows with the items' icons, read from the game's memory (libfnative quickbar.c). A tap on a slot picks it (row 1: keys 1…0, row 2: Ctrl + 1…0, which the launcher binds when the player has not); a tap beside the panel closes it. */
+final class QuickBarPanel {
+    private final GameActivity a;
+
+    QuickBarPanel(GameActivity a) {
+        this.a = a;
+    }
+
+    // ---- the quick bar panel (Ctrl swiped right): the game's two visible quick bar rows with the items' icons,
+    // read from the game's memory (libfnative quickbar.c). A tap on a slot picks it (row 1: keys 1…0, row 2:
+    // Ctrl + 1…0, which the launcher binds when the player has not); a tap beside the panel closes it.
+
+    View qbLayer, qbPanel;
+    private final android.widget.ImageView[] qbIcons = new android.widget.ImageView[20];
+    private final TextView[] qbNames = new TextView[20];
+    private final java.util.Map<String, android.graphics.Bitmap> qbIconCache = new java.util.HashMap<>();
+
+    /** The item's icon from the game's files (first mip level, 64 x 64), or null. */
+    android.graphics.Bitmap itemIcon(String name) {
+        if (qbIconCache.containsKey(name)) return qbIconCache.get(name);
+        android.graphics.Bitmap icon = null;
+        File game = a.gameDir();
+        if (game != null) for (String mod : new String[] {"base", "space-age", "quality", "elevated-rails", "core"}) {
+            File f = new File(game, "data/" + mod + "/graphics/icons/" + name + ".png");
+            if (!f.isFile()) continue;
+            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getPath());
+            if (b != null) {
+                int side = Math.min(b.getWidth(), b.getHeight());
+                icon = side < b.getWidth() || side < b.getHeight() ? android.graphics.Bitmap.createBitmap(b, 0, 0, side, side) : b;
+            }
+            break;
+        }
+        qbIconCache.put(name, icon);
+        return icon;
+    }
+
+    private android.graphics.drawable.Drawable qbSlotBackground() {
+        // like the game's slots: dark, a little sunk (darker top edge)
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF262626, 0xFF3A3A3A});
+        g.setCornerRadius(a.dp(2f));
+        g.setStroke(a.dp(1), 0xFF141414);
+        return g;
+    }
+
+    void addQuickBarPanel(FrameLayout overlay) {
+        FrameLayout layer = new FrameLayout(a);
+        layer.setClickable(true);  // a tap beside the panel closes it, the game gets nothing
+        layer.setOnClickListener(v -> closeQuickBar());
+        layer.setVisibility(View.GONE);
+
+        LinearLayout panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setClickable(true);
+        android.graphics.drawable.GradientDrawable frame = new android.graphics.drawable.GradientDrawable();
+        frame.setColor(0xF0313031);  // the game's frame
+        frame.setCornerRadius(a.dp(4f));
+        frame.setStroke(a.dp(1), 0xFF0E0E0E);
+        panel.setBackground(frame);
+        panel.setPadding(a.dp(6), a.dp(6), a.dp(6), a.dp(6));
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int i = 0; i < 10; i++) {
+                final int n = r * 10 + i;
+                FrameLayout slot = new FrameLayout(a);
+                slot.setBackground(qbSlotBackground());
+                slot.setOnClickListener(v -> pickQuickBarSlot(n));
+                android.widget.ImageView icon = new android.widget.ImageView(a);
+                icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                icon.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+                slot.addView(icon, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                TextView name = new TextView(a);  // no icon file: the item's name, small
+                name.setTextColor(0xFFE0E0E0);
+                name.setTextSize(7);
+                name.setGravity(Gravity.CENTER);
+                name.setMaxLines(3);
+                slot.addView(name, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                TextView key = new TextView(a);  // the slot's key, as on the game's bar
+                key.setText(String.valueOf((i + 1) % 10));
+                key.setTextColor(0xB0FFFFFF);
+                key.setTextSize(8);
+                key.setPadding(a.dp(2), 0, 0, 0);
+                slot.addView(key, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+                qbIcons[n] = icon;
+                qbNames[n] = name;
+                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(a.dp(40), a.dp(40));
+                sp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
+                row.addView(slot, sp);
+            }
+            panel.addView(row);
+        }
+        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        pp.setMargins(0, 0, 0, a.dp(2));  // bottom centre, over the game's own quick bar
+        layer.addView(panel, pp);
+        overlay.addView(layer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        qbLayer = layer;
+        qbPanel = panel;
+    }
+
+    void openQuickBar() {
+        String[] names = null;
+        try {
+            names = a.nativeQuickBar();
+        } catch (UnsatisfiedLinkError e) {
+            // an older libfnative: empty slots
+        }
+        for (int i = 0; i < 20; i++) {
+            String n = names != null && i < names.length ? names[i] : "";
+            android.graphics.Bitmap b = n.isEmpty() ? null : itemIcon(n);
+            qbIcons[i].setImageBitmap(b);
+            qbNames[i].setText(b == null ? n.replace('-', ' ') : "");
+        }
+        qbLayer.setVisibility(View.VISIBLE);
+        qbPanel.animate().cancel();
+        qbPanel.setAlpha(0f);
+        qbPanel.post(() -> {
+            qbPanel.setTranslationX(0);
+            qbPanel.setTranslationY(qbPanel.getHeight() + a.dp(8));  // up from below the screen's edge
+            qbPanel.setAlpha(1f);
+            qbPanel.animate().translationY(0).setDuration(220)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        });
+    }
+
+    private void closeQuickBar() {
+        qbPanel.animate().cancel();
+        qbPanel.animate().translationY(qbPanel.getHeight() + a.dp(8)).setDuration(180)
+                .withEndAction(() -> qbLayer.setVisibility(View.GONE)).start();
+    }
+
+    /** Slot n (0..19): row 1 = keys 1…0, row 2 = Ctrl + 1…0; then the panel closes. */
+    private void pickQuickBarSlot(int n) {
+        int i = n % 10, key = i == 9 ? KeyEvent.KEYCODE_0 : KeyEvent.KEYCODE_1 + i;
+        boolean second = n >= 10;
+        if (second) SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_CTRL_LEFT);
+        SDLActivity.onNativeKeyDown(key);
+        SDLActivity.onNativeKeyUp(key);
+        if (second) SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_CTRL_LEFT);
+        closeQuickBar();
+    }
+
+}

@@ -265,7 +265,7 @@ final class Tutorial extends FrameLayout {
                 // no game memory reader: empty slots
             }
             for (int k = 0; k < 20; k++)
-                demoIcons[k] = names != null && k < names.length && !names[k].isEmpty() ? act.itemIcon(names[k]) : null;
+                demoIcons[k] = names != null && k < names.length && !names[k].isEmpty() ? act.qb.itemIcon(names[k]) : null;
         }
         post(this::placeCard);
         invalidate();

@@ -332,6 +332,7 @@ public class GameActivity extends SDLActivity {
     }
     final android.os.Handler hudHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private DeviceStats dev;
+    final QuickBarPanel qb = new QuickBarPanel(this);
     private Hud hud;
     private Benchmark bench;
 
@@ -371,7 +372,7 @@ public class GameActivity extends SDLActivity {
     private int keyboardLift;           // pixels the picture is lifted now
 
     /** An overlay point's y on the (lifted) game picture. */
-    private float surfaceY(float overlayY) {
+    float surfaceY(float overlayY) {
         return mSurface != null ? overlayY - mSurface.getTranslationY() : overlayY;
     }
 
@@ -396,7 +397,7 @@ public class GameActivity extends SDLActivity {
      * bottom edge lifts the picture (at most until the game's bottom shows), up at the top edge lowers it again.
      * The cursor never goes under the keyboard.
      */
-    private void cameraFollowCursor() {
+    void cameraFollowCursor() {
         if (mSurface == null || curY < 0) return;
         int kb = keyboardHeight();
         if (kb <= 0) return;
@@ -534,7 +535,7 @@ public class GameActivity extends SDLActivity {
     }
 
     /** Whether the screen keyboard is on screen (the window's IME insets; SDL's text field focused as a fallback). */
-    private boolean keyboardShown() {
+    boolean keyboardShown() {
         View decor = getWindow().getDecorView();
         if (android.os.Build.VERSION.SDK_INT >= 30 && decor.getRootWindowInsets() != null)
             return decor.getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime());
@@ -558,7 +559,7 @@ public class GameActivity extends SDLActivity {
     // where the mouse is, and every mouse event goes to the game with the picture's scale and lift (SDL's own
     // hover path did not scale: the game's cursor and clicks were apart). Our menus get the mouse as usual.
 
-    private MouseCursor mouseCursor;
+    MouseCursor mouseCursor;
 
     private static boolean isMouse(MotionEvent e) {
         return e.getPointerCount() > 0 && e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE;
@@ -567,7 +568,7 @@ public class GameActivity extends SDLActivity {
     /** Our own screens open (the mouse is for them then): the gear menu, the tutorial, the quick bar panel. */
     private boolean ourUiOpen() {
         return menuOpen() || (tutorial != null && tutorial.getVisibility() == View.VISIBLE)
-                || (qbLayer != null && qbLayer.getVisibility() == View.VISIBLE);
+                || (qb.qbLayer != null && qb.qbLayer.getVisibility() == View.VISIBLE);
     }
 
     private boolean onView(View v, float x, float y) {
@@ -586,7 +587,7 @@ public class GameActivity extends SDLActivity {
     // sensitivity (gear menu), the system pointer never shows. Clicks on our screens are handed to them as touches.
     private boolean mousePresent, uiPress;
     private long uncapturedSince;  // a mouse event without the capture: since when
-    private float mouseSens = 1.5f;  // the default sensitivity: 150 %
+    float mouseSens = 1.5f;  // the default sensitivity: 150 %
     private int mouseButtons2;
     private long uiDownTime;
 
@@ -890,47 +891,8 @@ public class GameActivity extends SDLActivity {
         return background(s, pressed, panel, true);
     }
 
-    /** Round key: the largest circle in the bounds, gradient fill, edge, light arc on top. */
-    private class CircleBg extends android.graphics.drawable.Drawable {
-        private final KeyStyle s;
-        private final boolean pressed;
-        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-
-        CircleBg(KeyStyle s, boolean pressed) { this.s = s; this.pressed = pressed; }
-
-        @Override
-        public void draw(android.graphics.Canvas c) {
-            android.graphics.Rect b = getBounds();
-            float cx = b.exactCenterX(), cy = b.exactCenterY(), sw = dp((float) s.strokeDp);
-            float r = Math.min(b.width(), b.height()) / 2f - sw / 2 - dp(0.5f);
-            p.setStyle(android.graphics.Paint.Style.FILL);
-            p.setColor(0x60000000);  // drop shadow
-            c.drawCircle(cx, cy + dp(1.5f), r, p);
-            p.setShader(new android.graphics.LinearGradient(0, cy - r, 0, cy + r,
-                    pressed ? s.pTop : s.top, pressed ? s.pBottom : s.bottom, android.graphics.Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, r, p);
-            p.setShader(null);
-            p.setStyle(android.graphics.Paint.Style.STROKE);
-            if (!pressed && s.highlight != 0) {
-                p.setColor(s.highlight);
-                p.setStrokeWidth(dp(1.2f));
-                float k = r - sw - dp(1.5f);
-                c.drawArc(cx - k, cy - k, cx + k, cy + k, 200, 140, false, p);
-            }
-            if (sw > 0) {
-                p.setColor(pressed ? s.pStroke : s.stroke);
-                p.setStrokeWidth(sw);
-                c.drawCircle(cx, cy, r, p);
-            }
-        }
-
-        @Override public void setAlpha(int a) {}
-        @Override public void setColorFilter(android.graphics.ColorFilter f) {}
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-    }
-
     private android.graphics.drawable.Drawable background(KeyStyle s, boolean pressed, boolean panel, boolean round) {
-        if (round && s.circle && !panel) return new CircleBg(s, pressed);
+        if (round && s.circle && !panel) return new CircleBg(this, s, pressed);
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                 panel ? new int[] {s.panelTop, s.panelBottom} : pressed ? new int[] {s.pTop, s.pBottom} : new int[] {s.top, s.bottom});
@@ -1176,6 +1138,18 @@ public class GameActivity extends SDLActivity {
     private View menuScrim, menuPanel;
     private final View[] menuPages = new View[6];
     private NetPage netPage;
+
+    org.libsdl.app.SDLSurface surface() {
+        return mSurface;
+    }
+
+    /** The game folder: args[0] is <game>/bin/arm64/factorio. */
+    File gameDir() {
+        String[] args = getArguments();
+        if (args.length == 0) return null;
+        File bin = new File(args[0]).getParentFile();
+        return bin != null && bin.getParentFile() != null ? bin.getParentFile().getParentFile() : null;
+    }
 
     NetPage netPage() {
         return netPage;
@@ -2404,104 +2378,6 @@ public class GameActivity extends SDLActivity {
 
     private RadialMenu radial;
 
-    /**
-     * The RMB ring: 8 round buttons around a centre (raw screen points in, overlay points drawn). The finger's
-     * direction picks one (none in the middle); beyond the ring the centre follows the finger on a leash.
-     */
-    private class RadialMenu extends View {
-        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
-                edge = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private float cx, cy;  // raw
-        private int sel = -1;
-        private float shown;  // 0..1, opening animation
-        private android.animation.ValueAnimator anim;
-
-        RadialMenu(android.content.Context c) {
-            super(c);
-            edge.setStyle(android.graphics.Paint.Style.STROKE);
-            setVisibility(GONE);
-        }
-
-        float ring() { return dp(78f); }
-
-        void open(float rawX, float rawY) {
-            cx = rawX;
-            cy = rawY;
-            sel = -1;
-            setVisibility(VISIBLE);
-            animateTo(1f, null);
-        }
-
-        void close() {
-            animateTo(0f, () -> setVisibility(GONE));
-        }
-
-        private void animateTo(float to, Runnable end) {
-            if (anim != null) anim.cancel();
-            anim = android.animation.ValueAnimator.ofFloat(shown, to);
-            anim.setDuration(to > shown ? 180 : 140);
-            anim.setInterpolator(to > shown ? new android.view.animation.OvershootInterpolator(1.3f)
-                    : new android.view.animation.AccelerateInterpolator());
-            anim.addUpdateListener(a -> {
-                shown = (float) a.getAnimatedValue();
-                invalidate();
-            });
-            if (end != null) anim.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(android.animation.Animator a) {
-                    if (shown == 0f) end.run();
-                }
-            });
-            anim.start();
-        }
-
-        void move(float rawX, float rawY) {
-            float dx = rawX - cx, dy = rawY - cy, len = (float) Math.hypot(dx, dy), leash = ring() + dp(30f);
-            if (len > leash) {  // pulled along, as the stick
-                cx += dx / len * (len - leash);
-                cy += dy / len * (len - leash);
-                dx = rawX - cx;
-                dy = rawY - cy;
-                len = leash;
-            }
-            int s = -1;
-            if (len > dp(30f)) {
-                double a = Math.toDegrees(Math.atan2(dx, -dy));  // 0 = up, clockwise
-                s = (int) Math.round(((a + 360) % 360) / 45.0) % 8;
-            }
-            sel = s;
-            invalidate();  // every move: the centre may have been pulled along
-        }
-
-        int selected() { return sel; }
-        float centreRawX() { return cx; }
-        float centreRawY() { return cy; }
-
-        @Override
-        protected void onDraw(android.graphics.Canvas c) {
-            if (shown <= 0f) return;
-            int[] at = new int[2];
-            getLocationOnScreen(at);
-            float ox = cx - at[0], oy = cy - at[1], r = ring() * shown, br = dp(24f) * Math.min(1f, shown);
-            int alpha = (int) (255 * Math.min(1f, shown));
-            // a faint disc behind the buttons
-            fill.setColor(0x40000000);
-            fill.setAlpha((int) (0x40 * Math.min(1f, shown)));
-            c.drawCircle(ox, oy, r + br + dp(6f), fill);
-            for (int i = 0; i < 8; i++) {
-                double a = Math.toRadians(i * 45 - 90);
-                float bx = ox + r * (float) Math.cos(a), by = oy + r * (float) Math.sin(a);
-                boolean on = i == sel;
-                fill.setColor(on ? style.pTop : style.top);
-                fill.setAlpha(alpha * ((on ? style.pTop : style.top) >>> 24) / 255);
-                c.drawCircle(bx, by, on ? br * 1.15f : br, fill);
-                edge.setColor(on ? style.pStroke : style.stroke);
-                edge.setAlpha(alpha);
-                edge.setStrokeWidth(dp(on ? 2.5f : 1.5f));
-                c.drawCircle(bx, by, on ? br * 1.15f : br, edge);
-            }
-        }
-    }
-
     // R + wheel in one key: a tap (or several) rotates (R); held (or moved up/down) it becomes the wheel:
     // a wheel appears next to the key and scrolls with the finger (one notch per 24 dp; up = zoom in).
     // The key shows "R" with a small "+" above and "−" below on its right side.
@@ -2594,82 +2470,6 @@ public class GameActivity extends SDLActivity {
      * name is shown small in the top-right corner (Enter, held = Tab: the game's tips close with Tab; Q, held = E; Alt, held = Space).
      */
     static final int MARK_UP = 1, MARK_DOWN = 2, MARK_CROSS = 4, MARK_RIGHT = 8, MARK_DRUM = 16;
-
-    /**
-     * A key with small hints in the label colour: a word in the top-right corner (what holding gives) and marks on
-     * the right side: arrows up / down (where the key can be dragged), a cross (the key steers like the stick).
-     */
-    private class MarkedKey extends TextView {
-        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path path = new android.graphics.Path();
-        String corner;
-        int marks;
-
-        MarkedKey(android.content.Context c) {
-            super(c);
-        }
-
-        private void triangle(android.graphics.Canvas c, float x, float y, float s, int dir) {  // dir 0 up 1 down 2 left 3 right
-            path.reset();
-            switch (dir) {
-                case 0: path.moveTo(x, y - s); path.lineTo(x + s, y + s * 0.6f); path.lineTo(x - s, y + s * 0.6f); break;
-                case 1: path.moveTo(x, y + s); path.lineTo(x + s, y - s * 0.6f); path.lineTo(x - s, y - s * 0.6f); break;
-                case 2: path.moveTo(x - s, y); path.lineTo(x + s * 0.6f, y - s); path.lineTo(x + s * 0.6f, y + s); break;
-                default: path.moveTo(x + s, y); path.lineTo(x - s * 0.6f, y - s); path.lineTo(x - s * 0.6f, y + s); break;
-            }
-            path.close();
-            c.drawPath(path, p);
-        }
-
-        @Override
-        protected void onDraw(android.graphics.Canvas c) {
-            super.onDraw(c);
-            p.setColor(getCurrentTextColor());
-            if (corner != null) {
-                p.setTextSize(dp(9f));
-                p.setTextAlign(android.graphics.Paint.Align.RIGHT);
-                c.drawText(Tr.t(corner), getWidth() - dp(4f), dp(11f), p);
-            }
-            float x = getWidth() - dp(8f), mid = getHeight() / 2f, s = dp(3f);
-            p.setAlpha(210);
-            if ((marks & MARK_UP) != 0 && (marks & MARK_DOWN) != 0 && (marks & MARK_RIGHT) != 0) {
-                triangle(c, x, mid - dp(9f), s, 0);  // three: up, right, down in a column
-                triangle(c, x, mid, s, 3);
-                triangle(c, x, mid + dp(9f), s, 1);
-            } else if ((marks & MARK_UP) != 0 && (marks & MARK_DOWN) != 0) {
-                float lift = (marks & MARK_DRUM) != 0 ? dp(5f) : 0;  // clear of the drum in the corner
-                triangle(c, x, mid - dp(6f) - lift, s, 0);
-                triangle(c, x, mid + dp(6f) - lift, s, 1);
-            } else if ((marks & MARK_UP) != 0) {
-                triangle(c, x, mid - dp(7f), s, 0);  // a little high: clear of the label
-            } else if ((marks & MARK_DOWN) != 0) {
-                triangle(c, x, mid, s, 1);
-            }
-            if ((marks & MARK_RIGHT) != 0 && ((marks & MARK_UP) == 0 || (marks & MARK_DOWN) == 0))
-                triangle(c, x, mid + dp(4f), s, 3);  // swipe right = the held action
-            if ((marks & MARK_DRUM) != 0) {  // a revolver drum: a swipe right opens the ring of buttons
-                // in the bottom-right corner, clear of the label
-                float dx = getWidth() - dp(8.5f), dy = getHeight() - dp(8.5f), r = dp(5.5f);
-                p.setStyle(android.graphics.Paint.Style.STROKE);
-                p.setStrokeWidth(dp(1.2f));
-                c.drawCircle(dx, dy, r, p);
-                p.setStyle(android.graphics.Paint.Style.FILL);
-                for (int i = 0; i < 6; i++) {
-                    double a = Math.toRadians(i * 60 - 90);
-                    c.drawCircle(dx + r * 0.58f * (float) Math.cos(a), dy + r * 0.58f * (float) Math.sin(a), dp(1.1f), p);
-                }
-                c.drawCircle(dx, dy, dp(0.8f), p);
-            }
-            if ((marks & MARK_CROSS) != 0) {  // a small d-pad, low on the right (the corner word is above)
-                float cy = getHeight() - dp(11f), d = dp(4.5f), t = dp(2.2f);
-                triangle(c, x, cy - d, t, 0);
-                triangle(c, x, cy + d, t, 1);
-                triangle(c, x - d, cy, t, 2);
-                triangle(c, x + d, cy, t, 3);
-            }
-            p.setAlpha(255);
-        }
-    }
 
     private TextView tapHoldKey(String label, int tapCode, int holdCode, String holdMark) {
         MarkedKey k = new MarkedKey(this);
@@ -2829,149 +2629,6 @@ public class GameActivity extends SDLActivity {
         }
     }
 
-    // ---- the quick bar panel (Ctrl swiped right): the game's two visible quick bar rows with the items' icons,
-    // read from the game's memory (libfnative quickbar.c). A tap on a slot picks it (row 1: keys 1…0, row 2:
-    // Ctrl + 1…0, which the launcher binds when the player has not); a tap beside the panel closes it.
-
-    private View qbLayer, qbPanel;
-    private final android.widget.ImageView[] qbIcons = new android.widget.ImageView[20];
-    private final TextView[] qbNames = new TextView[20];
-    private final java.util.Map<String, android.graphics.Bitmap> qbIconCache = new java.util.HashMap<>();
-
-    /** The game folder: args[0] is <game>/bin/arm64/factorio. */
-    private File gameDir() {
-        String[] args = getArguments();
-        if (args.length == 0) return null;
-        File bin = new File(args[0]).getParentFile();
-        return bin != null && bin.getParentFile() != null ? bin.getParentFile().getParentFile() : null;
-    }
-
-    /** The item's icon from the game's files (first mip level, 64 x 64), or null. */
-    android.graphics.Bitmap itemIcon(String name) {
-        if (qbIconCache.containsKey(name)) return qbIconCache.get(name);
-        android.graphics.Bitmap icon = null;
-        File game = gameDir();
-        if (game != null) for (String mod : new String[] {"base", "space-age", "quality", "elevated-rails", "core"}) {
-            File f = new File(game, "data/" + mod + "/graphics/icons/" + name + ".png");
-            if (!f.isFile()) continue;
-            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getPath());
-            if (b != null) {
-                int side = Math.min(b.getWidth(), b.getHeight());
-                icon = side < b.getWidth() || side < b.getHeight() ? android.graphics.Bitmap.createBitmap(b, 0, 0, side, side) : b;
-            }
-            break;
-        }
-        qbIconCache.put(name, icon);
-        return icon;
-    }
-
-    private android.graphics.drawable.Drawable qbSlotBackground() {
-        // like the game's slots: dark, a little sunk (darker top edge)
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF262626, 0xFF3A3A3A});
-        g.setCornerRadius(dp(2f));
-        g.setStroke(dp(1), 0xFF141414);
-        return g;
-    }
-
-    private void addQuickBarPanel(FrameLayout overlay) {
-        FrameLayout layer = new FrameLayout(this);
-        layer.setClickable(true);  // a tap beside the panel closes it, the game gets nothing
-        layer.setOnClickListener(v -> closeQuickBar());
-        layer.setVisibility(View.GONE);
-
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setClickable(true);
-        android.graphics.drawable.GradientDrawable frame = new android.graphics.drawable.GradientDrawable();
-        frame.setColor(0xF0313031);  // the game's frame
-        frame.setCornerRadius(dp(4f));
-        frame.setStroke(dp(1), 0xFF0E0E0E);
-        panel.setBackground(frame);
-        panel.setPadding(dp(6), dp(6), dp(6), dp(6));
-        for (int r = 0; r < 2; r++) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            for (int i = 0; i < 10; i++) {
-                final int n = r * 10 + i;
-                FrameLayout slot = new FrameLayout(this);
-                slot.setBackground(qbSlotBackground());
-                slot.setOnClickListener(v -> pickQuickBarSlot(n));
-                android.widget.ImageView icon = new android.widget.ImageView(this);
-                icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                icon.setPadding(dp(4), dp(4), dp(4), dp(4));
-                slot.addView(icon, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-                TextView name = new TextView(this);  // no icon file: the item's name, small
-                name.setTextColor(0xFFE0E0E0);
-                name.setTextSize(7);
-                name.setGravity(Gravity.CENTER);
-                name.setMaxLines(3);
-                slot.addView(name, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-                TextView key = new TextView(this);  // the slot's key, as on the game's bar
-                key.setText(String.valueOf((i + 1) % 10));
-                key.setTextColor(0xB0FFFFFF);
-                key.setTextSize(8);
-                key.setPadding(dp(2), 0, 0, 0);
-                slot.addView(key, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-                qbIcons[n] = icon;
-                qbNames[n] = name;
-                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(40), dp(40));
-                sp.setMargins(dp(1), dp(1), dp(1), dp(1));
-                row.addView(slot, sp);
-            }
-            panel.addView(row);
-        }
-        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        pp.setMargins(0, 0, 0, dp(2));  // bottom centre, over the game's own quick bar
-        layer.addView(panel, pp);
-        overlay.addView(layer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        qbLayer = layer;
-        qbPanel = panel;
-    }
-
-    private void openQuickBar() {
-        String[] names = null;
-        try {
-            names = nativeQuickBar();
-        } catch (UnsatisfiedLinkError e) {
-            // an older libfnative: empty slots
-        }
-        for (int i = 0; i < 20; i++) {
-            String n = names != null && i < names.length ? names[i] : "";
-            android.graphics.Bitmap b = n.isEmpty() ? null : itemIcon(n);
-            qbIcons[i].setImageBitmap(b);
-            qbNames[i].setText(b == null ? n.replace('-', ' ') : "");
-        }
-        qbLayer.setVisibility(View.VISIBLE);
-        qbPanel.animate().cancel();
-        qbPanel.setAlpha(0f);
-        qbPanel.post(() -> {
-            qbPanel.setTranslationX(0);
-            qbPanel.setTranslationY(qbPanel.getHeight() + dp(8));  // up from below the screen's edge
-            qbPanel.setAlpha(1f);
-            qbPanel.animate().translationY(0).setDuration(220)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
-        });
-    }
-
-    private void closeQuickBar() {
-        qbPanel.animate().cancel();
-        qbPanel.animate().translationY(qbPanel.getHeight() + dp(8)).setDuration(180)
-                .withEndAction(() -> qbLayer.setVisibility(View.GONE)).start();
-    }
-
-    /** Slot n (0..19): row 1 = keys 1…0, row 2 = Ctrl + 1…0; then the panel closes. */
-    private void pickQuickBarSlot(int n) {
-        int i = n % 10, key = i == 9 ? KeyEvent.KEYCODE_0 : KeyEvent.KEYCODE_1 + i;
-        boolean second = n >= 10;
-        if (second) SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_CTRL_LEFT);
-        SDLActivity.onNativeKeyDown(key);
-        SDLActivity.onNativeKeyUp(key);
-        if (second) SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_CTRL_LEFT);
-        closeQuickBar();
-    }
-
     private TextView altKey;  // Shift dragged onto it holds F
     private TextView comboCard;  // over the key a dragged key lies on: what is held ("Z", "F", "Ctrl / Shift")
 
@@ -3123,7 +2780,7 @@ public class GameActivity extends SDLActivity {
                             paintKey(v, false);
                             v.animate().translationX(0).translationY(0).translationZ(0).setDuration(260)
                                     .setInterpolator(new android.view.animation.OvershootInterpolator(1.6f)).start();
-                            openQuickBar();
+                            qb.openQuickBar();
                             return true;
                         }
                         // Ctrl down its rail (80 %): Ctrl + the right mouse button where the game's mouse is
@@ -3211,7 +2868,7 @@ public class GameActivity extends SDLActivity {
         SDLActivity.onNativeMouse(0, MotionEvent.ACTION_SCROLL, 0, amount, false);
     }
 
-    private boolean rightClickArmed, rightClickDown;
+    boolean rightClickArmed, rightClickDown;
     private TextView rmbButton;
 
     float dp(float v) {
@@ -3252,169 +2909,11 @@ public class GameActivity extends SDLActivity {
      * view that already holds one to that view without asking, so a full-screen
      * stick took the cursor finger while held (v0.53 and before).
      */
-    private static final long STICK_SHOW_MS = 100;
-
-    class Stick extends View {
-        private final android.graphics.Paint ring = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
-                knob = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private float cx, cy, kx, ky;
-        private int pointer = -1;
-        private long downTime;
-        private boolean moved;
-        private final boolean[] held = new boolean[4];  // W A S D
-        private final int[] keys = {KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_D};
-
-        Stick(android.content.Context c) {
-            super(c);
-            ring.setStyle(android.graphics.Paint.Style.STROKE);
-            ring.setStrokeWidth(dp(3));
-        }
-
-        private boolean inZone(float x, float y) {
-            return x >= 0 && y >= 0 && x < getWidth() && y < getHeight();  // the view is the zone
-        }
-
-        private void set(int i, boolean on) {
-            if (held[i] == on) return;
-            held[i] = on;
-            if (on) SDLActivity.onNativeKeyDown(keys[i]); else SDLActivity.onNativeKeyUp(keys[i]);
-        }
-
-        private void releaseAll() {
-            for (int i = 0; i < 4; i++) set(i, false);
-        }
-
-        private void steer(float x, float y) {
-            float dx = x - cx, dy = y - cy, r = dp(60), dead = dp(14);
-            float len = (float) Math.hypot(dx, dy);
-            if (len > r) {
-                // on a leash: the centre follows the finger, staying one radius behind it, so turning
-                // back needs only about a radius of movement, not the whole way the finger went
-                cx += dx / len * (len - r);
-                cy += dy / len * (len - r);
-                dx = x - cx;
-                dy = y - cy;
-                len = r;
-            }
-            if (len > dead) moved = true;
-            kx = cx + (len > r ? dx / len * r : dx);
-            ky = cy + (len > r ? dy / len * r : dy);
-            if (len < dead) { releaseAll(); return; }
-            // 8 directions: a key is held when the angle is within 67.5 deg of its axis
-            double a = Math.atan2(dy, dx);
-            double cos = Math.cos(a), sin = Math.sin(a);
-            set(0, sin < -0.38);  // up = W
-            set(2, sin > 0.38);   // down = S
-            set(1, cos < -0.38);  // left = A
-            set(3, cos > 0.38);   // right = D
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent e) {
-            int idx = e.getActionIndex();
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                case MotionEvent.ACTION_POINTER_DOWN:
-                    if (rightClickArmed && pointer < 0) return false;  // RMB mode takes the next touch
-                    // Only one finger is the stick; any other touch goes on to the
-                    // views below (cursor pad, game) — also while the stick is held.
-                    if (pointer >= 0 || !inZone(e.getX(idx), e.getY(idx))) return false;
-                    pointer = e.getPointerId(idx);
-                    cx = kx = e.getX(idx);
-                    cy = ky = e.getY(idx);
-                    downTime = e.getEventTime();
-                    moved = false;
-                    postInvalidateDelayed(STICK_SHOW_MS);  // the ring shows after 100 ms: a quick tap does not flash it
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    if (pointer < 0) return false;
-                    int i = e.findPointerIndex(pointer);
-                    if (i >= 0) { steer(e.getX(i), e.getY(i)); invalidate(); }
-                    return true;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_POINTER_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    if (pointer < 0 || e.getPointerId(idx) != pointer) return false;
-                    releaseAll();
-                    pointer = -1;
-                    invalidate();
-                    if (!moved && e.getEventTime() - downTime < 300 && e.getActionMasked() != MotionEvent.ACTION_CANCEL) {
-                        // tap: left click at the touch point (cursor mode: at the cursor)
-                        if (cursorMode) {
-                            mouseButton(MotionEvent.BUTTON_PRIMARY, true);
-                            mouseButton(0, false);
-                        } else {
-                            float ox = cx + getLeft(), oy = cy + getTop();  // the stick's zone -> the screen
-                            float x = mSurface != null ? mSurface.toBufferX(ox) : ox, y = mSurface != null ? mSurface.toBufferY(surfaceY(oy)) : oy;
-                            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, x, y, false);
-                            SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, MotionEvent.ACTION_DOWN, x, y, false);
-                            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, x, y, false);
-                        }
-                    }
-                    return true;
-            }
-            return pointer >= 0;
-        }
-
-        // the Alt/Space key steering (raw screen points): drawn like this stick
-        private boolean ext;
-        private float ecx, ecy, ekx, eky;
-
-        void external(boolean on, float rawCx, float rawCy, float rawKx, float rawKy) {
-            int[] at = new int[2];
-            getLocationOnScreen(at);
-            ext = on;
-            ecx = rawCx - at[0];
-            ecy = rawCy - at[1];
-            ekx = rawKx - at[0];
-            eky = rawKy - at[1];
-            invalidate();
-        }
-
-        @Override
-        protected void onDraw(android.graphics.Canvas c) {
-            ring.setColor(style.ring);
-            knob.setColor(style.knob);
-            if (ext) {
-                c.drawCircle(ecx, ecy, dp(60), ring);
-                c.drawCircle(ekx, eky, dp(24), knob);
-            }
-            if (pointer < 0) return;
-            if (!moved && android.os.SystemClock.uptimeMillis() - downTime < STICK_SHOW_MS) return;
-            c.drawCircle(cx, cy, dp(60), ring);
-            c.drawCircle(kx, ky, dp(24), knob);
-        }
-    }
-
-    /** Wheel drawing for the wheel key: ridges follow the finger. */
-    private class Wheel extends View {
-        private final android.graphics.Paint bg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
-                fg = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        float offset;
-
-        Wheel(android.content.Context c) {
-            super(c);
-            fg.setTextSize(dp(14));
-            fg.setTextAlign(android.graphics.Paint.Align.CENTER);
-            fg.setStrokeWidth(dp(2));
-        }
-
-        @Override
-        protected void onDraw(android.graphics.Canvas c) {
-            bg.setColor(style.wheelBg);
-            fg.setColor(style.wheelFg);
-            float w = getWidth(), h = getHeight(), r = dp(12);
-            c.drawRoundRect(0, 0, w, h, r, r, bg);
-            c.drawText("▲", w / 2, dp(22), fg);
-            c.drawText("▼", w / 2, h - dp(10), fg);
-            float gap = dp(12), shift = ((offset % gap) + gap) % gap;
-            for (float y = dp(32) + shift; y < h - dp(28); y += gap) c.drawLine(w * 0.3f, y, w * 0.7f, y, fg);
-        }
-    }
+    static final long STICK_SHOW_MS = 100;
 
     // ---- cursor mode: touchpad-style mouse
 
-    private boolean cursorMode;
+    boolean cursorMode;
     private boolean gamepadMode;
     private GamepadView gamepad;
     private boolean physicalPad;  // a real gamepad is there: it is the controls while plugged in
@@ -3477,8 +2976,8 @@ public class GameActivity extends SDLActivity {
         if (plugged && sdlReady) gamepad.attachPad();
         else if (!plugged) gamepad.detachPad();
     }
-    private CursorPad cursorPad;
-    private float curX = -1, curY = -1;  // cursor in view pixels
+    CursorPad cursorPad;
+    float curX = -1, curY = -1;  // cursor in view pixels
     private int mouseButtons;
 
     /** 0 touch, 1 cursor, 2 gamepad (before v0.117 only the "cursorMode" flag). */
@@ -3495,7 +2994,7 @@ public class GameActivity extends SDLActivity {
         if (cursorPad != null) cursorPad.invalidate();
     }
 
-    private void sendMouse(int action) {
+    void sendMouse(int action) {
         float x = mSurface != null ? mSurface.toBufferX(curX) : curX, y = mSurface != null ? mSurface.toBufferY(surfaceY(curY)) : curY;
         SDLActivity.onNativeMouse(mouseButtons, action, x, y, false);
     }
@@ -3505,7 +3004,7 @@ public class GameActivity extends SDLActivity {
      * acts on them only while SDL does not call the keyboard shown. SDL is told "hidden" for the click, then "shown"
      * again if the game still types (nativeTextWanted), else the keyboard goes.
      */
-    private void clickPastKeyboard() {
+    void clickPastKeyboard() {
         if (mSurface == null) return;
         final float bx = mSurface.toBufferX(curX), by = mSurface.toBufferY(surfaceY(curY));
         // the keyboard stays on screen; only SDL is told it is hidden for the click: the game ignores clicks while
@@ -3531,7 +3030,7 @@ public class GameActivity extends SDLActivity {
     }
 
     /** Presses (button != 0) or releases all buttons at the cursor. */
-    private void mouseButton(int button, boolean down) {
+    void mouseButton(int button, boolean down) {
         if (curX < 0) { curX = cursorPad.getWidth() / 2f; curY = cursorPad.getHeight() / 2f; }
         if (down) {
             mouseButtons = button;
@@ -3546,8 +3045,8 @@ public class GameActivity extends SDLActivity {
      * Touchpad: dragging moves the cursor (x1.5), a tap clicks at the cursor,
      * tap then touch again and drag = drag with the left button held.
      */
-    private float cursorScale = 0.6f;  // the default cursor size: 60 %
-    private int doubleTapMs = 90;  // cursor mode: a second touch this soon after a tap holds the left button
+    float cursorScale = 0.6f;  // the default cursor size: 60 %
+    int doubleTapMs = 90;  // cursor mode: a second touch this soon after a tap holds the left button
 
     /** No Android pointer over [v] and everything in it (our cursor is drawn instead). */
     private void hidePointer(View v) {
@@ -3555,140 +3054,6 @@ public class GameActivity extends SDLActivity {
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) hidePointer(g.getChildAt(i));
-        }
-    }
-
-    /** The mouse's cursor, over everything, where the mouse is; shown once the mouse moves, hidden after a touch. */
-    private class MouseCursor extends View {
-        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
-                edge = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path arrow = new android.graphics.Path();
-        private float x = -1, y = -1;
-
-        MouseCursor(android.content.Context c) {
-            super(c);
-            fill.setColor(0xFFFFFFFF);
-            edge.setColor(0xFF000000);
-            edge.setStyle(android.graphics.Paint.Style.STROKE);
-            edge.setStrokeWidth(dp(1.5f));
-            float u = dp(1);
-            arrow.moveTo(0, 0);
-            arrow.lineTo(0, 18 * u);
-            arrow.lineTo(5 * u, 13.5f * u);
-            arrow.lineTo(8.5f * u, 21 * u);
-            arrow.lineTo(11.5f * u, 19.5f * u);
-            arrow.lineTo(8 * u, 12.5f * u);
-            arrow.lineTo(14 * u, 12.5f * u);
-            arrow.close();
-        }
-
-        void at(float nx, float ny) {
-            boolean was = x >= 0;
-            x = nx;
-            y = ny;
-            invalidate();
-            if (nx >= 0) {  // the touchpad cursor goes where the mouse is (and is not drawn meanwhile)
-                curX = nx;
-                curY = ny;
-            }
-            if (was != (nx >= 0) && cursorPad != null) cursorPad.invalidate();
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent e) { return false; }  // only drawn
-
-        @Override
-        protected void onDraw(android.graphics.Canvas c) {
-            if (x < 0) return;
-            c.save();
-            c.translate(x, y);
-            c.scale(cursorScale, cursorScale);
-            c.drawPath(arrow, fill);
-            c.drawPath(arrow, edge);
-            c.restore();
-        }
-    }
-
-    private class CursorPad extends View {
-        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
-                edge = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path arrow = new android.graphics.Path();
-        private float lastX, lastY, travel;
-        private long downTime, lastTapTime;
-        private boolean dragging;
-
-        CursorPad(android.content.Context c) {
-            super(c);
-            fill.setColor(0xFFFFFFFF);
-            edge.setColor(0xFF000000);
-            edge.setStyle(android.graphics.Paint.Style.STROKE);
-            edge.setStrokeWidth(dp(1.5f));
-            float u = dp(1);
-            arrow.moveTo(0, 0);
-            arrow.lineTo(0, 18 * u);
-            arrow.lineTo(5 * u, 13.5f * u);
-            arrow.lineTo(8.5f * u, 21 * u);
-            arrow.lineTo(11.5f * u, 19.5f * u);
-            arrow.lineTo(8 * u, 12.5f * u);
-            arrow.lineTo(14 * u, 12.5f * u);
-            arrow.close();
-        }
-
-        @Override
-        public boolean onTouchEvent(MotionEvent e) {
-            if (!cursorMode) return false;
-            if (curX < 0) { curX = getWidth() / 2f; curY = getHeight() / 2f; }
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    lastX = e.getX();
-                    lastY = e.getY();
-                    travel = 0;
-                    downTime = e.getEventTime();
-                    dragging = downTime - lastTapTime < doubleTapMs;  // second touch right after a tap (gear menu setting)
-                    if (dragging) mouseButton(MotionEvent.BUTTON_PRIMARY, true);
-                    return true;
-                case MotionEvent.ACTION_MOVE: {
-                    float k = 1.5f * mouseSens;  // the touchpad's speed, times the one sensitivity setting (also the mouse's)
-                    float dx = (e.getX() - lastX) * k, dy = (e.getY() - lastY) * k;
-                    lastX = e.getX();
-                    lastY = e.getY();
-                    travel += Math.abs(dx) + Math.abs(dy);
-                    curX = Math.max(0, Math.min(getWidth() - 1, curX + dx));
-                    curY = Math.max(0, Math.min(getHeight() - 1, curY + dy));
-                    cameraFollowCursor();
-                    sendMouse(MotionEvent.ACTION_MOVE);
-                    invalidate();
-                    return true;
-                }
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    if (dragging) {
-                        mouseButton(0, false);
-                        dragging = false;
-                        lastTapTime = 0;
-                    } else if (travel < dp(8) && e.getEventTime() - downTime < 250 && e.getActionMasked() == MotionEvent.ACTION_UP) {
-                        if (keyboardShown()) clickPastKeyboard();
-                        else {
-                            mouseButton(MotionEvent.BUTTON_PRIMARY, true);
-                            mouseButton(0, false);
-                        }
-                        lastTapTime = e.getEventTime();
-                    }
-                    return true;
-            }
-            return true;
-        }
-
-        @Override
-        protected void onDraw(android.graphics.Canvas c) {
-            if (!cursorMode || curX < 0) return;
-            if (mouseCursor != null && mouseCursor.x >= 0) return;  // a real mouse is used: only its cursor
-            c.save();
-            c.translate(curX, curY);
-            c.scale(cursorScale, cursorScale);  // the gear menu's "Размер курсора"
-            c.drawPath(arrow, fill);
-            c.drawPath(arrow, edge);
-            c.restore();
         }
     }
 
@@ -3762,7 +3127,7 @@ public class GameActivity extends SDLActivity {
         gameStateSince = android.os.SystemClock.uptimeMillis();
         hudHandler.post(gameStateTick);
 
-        addQuickBarPanel(overlay);
+        qb.addQuickBarPanel(overlay);
 
         // the gamepad mode: the on-screen gamepad instead of the keys and the stick
         gamepad = new GamepadView(this);
