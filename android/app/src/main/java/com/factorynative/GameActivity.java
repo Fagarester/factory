@@ -25,7 +25,7 @@ public class GameActivity extends SDLActivity {
     static final String EXTRA_BENCH_SECONDS = "benchSeconds";
     static final String EXTRA_BENCH_OUT = "benchOut";
     static final String EXTRA_BENCH_INFO = "benchInfo";
-    private float outputScale = 1f;
+    float outputScale = 1f;
     private int fixedW, fixedH;
 
     @Override
@@ -201,7 +201,7 @@ public class GameActivity extends SDLActivity {
     };
 
     /** This process ends; the launcher starts the game again once it is gone (with the settings as saved now). */
-    private void restartThroughLauncher() {
+    void restartThroughLauncher() {
         AppLog.i("restart through the launcher (the game updated itself)");
         android.content.Intent again = new android.content.Intent(GameActivity.this, LauncherActivity.class)
                 .putExtra(LauncherActivity.EXTRA_RESTART_GAME, true)
@@ -333,6 +333,8 @@ public class GameActivity extends SDLActivity {
     final android.os.Handler hudHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private DeviceStats dev;
     final QuickBarPanel qb = new QuickBarPanel(this);
+    final GraphicsPage graphics = new GraphicsPage(this);
+    final GameFilesSection files = new GameFilesSection(this);
     private Hud hud;
     private Benchmark bench;
 
@@ -863,7 +865,7 @@ public class GameActivity extends SDLActivity {
         super.onDestroy();
     }
 
-    private void applyOutputScale(int viewW, int viewH) {
+    void applyOutputScale(int viewW, int viewH) {
         if (viewW <= 0 || viewH <= 0) return;
         if (outputScale >= 0.999f) {  // native size again (after a live change)
             if (fixedW != 0) mSurface.getHolder().setSizeFromLayout();
@@ -1151,6 +1153,15 @@ public class GameActivity extends SDLActivity {
         return bin != null && bin.getParentFile() != null ? bin.getParentFile().getParentFile() : null;
     }
 
+/** A setting this process was started with (the launcher's "--fn-env KEY=VALUE" arguments), or null. */
+    String startedWith(String key) {
+        String[] args = getIntent().getStringArrayExtra(EXTRA_ARGS);
+        if (args != null)
+            for (String a : args)
+                if (a.startsWith(key + "=")) return a.substring(key.length() + 1);
+        return null;
+    }
+
     NetPage netPage() {
         return netPage;
     }
@@ -1174,12 +1185,12 @@ public class GameActivity extends SDLActivity {
     }
 
     /** Controls of a switched-off option drawn pale (the game's theme draws a disabled slider as an enabled one). */
-    private static void dimOff(boolean on, View... views) {
+    static void dimOff(boolean on, View... views) {
         for (View v : views) v.setAlpha(on ? 1f : 0.4f);
     }
 
     /** A gear menu button as on the network page: full width, 13 sp, at least 40 dp high. */
-    private android.widget.Button menuButton(String text) {
+    android.widget.Button menuButton(String text) {
         android.widget.Button b = new android.widget.Button(this);
         b.setAllCaps(false);
         b.setText(text);
@@ -1190,171 +1201,16 @@ public class GameActivity extends SDLActivity {
         return b;
     }
 
-    private static LinearLayout.LayoutParams fullWidth(int top) {
+    static LinearLayout.LayoutParams fullWidth(int top) {
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         l.topMargin = top;
         return l;
     }
 
-    /** "Сжатие текстур игры" (TextureCompressor, ported from the Factory app): ×2 / ×5 in place, forever — two
-     * warnings first; the game's atlas cache goes after it (else the game shows the old textures from it). */
-    private View textureCompressionSection() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, dp(16), 0, 0);
-        TextView head = new TextView(this);
-        head.setText(Tr.t("Сжатие текстур игры"));
-        head.setTextSize(15);
-        head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        head.setPadding(dp(8), 0, dp(8), dp(4));
-        box.addView(head);
-        File dir = gameDir();
-        TextView state = menuNote("");
-        state.setTextSize(13);
-        box.addView(state);
-        box.addView(menuNote(Tr.t("Уменьшает файлы текстур игры на диске: меньше места, качество картинки ниже. Видеопамять и FPS не меняются "
-                + "(игра сама пережимает текстуры для видеокарты). Меню, интерфейс и иконки не трогаются. Навсегда: вернуть нельзя.")));
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setBaselineAligned(false);
-        android.widget.Button light = menuButton(Tr.t("Лёгкое ×2\nпочти без потери качества")), strong = menuButton(Tr.t("Сильное ×5\nкачество заметно хуже"));
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        half.setMargins(0, dp(4), dp(4), 0);
-        row.addView(light, half);
-        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        half2.setMargins(dp(4), dp(4), 0, 0);
-        row.addView(strong, half2);
-        box.addView(row);
-        Runnable show = () -> {
-            int lvl = dir != null ? TextureCompressor.level(dir) : TextureCompressor.ORIGINAL;
-            state.setText(lvl == TextureCompressor.STRONG ? Tr.t("Сейчас: текстуры сжаты ×5 (сильное)")
-                    : lvl == TextureCompressor.LIGHT ? Tr.t("Сейчас: текстуры сжаты ×2 (лёгкое)") : Tr.t("Сейчас: оригинальные текстуры"));
-            boolean can = dir != null && TextureCompressor.available();
-            light.setEnabled(can && lvl < TextureCompressor.LIGHT);
-            strong.setEnabled(can && lvl < TextureCompressor.STRONG);
-            dimOff(light.isEnabled(), light);
-            dimOff(strong.isEnabled(), strong);
-        };
-        show.run();
-        light.setOnClickListener(v -> confirmCompression(dir, TextureCompressor.LIGHT, show));
-        strong.setOnClickListener(v -> confirmCompression(dir, TextureCompressor.STRONG, show));
-        return box;
-    }
-
-    private void confirmCompression(File dir, int level, Runnable after) {
-        String name = level == TextureCompressor.STRONG ? Tr.t("сильное ×5") : Tr.t("лёгкое ×2");
-        String back = Tr.t("Вернуть оригинальные текстуры будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение "
-                + "(и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.");
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(Tr.t("Внимание: это безвозвратно"))
-                .setMessage(Tr.t("Сжатие текстур (") + name + Tr.t(") навсегда изменит файлы игры в её папке:\n") + dir
-                        + Tr.t("\n\nКартинка станет хуже, место на диске освободится. Скорость игры и видеопамять не изменятся.\n\n") + back)
-                .setPositiveButton(Tr.t("Понимаю, дальше"), (d, w) -> new android.app.AlertDialog.Builder(this)
-                        .setTitle(Tr.t("Последнее предупреждение"))
-                        .setMessage(Tr.t("Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля "
-                                + "(скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска."))
-                        .setPositiveButton(Tr.t("Сжать навсегда"), (d2, w2) -> runCompression(dir, level, after))
-                        .setNegativeButton(Tr.t("Отмена"), null).show())
-                .setNegativeButton(Tr.t("Отмена"), null).show();
-    }
-
-    private void runCompression(File dir, int level, Runnable after) {
-        TextView text = menuNote(Tr.t("Сжимаю текстуры: 0%"));
-        text.setTextSize(15);
-        text.setPadding(dp(20), dp(16), dp(20), dp(8));
-        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(this)
-                .setTitle(Tr.t("Сжатие текстур игры")).setView(text).setCancelable(false).show();
-        new Thread(() -> {
-            TextureCompressor.Result r = TextureCompressor.compressInPlace(dir, level,
-                    p -> runOnUiThread(() -> text.setText(Tr.t("Сжимаю текстуры: ") + p + "%")));
-            File atlas = new File(dir, "atlas-cache.dat");  // made from the old textures: the game builds it again
-            if (r.shrunk > 0 && atlas.isFile()) atlas.delete();
-            File log = Dirs.work("compression-report.txt");
-            try {
-                java.nio.file.Files.write(log.toPath(), r.report.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            } catch (Exception ignored) {
-                // the report is extra
-            }
-            runOnUiThread(() -> {
-                progress.dismiss();
-                after.run();
-                new android.app.AlertDialog.Builder(this)
-                        .setTitle(r.ok ? Tr.t("Текстуры сжаты") : Tr.t("Сжатие закончилось с ошибками"))
-                        .setMessage(String.format(java.util.Locale.ROOT, Tr.t("Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска "
-                                + "(кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt"),
-                                r.shrunk, r.total, r.inBytes >> 20, r.outBytes >> 20))
-                        .setPositiveButton("OK", null).show();
-            });
-        }, "fnative-texshrink").start();
-    }
-
-    /** "Расположение игры": where the folder is, what each place means, the move (done by the launcher, GameMover). */
-    private View gameLocationSection() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, dp(16), 0, 0);
-        TextView head = new TextView(this);
-        head.setText(Tr.t("Расположение игры"));
-        head.setTextSize(15);
-        head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        head.setPadding(dp(8), 0, dp(8), dp(4));
-        box.addView(head);
-        File dir = gameDir();
-        boolean internal = GameMover.isInternal(this, dir);
-        TextView where = menuNote((internal ? Tr.t("Сейчас: внутренняя память приложения") : Tr.t("Сейчас: общая память (Download)"))
-                + "\n" + dir + Tr.t("\nРазмер: считаю…"));
-        where.setTextSize(13);
-        box.addView(where);
-        new Thread(() -> {
-            long size = dir != null ? GameMover.size(dir) : 0;
-            runOnUiThread(() -> where.setText(where.getText().toString().replace(Tr.t("считаю…"),
-                    String.format(java.util.Locale.ROOT, "%.2f ГБ", size / 1073741824.0))));
-        }, "fnative-size").start();
-        LinearLayout details = new LinearLayout(this);  // the pros and cons: folded, the button below stays
-        details.setOrientation(LinearLayout.VERTICAL);
-        details.setVisibility(View.GONE);
-        android.widget.Button fold = menuButton(Tr.t("Описание (развернуть)"));  // a real button: plain text did not look pressable
-        fold.setOnClickListener(v -> {
-            boolean open = details.getVisibility() != View.VISIBLE;
-            details.setVisibility(open ? View.VISIBLE : View.GONE);
-            fold.setText(open ? Tr.t("Описание (свернуть)") : Tr.t("Описание (развернуть)"));
-        });
-        box.addView(fold, fullWidth(dp(4)));
-        box.addView(details);
-        details.addView(menuNote(Tr.t("Общая память (Download/factorio):\n"
-                + "+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n"
-                + "+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n"
-                + "− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).")));
-        details.addView(menuNote(Tr.t("Внутренняя память приложения (личная папка FNative, не сам APK):\n"
-                + "+ без прослойки FUSE — должна быть быстрее (на телефонах ещё не замерено);\n"
-                + "+ другие приложения её не видят;\n"
-                + "− удаляется вместе с приложением и при «Очистить данные» — вместе с сохранениями и модами!\n"
-                + "− файловый менеджер её не видит: моды и сохранения класть труднее;\n"
-                + "− FNative Lab (если установлена) перестанет находить игру: у каждого приложения своя внутренняя память.")));
-        android.widget.Button move = menuButton(internal ? Tr.t("Вернуть игру в общую память (Download)") : Tr.t("Перенести игру во внутреннюю память"));
-        move.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-                .setTitle(move.getText())
-                .setMessage(Tr.t("Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n")
-                        + (internal ? Tr.t("Папка вернётся в Download/factorio (или factorio-2, если та занята).")
-                                : Tr.t("Помни: при удалении приложения или «Очистить данные» игра с сохранениями удалится."))
-                        + Tr.t("\n\nПеренос идёт по файлу: если он прервётся, то продолжится при следующем запуске."))
-                .setPositiveButton(Tr.t("Перенести"), (d, w) -> {
-                    android.content.Intent go = new android.content.Intent(this, LauncherActivity.class)
-                            .putExtra(LauncherActivity.EXTRA_MOVE_GAME, internal ? "shared" : "internal")
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    if (netPage != null) netPage.destroy();
-                    startActivity(go);
-                    hudHandler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
-                })
-                .setNegativeButton(Tr.t("Отмена"), null).show());
-        box.addView(move, fullWidth(dp(4)));
-        return box;
-    }
-
     // ---- "Графика": the launcher's resolution settings, changed live. The surface size (output) is set here; the
     // render scale goes to libfnsdl (fn_upscale.c) through libfnative. Saved in the launcher's settings (multi-process
     // read there), so the next start uses them too.
-    private static native void nativeSetRenderScale(float scale, boolean gsr);
+    static native void nativeSetRenderScale(float scale, boolean gsr);
 
     // ---- the game's sound volume (1 = as set in the game): the walkie-talkie lowers it while someone talks (NetChat);
     // libfnsdl moves the game's audio devices to it smoothly
@@ -1369,7 +1225,7 @@ public class GameActivity extends SDLActivity {
     }
 
     @SuppressWarnings("deprecation")  // MODE_MULTI_PROCESS: the launcher (another process) reads these again
-    private android.content.SharedPreferences launcherPrefs() {
+    android.content.SharedPreferences launcherPrefs() {
         return getSharedPreferences("launcher", MODE_MULTI_PROCESS);
     }
 
@@ -1377,7 +1233,7 @@ public class GameActivity extends SDLActivity {
     // asked); off = the side it shows now stays, however the phone turns — also at the next start (prefs rotationLock)
 
     /** The side the screen shows now, as an ActivityInfo orientation (phones and tablets: from the natural side). */
-    private int currentOrientation() {
+    int currentOrientation() {
         int rot = getWindowManager().getDefaultDisplay().getRotation();
         android.graphics.Point size = new android.graphics.Point();
         getWindowManager().getDefaultDisplay().getRealSize(size);
@@ -1392,7 +1248,7 @@ public class GameActivity extends SDLActivity {
         return getSharedPreferences("game", MODE_PRIVATE);
     }
 
-    private void applyRotation() {
+    void applyRotation() {
         if (gamePrefs().getBoolean("autoRotate", true)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         else setRequestedOrientation(gamePrefs().getInt("rotationLock", currentOrientation()));
     }
@@ -1403,219 +1259,6 @@ public class GameActivity extends SDLActivity {
         runOnUiThread(this::applyRotation);
     }
 
-    private View graphicsPage() {
-        android.content.SharedPreferences lp = launcherPrefs();
-        LinearLayout g = new LinearLayout(this);
-        g.setOrientation(LinearLayout.VERTICAL);
-        android.widget.CheckBox rotate = new android.widget.CheckBox(this);
-        rotate.setText(Tr.t("Автоповорот экрана"));
-        rotate.setTextSize(15);
-        rotate.setChecked(gamePrefs().getBoolean("autoRotate", true));
-        rotate.setOnCheckedChangeListener((b, on) -> {
-            gamePrefs().edit().putBoolean("autoRotate", on).putInt("rotationLock", currentOrientation()).apply();
-            applyRotation();
-        });
-        g.addView(rotate);
-        g.addView(menuNote(Tr.t("Выключен — экран остаётся в том положении, в котором он сейчас (книжное, альбомное влево или вправо), как ни поворачивай телефон.")));
-        TextView outText = menuNote(""), scaleText = menuNote("");
-        outText.setTextSize(15);
-        scaleText.setTextSize(15);
-        android.widget.SeekBar outBar = new android.widget.SeekBar(this), scaleBar = new android.widget.SeekBar(this);
-        outBar.setMax(10);   // 50, 55 ... 100 %
-        scaleBar.setMax(9);  // 50, 55 ... 95 %
-        outBar.setProgress((lp.getInt("outputScale", 100) - 50) / 5);
-        scaleBar.setProgress((lp.getInt("renderScale", 75) - 50) / 5);
-        android.widget.CheckBox upOn = new android.widget.CheckBox(this);
-        upOn.setText(Tr.t("Апскейл включён"));
-        upOn.setTextSize(15);
-        upOn.setChecked(lp.getBoolean("upscaleOn", false));
-        android.widget.RadioGroup kind = new android.widget.RadioGroup(this);
-        android.widget.RadioButton gsr = new android.widget.RadioButton(this), bil = new android.widget.RadioButton(this);
-        gsr.setText(Tr.t("Snapdragon GSR — чётче (≈0,3 мс на кадр)"));
-        bil.setText(Tr.t("Билинейный — мягче, дешевле (≈0,15 мс)"));
-        for (android.widget.RadioButton rb : new android.widget.RadioButton[] {gsr, bil}) {
-            rb.setId(View.generateViewId());
-            rb.setTextSize(15);
-            kind.addView(rb);
-        }
-        (("bilinear".equals(lp.getString("upscaler", "gsr"))) ? bil : gsr).setChecked(true);
-        TextView info = menuNote("");
-        Runnable describe = () -> {
-            int o = 50 + outBar.getProgress() * 5, p = 50 + scaleBar.getProgress() * 5;
-            android.graphics.Point size = new android.graphics.Point();
-            getWindowManager().getDefaultDisplay().getRealSize(size);
-            int w = Math.max(size.x, size.y), h = Math.min(size.x, size.y);
-            int ow = Math.round(w * o / 100f), oh = Math.round(h * o / 100f), rw = Math.round(ow * p / 100f), rh = Math.round(oh * p / 100f);
-            outText.setText(Tr.t("Разрешение экрана: ") + o + "% — " + ow + "×" + oh + (o < 100 ? "" : Tr.t(" (родное)")));
-            scaleText.setText(Tr.t("Масштаб рендера: ") + p + "%");
-            boolean on = upOn.isChecked();
-            scaleBar.setEnabled(on);
-            dimOff(on, scaleBar, scaleText);
-            gsr.setEnabled(on);
-            bil.setEnabled(on);
-            info.setText(on ? Tr.t("Игра рисует ") + rw + "×" + rh + Tr.t(" → апскейл до ") + ow + "×" + oh
-                    + (o < 100 ? Tr.t(" → дисплей до ") + w + "×" + h : "") + Tr.t(". Интерфейс игры при апскейле крупнее.")
-                    : Tr.t("Игра рисует ") + ow + "×" + oh + (o < 100 ? Tr.t(" → дисплей до ") + w + "×" + h : "") + ".");
-        };
-        Runnable applyOut = () -> {
-            int o = 50 + outBar.getProgress() * 5;
-            launcherPrefs().edit().putInt("outputScale", o).commit();
-            outputScale = o / 100f;
-            if (mSurface != null) applyOutputScale(mSurface.getWidth(), mSurface.getHeight());
-        };
-        Runnable applyScale = () -> {
-            int p = 50 + scaleBar.getProgress() * 5;
-            boolean on = upOn.isChecked(), useGsr = gsr.isChecked();
-            launcherPrefs().edit().putBoolean("upscaleOn", on).putInt("renderScale", p)
-                    .putString("upscaler", useGsr ? "gsr" : "bilinear").commit();
-            try {
-                nativeSetRenderScale(on ? p / 100f : 1f, useGsr);
-            } catch (UnsatisfiedLinkError ignored) {
-                // no loader (not in the game)
-            }
-        };
-        android.widget.SeekBar.OnSeekBarChangeListener l = new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar b, int v, boolean user) {
-                describe.run();
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
-            @Override public void onStopTrackingTouch(android.widget.SeekBar b) {  // applied on release: the game remakes its buffers once
-                if (b == outBar) applyOut.run();
-                else applyScale.run();
-            }
-        };
-        outBar.setOnSeekBarChangeListener(l);
-        scaleBar.setOnSeekBarChangeListener(l);
-        upOn.setOnCheckedChangeListener((b, on) -> {
-            describe.run();
-            applyScale.run();
-        });
-        kind.setOnCheckedChangeListener((gr, id) -> applyScale.run());
-        g.addView(outText);
-        g.addView(outBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        g.addView(upOn);
-        g.addView(scaleText);
-        g.addView(scaleBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        g.addView(kind);
-        g.addView(info);
-        describe.run();
-        addRendererChoice(g, lp);
-        android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(g);
-        return sv;
-    }
-
-    /** A setting this process was started with (the launcher's "--fn-env KEY=VALUE" arguments), or null. */
-    private String startedWith(String key) {
-        String[] args = getIntent().getStringArrayExtra(EXTRA_ARGS);
-        if (args != null)
-            for (String a : args)
-                if (a.startsWith(key + "=")) return a.substring(key.length() + 1);
-        return null;
-    }
-
-    /** "Графика": OpenGL ES or Vulkan, and the game's atlas cache (on by default) — for the next start of the game
-     * (a renderer cannot be changed in a running game: every texture lives in the old one). Written to the launcher's
-     * settings, which start the game. */
-    private void addRendererChoice(LinearLayout g, android.content.SharedPreferences lp) {
-        String renderer = startedWith("FN_RENDERER");
-        boolean nowVulkan = renderer != null && !renderer.equals("gles"), nowAngle = "1".equals(startedWith("FN_ANGLE"));
-        TextView head = new TextView(this);
-        head.setText(Tr.t("Рендер"));
-        head.setTextSize(16);  // a heading in the game's look (FactorioSkin: caption colour, bold)
-        head.setPadding(0, dp(12), 0, 0);
-        g.addView(head);
-        android.widget.RadioGroup r = new android.widget.RadioGroup(this);
-        android.widget.RadioButton gles = new android.widget.RadioButton(this), vk = new android.widget.RadioButton(this);
-        // "native": the share of the game's graphics calls per frame that reach the driver without our layer
-        // (FNGL_PROF, _autosave11 in proot, 2026-11-25: OpenGL ES 3150 of 3263; nvk draws in Vulkan only)
-        gles.setText(Tr.t("OpenGL ES — нативный на 97 %"));
-        vk.setText(Tr.t("Vulkan — нативный на 100 %"));
-        for (android.widget.RadioButton rb : new android.widget.RadioButton[] {gles, vk}) {
-            rb.setId(View.generateViewId());
-            rb.setTextSize(15);
-            r.addView(rb);
-        }
-        (lp.getBoolean("vulkan", false) ? vk : gles).setChecked(true);
-        g.addView(r);
-        // ANGLE: only with OpenGL ES (the system's OpenGL ES on Vulkan), shown while OpenGL ES is chosen
-        android.widget.CheckBox angle = new android.widget.CheckBox(this);
-        angle.setText(Tr.t("ANGLE (системный, OpenGL ES через Vulkan)"));
-        angle.setTextSize(15);
-        angle.setChecked(lp.getBoolean("angle", false));
-        android.widget.RadioGroup.LayoutParams al = new android.widget.RadioGroup.LayoutParams(
-                android.widget.RadioGroup.LayoutParams.MATCH_PARENT, android.widget.RadioGroup.LayoutParams.WRAP_CONTENT);
-        al.leftMargin = dp(28);  // right under the OpenGL ES choice, indented
-        r.addView(angle, 1, al);
-        // a plain restart: no save, no save loaded after it (the game starts at its main menu); highlighted while the
-        // chosen renderer is not the running one
-        android.widget.Button restart = menuButton(Tr.t("Перезапустить игру"));
-        restart.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-                .setMessage(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
-                .setPositiveButton(Tr.t("Перезапустить"), (d, w) -> restartThroughLauncher())
-                .setNegativeButton(Tr.t("Отмена"), null)
-                .show());
-        android.content.res.ColorStateList plain = restart.getTextColors();
-        Runnable mark = () -> {
-            angle.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);
-            boolean diff = vk.isChecked() != nowVulkan || (!vk.isChecked() && angle.isChecked() != nowAngle);
-            restart.setSelected(diff);  // the game's look: an orange button (FactorioSkin.button)
-            if (!skinOn) restart.setTextColor(diff ? android.content.res.ColorStateList.valueOf(0xFFFF9F1C) : plain);
-        };
-        r.setOnCheckedChangeListener((gr, id) -> {
-            launcherPrefs().edit().putBoolean("vulkan", id == vk.getId()).commit();
-            mark.run();
-        });
-        angle.setOnCheckedChangeListener((b, on) -> {
-            launcherPrefs().edit().putBoolean("angle", on).commit();
-            mark.run();
-        });
-        mark.run();
-        g.addView(restart, fullWidth(dp(4)));
-        android.widget.CheckBox cache = new android.widget.CheckBox(this);
-        cache.setText(Tr.t("Кэш атласов игры — быстрая загрузка со второго запуска"));
-        cache.setTextSize(15);
-        cache.setChecked(lp.getBoolean("atlasCache", true));
-        cache.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("atlasCache", on).commit());
-        // the game's trash icon: deletes the atlas cache (the game writes it again on its next start)
-        android.widget.ImageButton trash = new android.widget.ImageButton(this);
-        android.graphics.Bitmap ti = trashIcon();
-        if (ti != null) trash.setImageBitmap(ti);
-        else trash.setImageResource(android.R.drawable.ic_menu_delete);
-        trash.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        trash.setContentDescription(Tr.t("Сбросить кэш атласов"));
-        trash.setOnClickListener(v -> {
-            File f = gameDir() != null ? new File(gameDir(), "atlas-cache.dat") : null;
-            long mb = f != null && f.isFile() ? f.length() >> 20 : 0;
-            new android.app.AlertDialog.Builder(this)
-                    .setMessage(mb > 0 ? String.format(java.util.Locale.ROOT, Tr.t("Сбросить кэш атласов (%d МБ)? Игра соберёт его заново при следующем запуске (дольше обычного)."), mb)
-                            : Tr.t("Кэша атласов нет."))
-                    .setPositiveButton(mb > 0 ? Tr.t("Сбросить") : "OK", (d, w) -> {
-                        if (mb > 0 && f.delete())
-                            android.widget.Toast.makeText(this, Tr.t("Кэш атласов удалён"), android.widget.Toast.LENGTH_SHORT).show();
-                    })
-                    .setNegativeButton(mb > 0 ? Tr.t("Отмена") : null, null)
-                    .show();
-        });
-        LinearLayout cacheRow = new LinearLayout(this);
-        cacheRow.setOrientation(LinearLayout.HORIZONTAL);
-        cacheRow.setGravity(Gravity.CENTER_VERTICAL);
-        cacheRow.setPadding(0, dp(8), 0, 0);
-        cacheRow.addView(cache, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        int side = dp(44);
-        cacheRow.addView(trash, new LinearLayout.LayoutParams(side, side));
-        g.addView(cacheRow);
-    }
-
-    /** The game's trash icon (core/graphics/icons/mip/trash.png: 32 x 32 and its mips side by side), or null. */
-    private android.graphics.Bitmap trashIcon() {
-        File game = gameDir();
-        if (game == null) return null;
-        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(new File(game, "data/core/graphics/icons/mip/trash.png").getPath());
-        if (b == null) return null;
-        int side = Math.min(b.getWidth(), b.getHeight());
-        return android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createBitmap(b, 0, 0, side, side), side * 2, side * 2, false);
-    }
 
     private void showMenuPage(int i) {
         if (i != menuPage && netPage != null) netPage.onPause();  // leaving the network page: the camera closes
@@ -1664,7 +1307,7 @@ public class GameActivity extends SDLActivity {
     private View menuTabRow, menuTitleRow, menuGrip, menuCloseMark, menuPagesBox, menuHead;
     private TextView menuTitle;
     private android.widget.ImageView menuCloseBtn;
-    private boolean skinOn;
+    boolean skinOn;
 
     private boolean skinned() {
         return skinOn && skin != null;
@@ -1745,7 +1388,7 @@ public class GameActivity extends SDLActivity {
         }
     }
 
-    private TextView menuNote(String text) {
+    TextView menuNote(String text) {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(12);
@@ -2104,8 +1747,8 @@ public class GameActivity extends SDLActivity {
         perf.addView(menuNote(glesNow ? Tr.t("Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.")
                 : Tr.t("Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.")));
         dimOff(glesNow, bgRun);
-        perf.addView(textureCompressionSection());
-        perf.addView(gameLocationSection());
+        perf.addView(files.textureCompressionSection());
+        perf.addView(files.gameLocationSection());
         android.widget.ScrollView perfScroll = new android.widget.ScrollView(this);
         perfScroll.addView(perf);
         menuPages[2] = perfScroll;
@@ -2120,7 +1763,7 @@ public class GameActivity extends SDLActivity {
         menuPages[5] = netChat.page();
 
         // Графика: resolution, upscaler, render scale — changed while the game runs
-        menuPages[3] = graphicsPage();
+        menuPages[3] = graphics.graphicsPage();
 
         for (View page : menuPages)
             pages.addView(page, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
