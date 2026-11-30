@@ -17,10 +17,11 @@ Written by Claude (Anthropic's AI) under Fagarester's direction.
   update), mimalloc for the game's allocations.
 - `fnsdl/` — SDL3 dynamic-API layer and the GL layer: desktop GL calls → GLES 3.2, texture formats (BC native,
   ETC2 transcoding and cache on GPUs without BC), upscaling (Snapdragon GSR, changeable while playing), Adreno
-  workarounds; an experimental Vulkan renderer (`fnsdl/vk`, see `VULKAN.md`).
+  workarounds; the native Vulkan renderer (`fnsdl/vk`, `fnsdl/nvk`, see `NVK.md`).
+- `common/` — the log categories shared by the loader and libfnsdl (`FN_LOG`, `docs/LOGS.md`).
 - `fnxz/` — native `.tar.xz` decoding (liblzma) for unpacking the game archive.
-- `android/` — the app: first start (find the game, choose folder / archive / demo), settings (hold the app icon →
-  "Настройки"), on-screen controls (stick, multi-function keys, themes, tutorial), quick bar panel, mouse support,
+- `android/` — the app: first start (find the game, choose folder / archive / demo), test screen (hold the app icon →
+  "Тесты": logs, benchmark, lab run; see `docs/LOGS.md`), settings in the game's gear menu, on-screen controls (stick, multi-function keys, themes, tutorial), quick bar panel, mouse support,
   the gear menu (graphics, performance, HUD with ping), moving the game between shared and internal storage, and
   the "Сеть" tab: play together over the internet without any server — one phone hosts, the others scan its QR
   invite; end-to-end encrypted (see `NETWORK.md`).

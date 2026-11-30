@@ -1,3 +1,39 @@
+# Factorio native — ветка refactor (/root/factorio-native-refactor), 2026-11-30
+
+Отдельная копия проекта для полного рефакторинга (просьба пользователя 2026-11-30): «полный рефакторинг и
+реструктуризация, чистка от мусора, упор в производительность; правильный и читабельный код; отдельное приложение с
+припиской рефакторинг; в тестах галочки логирования, больше всего — Vulkan». Оригинал /root/factorio-native не тронут.
+Git: ветка `refactor` (локально, не опубликовано; GitHub — только по команде пользователя).
+
+Приложение: com.factorynative.refactor, «FNative Рефакторинг», папка Download/FNativeRefactor (build.gradle:
+applicationId, resValue app_name, BuildConfig.WORK_DIR — вернуть в FNative = эти три строки). Подпись — ключ FNative.
+Папка игры может быть общей с FNative (общие сохранения, моды и atlas-cache.dat).
+APK: out/FNative-0.207-refactor.apk (21,3 МБ: +8 МБ слой проверки Vulkan). На телефоне НЕ проверен.
+
+Сделано:
+- Журналы: категории во время работы (FN_LOG, common/fnlog.*) вместо отдельной сборки FN_LOG=1; галочки в «Тестах»
+  (TestScreen + LogSettings), справка docs/LOGS.md. Vulkan: vk, vkdev, vkval (слой VK_LAYER_KHRONOS_validation
+  1.4.363.1 в APK, tools/get-vk-validation.sh со сверкой SHA-256), vkswap, vkframe, vkgpu (метки времени ГП), vkmem,
+  vkpipe, vktex, vktrace. Приложение: AppLog (app.log, exits.log, anr.log, logcat.txt).
+- Загрузчик: loader/hook.c — один построитель трамплинов вместо пяти копий; патч кода после загрузки держит страницу
+  исполняемой; поиск символов по хэшу; убран пробник панели быстрого доступа.
+- libfnsdl: fnsdl.c разделён (frame.c, background.c, app.c — функции libfnative один раз вместо 8 копий dlopen/dlsym);
+  nvk проверяет все функции игры до подмены (nvk_patch-таблицы); убран отладочный код прошлых расследований.
+- Ошибки: таблица текстур fngl_tex.c зависала после 4096 имён (GPU без BC); проверки нехватки памяти; гонка
+  заявки масштаба рендера; нет типа device-local памяти; заголовок замера показывал несуществующий переключатель
+  mimalloc; GL-поиск без суффикса KHR (−0,14 с на старте).
+- Java: LauncherActivity → GameConfig, TestScreen; GameActivity 4986 → 2693 строк: KeyStyles, DeviceStats, Hud,
+  Benchmark, QuickBarPanel, GraphicsPage, GameFilesSection, StylePicker, виды (MouseCursor, CursorPad, Stick, Wheel,
+  RadialMenu, MarkedKey, CircleBg); убраны одноразовые миграции до 0.194.
+- Инструменты: tools/proot-run.sh (GLES / nvk в proot), tools/javac-check.sh (проверка Java за 4 с).
+
+Проверено (2026-11-30): сборка без предупреждений (C), javac и Gradle, Lint (ошибки только известные: NetVoice,
+вендорный SDL), proot Adreno 830: GLES меню, nvk меню и мегабаза 2m_final 60 FPS со всеми категориями журнала,
+--benchmark 600 тиков старая/новая 22,9–23,0 / 22,0–23,1 мс (без разницы). Не проверено: телефон (экран «Тесты»,
+слой проверки на устройстве, Mali, разделённые классы интерфейса), сетевые тесты на ПК (сетевой код не менялся).
+
+Дальше: пользователь ставит APK рядом с FNative и проверяет; затем — по его решению — перенос в основной FNative.
+
 # Factorio native (bionic) — состояние на 2026-11-17
 
 Цель: официальный Linux ARM64 Factorio в процессе bionic, рендер напрямую на GLES, без мостов.

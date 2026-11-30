@@ -313,10 +313,10 @@
   бывает старой ориентации — своя клавиатура то крупная, то мелкая. Брать ориентацию и размеры из Configuration
   (orientation, smallestScreenWidthDp).
 
-- 2026-11-27 логи вырезаны по решению пользователя («жрёт много», 0.204): обычная сборка не пишет fnative.log, anr.log,
-  exits.log, logcat.txt. Для диагностики с телефона нужна отдельная сборка FN_LOG=1 (tools/build-*.sh); FNGL_LOG и
-  прочие *_TRACE без неё ничего не дают. Не возвращать логи в обычную сборку без просьбы пользователя. Подробно:
-  CONTINUE.md «Логи вырезаны — 0.204».
+- 2026-11-27 логи вырезаны по решению пользователя («жрёт много», 0.204). ЗАМЕНЕНО 2026-11-30 (ветка refactor): пользователь
+  попросил галочки логирования в «Тестах». Теперь логи — категории во время работы (FN_LOG, common/fnlog.h), по
+  умолчанию всё выключено: ничего не пишется, выключенная категория стоит одну проверку бита. Сборки FN_LOG=1 больше
+  нет. Справка: docs/LOGS.md.
 - 2026-11-27 Android Lint: нужен JAVA_HOME=/usr/lib/jvm/java-17-openjdk-arm64 (с Java 25 Gradle падает на javaCompiler);
   первый запуск без --offline (lint-gradle 32.3.1 не было в кеше), дальше можно --offline. Отчёт:
   android/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt.
@@ -329,3 +329,21 @@
 - 2026-11-27 mimalloc purge_delay 0 против 10 мс (--benchmark 2m_final 3000 тиков, 2 круга): 23,0/24,2 против
   22,3/23,8 мс/тик (~2–3 %, в пределах разброса кругов); system 25,6/25,9. Рост 7→10 Вт у пользователя этим не
   объясняется. Данные: /tmp/fn-pw/b-*.log.
+
+- 2026-11-30 (refactor) eglGetProcAddress на Adreno 830 (proot, tests: /tmp/fnr/t/egltime.c): промах 0,5–0,9 мс, первый
+  вызов в процессе ~310 мс; dlsym из libGLESv3 ~0,15 мс. Игра спрашивает ~100 функций настольного GL, которых нет в
+  GLES: 4 поиска на каждую (имя, EXT, OES, KHR) стоили 0,43 с запуска. Суффикс KHR не нашёл ни одной (KHR_debug — ядро
+  GLES 3.2), EXT/OES нужны (glMapBufferOES, glQueryCounterEXT, glMultiDrawArraysEXT…). Имя без суффикса через EGL
+  тоже нужно: Adreno отдаёт там glPointSize, glLogicOp, glPointParameterf(v).
+- 2026-11-30 (refactor, по коду, на телефоне не наблюдалось) правка кода игры после загрузки (fn_game_redirect_at:
+  nvk, ETC2 внутри игры) делала страницу RW без X: поток игры на той же странице упал бы (SIGSEGV). Теперь RWX на
+  время записи (anonymous execmem у приложения уже есть — без него загрузчик не работал бы). Таблица текстур
+  fngl_tex.c имела 4096 мест без роста — после 4096 имён map_put зациклилась бы (GPU без BC); теперь растёт.
+- 2026-11-30 (refactor) у нового приложения (другой package) чистые настройки: одноразовые миграции «удалить один раз»
+  сработали бы снова и удалили бы atlas-cache.dat в общей с FNative папке игры. Миграции до 0.194 удалены.
+- 2026-11-30 (refactor) слой VK_LAYER_KHRONOS_validation в proot не загрузить (загрузчик Android ищет слои в папке
+  библиотек приложения); в proot проверены только VK_EXT_debug_utils (мессенджер создаётся, драйвер молчит) и запасной
+  путь без слоя. На телефоне слой из APK не проверен.
+- 2026-11-30 (refactor) перенос участков GameActivity в классы: tools в work/refactor (extract.py, fixrefs.py) и
+  move.py, fixall.sh, access.py, fixp.py (там же); ловушка — локальная переменная `a` в перенесённом коде затеняет ссылку на активити
+  (`a.dp` → «double cannot be dereferenced»); `this` в конструкторах View → `a`, внутри анонимных Runnable — не трогать.
