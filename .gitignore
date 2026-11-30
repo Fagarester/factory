@@ -8,3 +8,4 @@ fnsdl/fngl_stubs.h
 third_party/gsr/
 analysis/
 __pycache__/
+android/build/

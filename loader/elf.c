@@ -37,6 +37,38 @@ static int cmp_sym(const void *a, const void *b) {
   return x->st_value < y->st_value ? -1 : x->st_value > y->st_value;
 }
 
+// ---- symbol lookup by name: an open-addressing hash of the defined symbols, built on the first lookup (about 290
+// thousand symbols in 2.1.19; a full scan per lookup took milliseconds, and the hooks and nvk look up dozens). The
+// first symbol of a name in .symtab order wins, as with the earlier scan.
+static uint32_t *sym_hash;  // symbol index + 1, 0 = empty
+static size_t sym_hash_mask;
+
+static uint32_t name_hash(const char *s) {
+  uint32_t h = 2166136261u;  // FNV-1a
+  while (*s) h = (h ^ (uint8_t)*s++) * 16777619u;
+  return h;
+}
+
+static void build_sym_hash(const fn_image *img) {
+  size_t cap = 1024;
+  while (cap < img->nsyms * 2) cap <<= 1;
+  sym_hash = calloc(cap, sizeof *sym_hash);
+  if (!sym_hash) fn_die("symbol index: out of memory");
+  sym_hash_mask = cap - 1;
+  for (size_t i = 0; i < img->nsyms; i++) {
+    const Elf64_Sym *s = &img->symtab[i];
+    const char *name = img->strtab + s->st_name;
+    if (!s->st_value || !*name) continue;
+    for (size_t k = name_hash(name) & sym_hash_mask;; k = (k + 1) & sym_hash_mask) {
+      if (!sym_hash[k]) {
+        sym_hash[k] = (uint32_t)i + 1;
+        break;
+      }
+      if (!strcmp(img->strtab + img->symtab[sym_hash[k] - 1].st_name, name)) break;  // an earlier one of that name
+    }
+  }
+}
+
 static void load_symtab(fn_image *img) {
   const Elf64_Shdr *st = find_section(img, ".symtab");
   if (!st) return;
@@ -51,14 +83,21 @@ static void load_symtab(fn_image *img) {
     if (ELF64_ST_TYPE(s->st_info) == STT_FUNC && s->st_value) img->funcs[img->nfuncs++] = s;
   }
   qsort(img->funcs, img->nfuncs, sizeof(*img->funcs), cmp_sym);
+  build_sym_hash(img);  // before any thread looks a symbol up
+}
+
+const Elf64_Sym *fn_find_sym(const fn_image *img, const char *name) {
+  if (!img->nsyms) return NULL;
+  for (size_t k = name_hash(name) & sym_hash_mask; sym_hash[k]; k = (k + 1) & sym_hash_mask) {
+    const Elf64_Sym *s = &img->symtab[sym_hash[k] - 1];
+    if (!strcmp(img->strtab + s->st_name, name)) return s;
+  }
+  return NULL;
 }
 
 uintptr_t fn_find_symbol(const fn_image *img, const char *name) {
-  for (size_t i = 0; i < img->nsyms; i++) {
-    const Elf64_Sym *s = &img->symtab[i];
-    if (s->st_value && !strcmp(img->strtab + s->st_name, name)) return (uintptr_t)img->base + s->st_value;
-  }
-  return 0;
+  const Elf64_Sym *s = fn_find_sym(img, name);
+  return s ? (uintptr_t)img->base + s->st_value : 0;
 }
 
 const Elf64_Sym *fn_symbol_at(const fn_image *img, uintptr_t addr) {
@@ -257,6 +296,7 @@ int fn_load(fn_image *img, const char *path) {
   }
   __builtin___clear_cache((char *)img->tramp, (char *)img->tramp + img->tramp_used);
   if (mprotect(img->tramp, img->tramp_size, PROT_READ | PROT_EXEC)) fn_die("mprotect tramp rx: %s", strerror(errno));
+  fn_hooks_seal();
   fn_log("loaded %s at %p (span 0x%zx, %d TLS sites, %zu symbols)", img->path, img->base, img->span,
          img->tls_sites, img->nfuncs);
   return 0;

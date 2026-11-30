@@ -1,9 +1,6 @@
-// Frame and game-tick statistics for the HUD.
-//
-// Ticks: the entry of a function the game runs once per update tick
-// (Scenario::update) is redirected to a trampoline that counts the call,
-// runs the moved first instruction and jumps back. Frames: libfnsdl reports
-// every SwapWindow through fn_stat_frame().
+// Frame and game-tick statistics for the HUD, and the values the app sets for libfnsdl (limits, background, volume,
+// live graphics). Ticks: tick.c counts the game's tick function; frames: libfnsdl reports every SwapWindow through
+// fn_stat_frame().
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,122 +52,6 @@ void fn_stats_read(float *fps, float *ups, float *frames, int n) {
   last_t = t;
   last_ticks = ticks;
   for (int k = 0; k < n; k++) frames[n - 1 - k] = k < (int)pos ? frame_ms[(pos - 1 - k) % FRAMES] : 0;
-}
-
-static int pc_relative(uint32_t w) {
-  return (w & 0x1f000000) == 0x10000000 ||  // adr / adrp
-         (w & 0x7c000000) == 0x14000000 ||  // b / bl
-         (w & 0x7e000000) == 0x34000000 ||  // cbz / cbnz
-         (w & 0x7e000000) == 0x36000000 ||  // tbz / tbnz
-         (w & 0xff000010) == 0x54000000 ||  // b.cond
-         (w & 0x3b000000) == 0x18000000;    // ldr literal
-}
-
-// Keeps argument register x<reg> of every call to [symbol] in *dst (the last call wins).
-int fn_hook_store(fn_image *img, const char *symbol, int reg, volatile uint64_t *dst) {
-  uintptr_t fn = fn_find_symbol(img, symbol);
-  if (!fn) return -1;
-  uint32_t *site = (uint32_t *)fn;
-  if (pc_relative(*site)) { fn_log("hook %s: first instruction is pc-relative, skipped", symbol); return -1; }
-  if (img->tramp_used + 40 > img->tramp_size) return -1;
-  size_t at = (img->tramp_used + 7) & ~(size_t)7;
-  uint32_t *t = (uint32_t *)(img->tramp + at);
-  t[0] = 0x58000000u | (6u << 5) | 16;           // ldr x16, lit (t+24)
-  t[1] = 0xf9000200u | (uint32_t)(reg & 31);     // str x<reg>, [x16]
-  t[2] = *site;                                  // moved first instruction
-  intptr_t d = (intptr_t)((uintptr_t)site + 4 - (uintptr_t)&t[3]);
-  t[3] = 0x14000000u | ((uint32_t)(d >> 2) & 0x03ffffff);  // b fn+4
-  t[4] = 0xd503201fu;                            // nop
-  t[5] = 0xd503201fu;                            // nop (literal alignment)
-  *(uint64_t *)&t[6] = (uint64_t)(uintptr_t)dst;
-  img->tramp_used = at + 32;
-  intptr_t e = (intptr_t)((uintptr_t)t - (uintptr_t)site);
-  *site = 0x14000000u | ((uint32_t)(e >> 2) & 0x03ffffff);  // b trampoline
-  fn_log("hook %s: keeping x%d", symbol, reg);
-  return 0;
-}
-
-// As fn_hook_store, for two argument registers.
-int fn_hook_store2(fn_image *img, const char *symbol, int ra, volatile uint64_t *da, int rb, volatile uint64_t *db) {
-  uintptr_t fn = fn_find_symbol(img, symbol);
-  if (!fn) return -1;
-  uint32_t *site = (uint32_t *)fn;
-  if (pc_relative(*site)) { fn_log("hook %s: first instruction is pc-relative, skipped", symbol); return -1; }
-  if (img->tramp_used + 48 > img->tramp_size) return -1;
-  size_t at = (img->tramp_used + 7) & ~(size_t)7;
-  uint32_t *t = (uint32_t *)(img->tramp + at);
-  t[0] = 0x58000000u | (6u << 5) | 16;           // ldr x16, lit a (t+24)
-  t[1] = 0xf9000200u | (uint32_t)(ra & 31);      // str x<ra>, [x16]
-  t[2] = 0x58000000u | (6u << 5) | 16;           // ldr x16, lit b (t+32)
-  t[3] = 0xf9000200u | (uint32_t)(rb & 31);      // str x<rb>, [x16]
-  t[4] = *site;                                  // moved first instruction
-  intptr_t d = (intptr_t)((uintptr_t)site + 4 - (uintptr_t)&t[5]);
-  t[5] = 0x14000000u | ((uint32_t)(d >> 2) & 0x03ffffff);  // b fn+4
-  *(uint64_t *)&t[6] = (uint64_t)(uintptr_t)da;
-  *(uint64_t *)&t[8] = (uint64_t)(uintptr_t)db;
-  img->tramp_used = at + 40;
-  intptr_t e = (intptr_t)((uintptr_t)t - (uintptr_t)site);
-  *site = 0x14000000u | ((uint32_t)(e >> 2) & 0x03ffffff);  // b trampoline
-  fn_log("hook %s: keeping x%d, x%d", symbol, ra, rb);
-  return 0;
-}
-
-// As fn_hook_store2, and counts the calls in *counter after the stores (a new call is seen even when the
-// registers repeat: an object made again at a freed one's address).
-int fn_hook_store2_count(fn_image *img, const char *symbol, int ra, volatile uint64_t *da, int rb, volatile uint64_t *db,
-                         volatile uint64_t *counter) {
-  uintptr_t fn = fn_find_symbol(img, symbol);
-  if (!fn) return -1;
-  uint32_t *site = (uint32_t *)fn;
-  if (pc_relative(*site)) { fn_log("hook %s: first instruction is pc-relative, skipped", symbol); return -1; }
-  if (img->tramp_used + 72 > img->tramp_size) return -1;
-  size_t at = (img->tramp_used + 7) & ~(size_t)7;
-  uint32_t *t = (uint32_t *)(img->tramp + at);
-  // literals at t+40, t+48, t+56 (instructions 10, 12, 14): ldr literal offsets in words from each ldr
-  t[0] = 0x58000000u | (10u << 5) | 16;          // ldr x16, lit a
-  t[1] = 0xf9000200u | (uint32_t)(ra & 31);      // str x<ra>, [x16]
-  t[2] = 0x58000000u | (10u << 5) | 16;          // ldr x16, lit b
-  t[3] = 0xf9000200u | (uint32_t)(rb & 31);      // str x<rb>, [x16]
-  t[4] = 0x58000000u | (10u << 5) | 16;          // ldr x16, lit counter
-  t[5] = 0xf9400211u;                            // ldr x17, [x16]
-  t[6] = 0x91000631u;                            // add x17, x17, #1
-  t[7] = 0xc89ffe11u;                            // stlr x17, [x16]: the stores above are seen first
-  t[8] = *site;                                  // moved first instruction
-  intptr_t d = (intptr_t)((uintptr_t)site + 4 - (uintptr_t)&t[9]);
-  t[9] = 0x14000000u | ((uint32_t)(d >> 2) & 0x03ffffff);  // b fn+4
-  *(uint64_t *)&t[10] = (uint64_t)(uintptr_t)da;
-  *(uint64_t *)&t[12] = (uint64_t)(uintptr_t)db;
-  *(uint64_t *)&t[14] = (uint64_t)(uintptr_t)counter;
-  img->tramp_used = at + 64;
-  intptr_t e = (intptr_t)((uintptr_t)t - (uintptr_t)site);
-  *site = 0x14000000u | ((uint32_t)(e >> 2) & 0x03ffffff);  // b trampoline
-  fn_log("hook %s: keeping x%d, x%d, counting calls", symbol, ra, rb);
-  return 0;
-}
-
-int fn_hook_counter(fn_image *img, const char *symbol, volatile uint64_t *counter) {
-  uintptr_t fn = fn_find_symbol(img, symbol);
-  if (!fn) return -1;
-  uint32_t *site = (uint32_t *)fn;
-  if (pc_relative(*site)) { fn_log("hook %s: first instruction is pc-relative, skipped", symbol); return -1; }
-  if (img->tramp_used + 48 > img->tramp_size) return -1;
-  size_t at = (img->tramp_used + 7) & ~(size_t)7;
-  uint32_t *t = (uint32_t *)(img->tramp + at);
-  int k = 0;
-  t[k++] = 0x58000000u | (7u << 5) | 16;  // ldr x16, lit (t+28)
-  t[k++] = 0xf9400211u;                   // ldr x17, [x16]
-  t[k++] = 0x91000631u;                   // add x17, x17, #1
-  t[k++] = 0xf9000211u;                   // str x17, [x16]
-  t[k++] = *site;                         // moved first instruction
-  intptr_t d = (intptr_t)((uintptr_t)site + 4 - (uintptr_t)&t[k]);
-  t[k++] = 0x14000000u | ((uint32_t)(d >> 2) & 0x03ffffff);  // b fn+4
-  t[k++] = 0xd503201fu;                   // nop (literal alignment)
-  *(uint64_t *)&t[k] = (uint64_t)(uintptr_t)counter;  // t+28: 7 instructions in
-  img->tramp_used = at + 7 * 4 + 8;
-  intptr_t e = (intptr_t)((uintptr_t)t - (uintptr_t)site);
-  *site = 0x14000000u | ((uint32_t)(e >> 2) & 0x03ffffff);  // b trampoline
-  fn_log("hook %s: counting calls", symbol);
-  return 0;
 }
 
 #ifdef __ANDROID__

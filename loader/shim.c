@@ -37,22 +37,6 @@ static void *h_libc, *h_libm, *h_libdl;
 #include <android/log.h>
 #endif
 
-#ifdef FN_LOG
-void fn_log(const char *fmt, ...) {
-  va_list ap;
-#ifdef __ANDROID__
-  va_start(ap, fmt);
-  __android_log_vprint(ANDROID_LOG_INFO, "fnative", fmt, ap);
-  va_end(ap);
-#endif
-  va_start(ap, fmt);
-  fputs("[fnative] ", stderr);
-  vfprintf(stderr, fmt, ap);
-  fputc('\n', stderr);
-  va_end(ap);
-}
-#endif
-
 void fn_die(const char *fmt, ...) {
   va_list ap;
 #ifdef __ANDROID__
@@ -236,7 +220,6 @@ extern char *__gnu_strerror_r(int, char *, size_t);
 
 // sysconf: glibc and bionic number the _SC_* names differently.
 static long s_sysconf(int name) {
-  static int warned;
   switch (name) {
     case 0: return sysconf(_SC_ARG_MAX);
     case 1: return sysconf(_SC_CHILD_MAX);
@@ -259,7 +242,6 @@ static long s_sysconf(int name) {
     case 190: return sysconf(_SC_LEVEL1_DCACHE_LINESIZE);
   }
   fn_log("sysconf: unmapped glibc name %d", name);
-  (void)warned;
   errno = EINVAL;
   return -1;
 }
@@ -480,10 +462,13 @@ static ssize_t s_readlink(const char *p, char *buf, size_t n) {
   return readlink(p, buf, n);
 }
 static int s_open(const char *p, int flags, ...) {
-  va_list ap;
-  va_start(ap, flags);
-  int mode = va_arg(ap, int);
-  va_end(ap);
+  int mode = 0;
+  if (flags & (O_CREAT | O_TMPFILE)) {  // the mode argument is there only then
+    va_list ap;
+    va_start(ap, flags);
+    mode = va_arg(ap, int);
+    va_end(ap);
+  }
   return open(is_self_exe(p) ? img->path : p, flags, mode);
 }
 static FILE *s_fopen(const char *p, const char *m) { return fopen(is_self_exe(p) ? img->path : p, m); }

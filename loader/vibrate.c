@@ -7,8 +7,6 @@
 // Found in 2.1.24; each spot is checked by its instructions, another game version just keeps its checks.
 #include "fn.h"
 
-#include <string.h>
-
 typedef struct { uint32_t mask, value; } insn;
 
 #define NOP 0xd503201fu
@@ -21,9 +19,7 @@ static const insn gate_no_gamepad[] = {{0xfffffc00u, 0xf9409800u}, {0xfffffc1fu,
 
 // Turns the branch closing each [pat] in [symbol] into a nop; [want] matches or nothing is changed.
 static int open_gates(fn_image *img, const char *symbol, const insn *pat, int n, int want) {
-  const Elf64_Sym *s = NULL;
-  for (size_t i = 0; i < img->nsyms && !s; i++)
-    if (img->symtab[i].st_value && !strcmp(img->strtab + img->symtab[i].st_name, symbol)) s = &img->symtab[i];
+  const Elf64_Sym *s = fn_find_sym(img, symbol);
   if (!s || !s->st_size) {
     fn_log("vibration: %s not found", symbol);
     return 0;

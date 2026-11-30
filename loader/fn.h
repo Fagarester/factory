@@ -34,29 +34,34 @@ typedef struct fn_image {
 
 extern fn_image fn_img;
 
-// Logging is compiled out: the calls and their arguments are not in the binary. A build with FN_LOG=1
-// (tools/build-loader.sh) brings it back (stderr, logcat).
-#ifdef FN_LOG
-void fn_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-#else
-static inline __attribute__((format(printf, 1, 2))) void fn_log_off(const char *fmt, ...) { (void)fmt; }
-#define fn_log(...) (0 ? fn_log_off(__VA_ARGS__) : (void)0)
-#endif
+// Loader log lines: the "core" category of FN_LOG (common/fnlog.h); off, a call costs one bit test.
+#include "../common/fnlog.h"
+#define fn_log(...) FNLOG(FNLOG_CORE, __VA_ARGS__)
 __attribute__((noreturn)) void fn_die(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 // elf.c
 int fn_load(fn_image *img, const char *path);
 uintptr_t fn_find_symbol(const fn_image *img, const char *name);
+const Elf64_Sym *fn_find_sym(const fn_image *img, const char *name);
 const Elf64_Sym *fn_symbol_at(const fn_image *img, uintptr_t addr);
 void fn_run_init(fn_image *img, int argc, char **argv, char **envp);
 
-// stats.c
-extern volatile uint64_t fn_tick_count;
+// hook.c: changes to the game's code (see there). 0 when done.
+int fn_insn_pc_relative(uint32_t w);
+int fn_hook_call(fn_image *img, const char *symbol, void (*cb)(void));      // cb() at the function's start
 int fn_hook_counter(fn_image *img, const char *symbol, volatile uint64_t *counter);
-// tick.c: a call into C at a game function's start; the tick hook (UPS counter and the UPS limit)
-int fn_hook_call(fn_image *img, const char *symbol, void (*cb)(void));
-int fn_tick_hook(fn_image *img, const char *symbol);
+int fn_hook_store(fn_image *img, const char *symbol, int reg, volatile uint64_t *dst);  // keeps argument x<reg>
+// keeps n argument registers (x0..x15) in dsts[i] at each call, then counts the call in *counter (if not NULL,
+// a release store: the kept values are seen first)
+int fn_hook_record(fn_image *img, const char *symbol, int n, const int *regs, volatile uint64_t *const *dsts,
+                   volatile uint64_t *counter);
+void fn_hooks_seal(void);  // fn_load is done: later patches keep the pages executable while writing
+
+// stats.c, tick.c
+extern volatile uint64_t fn_tick_count;
+int fn_tick_hook(fn_image *img, const char *symbol);  // UPS counter and the UPS limit
 void fn_set_ups_limit(int n);
+void fn_stats_read(float *fps, float *ups, float *frames, int n);
 // netping.c: the game's sendto, watched for the HUD's multiplayer ping
 #include <sys/socket.h>
 ssize_t fn_net_sendto(int fd, const void *buf, size_t n, int flags, const struct sockaddr *to, socklen_t len);
@@ -65,17 +70,12 @@ void fn_restart_init(void);
 int fn_game_execv(const char *path, char *const argv[]);
 void fn_restart_hooks(fn_image *img);
 void *fn_game_lookup(const char *name);
-int fn_hook_store(fn_image *img, const char *symbol, int reg, volatile uint64_t *dst);
-int fn_hook_store2(fn_image *img, const char *symbol, int ra, volatile uint64_t *da, int rb, volatile uint64_t *db);
-int fn_hook_store2_count(fn_image *img, const char *symbol, int ra, volatile uint64_t *da, int rb, volatile uint64_t *db,
-                         volatile uint64_t *counter);
 // quickbar.c: the player's quick bar, read from the game's memory
 void fn_quickbar_init(fn_image *img);
 void fn_vibrate_init(fn_image *img);
 void fn_inputmethod_init(fn_image *img);
 void fn_alloc_init(void);
 void *fn_alloc_lookup(const char *name);
-void fn_stats_read(float *fps, float *ups, float *frames, int n);
 
 // run.c
 int fn_run(const char *game, int argc, char **argv);

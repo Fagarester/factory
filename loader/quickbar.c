@@ -4,13 +4,9 @@
 // (QuickBar::at, QuickBarSlot::setID; checked in 2.1.24 on a save): pages = vector<vector<QuickBarSlot>> at
 // QuickBar+0x10 (10 x 10), slot = 0x90 bytes, item ID u16 at +0x08 (quality u8 at +0x0a), type u8 at +0x88
 // (1 = item, 0 = empty).
-// FN_QB_PROBE=1 logs what it finds every 5 s (to work out and check the layout).
 #include "fn.h"
 
-#include <pthread.h>
-#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 #ifdef __ANDROID__
 #include <jni.h>
 #endif
@@ -40,60 +36,6 @@ static int plausible_ptr(uint64_t v) {
   return v >= 0x10000 && !(v & 7) && v < 0x0000800000000000ull;
 }
 
-static void probe(void) {
-  uintptr_t qb = (uintptr_t)qb_ptr;
-  fn_log("quickbar probe: QuickBar* %p, indexToPrototype %p, in game %d", (void *)qb, (void *)index_to_proto, fn_in_game());
-  if (!qb) return;
-  for (int off = 0; off < 0x40; off += 16)
-    fn_log("  QuickBar+0x%02x: %016llx %016llx", off, (unsigned long long)*(uint64_t *)(qb + off),
-           (unsigned long long)*(uint64_t *)(qb + off + 8));
-  for (int off = 0; off < 0x80; off += 8) {
-    uint64_t b = *(uint64_t *)(qb + off), e = *(uint64_t *)(qb + off + 8);
-    if (!plausible_ptr(b) || !plausible_ptr(e) || UNTAG(e) <= UNTAG(b) || (UNTAG(e) - UNTAG(b)) % 24 ||
-        (UNTAG(e) - UNTAG(b)) / 24 > 20) continue;
-    int pages = (int)((UNTAG(e) - UNTAG(b)) / 24);
-    fn_log("  +0x%x: %d pages?", off, pages);
-    for (int pg = 0; pg < pages && pg < 2; pg++) {
-      uint64_t sb = *(uint64_t *)(b + pg * 24), se = *(uint64_t *)(b + pg * 24 + 8);
-      if (!plausible_ptr(sb) || UNTAG(se) < UNTAG(sb) || (UNTAG(se) - UNTAG(sb)) % 0x90) { fn_log("   page %d: not slots", pg); continue; }
-      int n = (int)((UNTAG(se) - UNTAG(sb)) / 0x90);
-      for (int i = 0; i < n && i < 10; i++) {
-        uintptr_t slot = sb + i * 0x90;
-        unsigned id = *(uint16_t *)(slot + 0x08);  // IDWithQualityFilter: item ID u16, quality u8 at +0x0a
-        unsigned type = *(uint8_t *)(slot + 0x88);
-        if (getenv("FN_QB_DUMP") && pg == 0 && (i == 0 || i == 9)) {  // a full slot and an empty one, as words
-          for (int w = 0; w < 0x90; w += 16)
-            fn_log("    slot %d +0x%02x: %016llx %016llx", i, w, (unsigned long long)*(uint64_t *)(slot + w),
-                   (unsigned long long)*(uint64_t *)(slot + w + 8));
-        }
-        char name[96] = "?";
-        if (id != 0xffff && index_to_proto) {
-          uint64_t vb = *(uint64_t *)index_to_proto, ve = *(uint64_t *)(index_to_proto + 8);
-          if (plausible_ptr(vb) && id < (UNTAG(ve) - UNTAG(vb)) / 8) {
-            uintptr_t proto = *(uintptr_t *)(vb + id * 8);
-            int found = -1;
-            for (int so = 8; so < 0x80 && found < 0; so += 8)
-              if (plausible_ptr(proto) && readable_string(proto + so, name, sizeof name)) found = so;
-            fn_log("   page %d slot %d: type %u id %u proto %p name '%s' (string at +0x%x)", pg, i, type, id,
-                   (void *)proto, name, found);
-            continue;
-          }
-        }
-        fn_log("   page %d slot %d: type %u id %u", pg, i, type, id);
-      }
-    }
-  }
-}
-
-static void *probe_thread(void *arg) {
-  (void)arg;
-  for (;;) {
-    sleep(5);
-    probe();
-  }
-  return NULL;
-}
-
 static void gamestate_init(fn_image *img);
 
 void fn_quickbar_init(fn_image *img) {
@@ -101,11 +43,6 @@ void fn_quickbar_init(fn_image *img) {
   index_to_proto = fn_find_symbol(img, "_ZN13PrototypeListI13ItemPrototypeE16indexToPrototypeE");
   if (fn_hook_store(img, "_ZN11QuickBarGuiC2ER8QuickBar10GuiContext", 1, &qb_ptr) != 0)
     fn_log("quickbar: QuickBarGui constructor not found");
-  if (getenv("FN_QB_PROBE")) {
-    pthread_t t;
-    pthread_create(&t, NULL, probe_thread, NULL);
-    pthread_detach(t);
-  }
 }
 
 // The item names of the two visible quick bar rows (20 slots, NULL = empty) into names[] (each up to 63 chars).
@@ -173,9 +110,11 @@ static uint64_t game_view, seen_count;
 static int view_hooked;
 
 static void gamestate_init(fn_image *img) {
+  static const int regs[2] = {0, 3};
+  volatile uint64_t *const dsts[2] = {&view_made, &view_sim};
   view_hooked =
-      fn_hook_store2_count(img, "_ZN8GameViewC2ER4GameP6Player9NamedBoolI15IsSImulationTagEP18EngineFramebuffersS4_I17MuteWindSoundsTagE",
-                           0, &view_made, 3, &view_sim, &view_count) == 0 &&
+      fn_hook_record(img, "_ZN8GameViewC2ER4GameP6Player9NamedBoolI15IsSImulationTagEP18EngineFramebuffersS4_I17MuteWindSoundsTagE",
+                     2, regs, dsts, &view_count) == 0 &&
       fn_hook_store(img, "_ZN8GameViewD2Ev", 0, &view_gone) == 0;
   if (!view_hooked) fn_log("game state: GameView not found, the keys always show");
 }
