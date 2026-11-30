@@ -126,14 +126,20 @@
 #define FB_NAME 0x34         // u32 GL framebuffer (ours: nvk_fb)
 
 // ---------------------------------------------------------------- internal API
-#include "../fnlog.h"
-#define nvk_log(...) FNSDL_LOG("nvk", __VA_ARGS__)
-// NVK_TRACE (diagnostics, FN_LOG builds only): read once; 0 at compile time otherwise, so the trace code goes
-#ifdef FN_LOG
-int nvk_trace_on(void);
-#else
-#define nvk_trace_on() 0
-#endif
+#define nvk_log(...) FNLOG(FNLOG_VK, __VA_ARGS__)
+// every replaced game call (log category "vktrace")
+#define nvk_trace_on() FNLOG_ON(FNLOG_VKTRACE)
+#define nvk_trace(...) FNLOG(FNLOG_VKTRACE, __VA_ARGS__)
+
+// A game function replaced by ours: name, replacement, and where its callable original goes (NULL: not needed).
+// Lists end with a NULL name; nvk_activate checks that the game has every one before it changes any.
+typedef struct {
+  const char *sym;
+  void *fn;
+  void **orig;
+} nvk_patch;
+extern const nvk_patch nvk_res_patches[], nvk_draw_patches[];
+int nvk_draw_init(void);  // before the patches: pipeline cache, placeholder textures; 0 = not usable
 
 // game symbols (loader)
 void *nvk_sym(const char *mangled);
@@ -178,10 +184,8 @@ void *nvk_name_get(int table, uint32_t name);
 void nvk_name_del(int table, uint32_t name);
 enum { NVK_T_BUF, NVK_T_TEX, NVK_T_FB, NVK_T_SAMPLER, NVK_T_SHADER, NVK_T_COUNT };
 VkFormat nvk_bitmap_format(int fmt, unsigned *bc);
-void nvk_res_install(void);
 
 // drawing (nvk_draw.c)
-void nvk_draw_install(void);
 void nvk_end_pass(void);
 int nvk_read_pixels(int x, int y, int w, int h, uint8_t *out);
 void nvk_copy_image_sub(uint32_t sname, int slevel, int sx, int sy, int sz, uint32_t dname, int dlevel, int dx, int dy,

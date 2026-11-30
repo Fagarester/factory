@@ -12,6 +12,6 @@ FLAGS="-O2 -g -Wall -Wextra -Wno-unused-parameter -fno-stack-protector"
 $CC -O3 -g -fPIC -fvisibility=hidden -DNDEBUG -DMI_DEBUG=0 -I"$ROOT/third_party/mimalloc/include" \
   -c -o "$ROOT/out/mimalloc.o" "$ROOT/third_party/mimalloc/src/static.c"
 cd "$ROOT/loader"
-$CC $FLAGS -Wl,--export-dynamic-symbol=fn_game_\* -Wl,--export-dynamic-symbol=fn_stat_frame -o "$ROOT/out/fnative" $SRC "$ROOT/out/mimalloc.o" main.c -ldl -lm -llog
+$CC $FLAGS -Wl,--export-dynamic-symbol=fn_\* -o "$ROOT/out/fnative" $SRC "$ROOT/out/mimalloc.o" main.c -ldl -lm -llog
 $CC $FLAGS -shared -fPIC -fvisibility=hidden -Wl,-z,max-page-size=16384 -o "$ROOT/out/libfnative.so" $SRC "$ROOT/out/mimalloc.o" android_main.c -ldl -lm -llog
 echo "built $ROOT/out/fnative $ROOT/out/libfnative.so"

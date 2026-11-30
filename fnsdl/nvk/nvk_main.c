@@ -5,31 +5,16 @@
 #include <string.h>
 
 #include "nvk.h"
+#include "../app.h"
 
-#ifdef FN_LOG
-int nvk_trace_on(void) {
-  static int on = -1;
-  if (on < 0) on = getenv("NVK_TRACE") != NULL;
-  return on;
-}
-#endif
-
-// ---------------------------------------------------------------- the loader's game access (loader/redirect.c)
-static void *(*game_symbol)(const char *);
-static int (*game_redirect)(const char *, void *, void **);
+// ---------------------------------------------------------------- the loader's game access (loader/hook.c)
 static void *(*game_new)(size_t);
 static uint32_t *next_id;
 
-static void *loader_fn(const char *name) {
-  void *h = dlopen("libfnative.so", RTLD_NOW | RTLD_NOLOAD);  // the APK; in proot the loader is the executable
-  void *p = h ? dlsym(h, name) : NULL;
-  return p ? p : dlsym(RTLD_DEFAULT, name);
-}
-
-void *nvk_sym(const char *mangled) { return game_symbol ? game_symbol(mangled) : NULL; }
+void *nvk_sym(const char *mangled) { return app.game_symbol ? app.game_symbol(mangled) : NULL; }
 
 int nvk_redirect(const char *mangled, void *to, void **orig) {
-  int r = game_redirect ? game_redirect(mangled, to, orig) : -1;
+  int r = app.game_redirect ? app.game_redirect(mangled, to, orig) : -1;
   if (r) nvk_log("cannot replace %s (%d)", mangled, r);
   return r;
 }
@@ -94,13 +79,11 @@ static const check checks[] = {
     {"_ZN23GraphicsInterfaceOpenGL18createSamplerStateERK16SamplerStateSpec", 0xb9400ec0, "ldr w, [spec, #0xc]"},
 };
 
-static size_t (*game_symbol_size)(const char *);
-
 static int layout_ok(void) {
   int bad = 0;
   for (size_t i = 0; i < sizeof checks / sizeof *checks; i++) {
     const uint32_t *f = nvk_sym(checks[i].fn);
-    size_t n = game_symbol_size ? game_symbol_size(checks[i].fn) : 0;
+    size_t n = app.game_symbol_size ? app.game_symbol_size(checks[i].fn) : 0;
     if (!f || !n) {
       nvk_log("layout check: the game has no %s", checks[i].fn);
       bad++;
@@ -159,10 +142,8 @@ void nvk_name_del(int t, uint32_t name) {
 
 // ---------------------------------------------------------------- start
 int nvk_activate(void) {
-  game_symbol = (void *(*)(const char *))loader_fn("fn_game_symbol");
-  game_redirect = (int (*)(const char *, void *, void **))loader_fn("fn_game_redirect");
-  game_symbol_size = (size_t (*)(const char *))loader_fn("fn_game_symbol_size");
-  if (!game_symbol || !game_redirect) {
+  app_init();
+  if (!app.game_symbol || !app.game_redirect) {
     nvk_log("the loader does not export fn_game_symbol/fn_game_redirect");
     return 0;
   }
@@ -173,9 +154,23 @@ int nvk_activate(void) {
     return 0;
   }
   if (!layout_ok()) return 0;
-  nvk_res_install();
-  nvk_draw_install();
+  // every function first: a game that lacks one keeps its OpenGL renderer whole (no half-replaced renderer)
+  const nvk_patch *lists[2] = {nvk_res_patches, nvk_draw_patches};
+  for (int l = 0; l < 2; l++)
+    for (const nvk_patch *p = lists[l]; p->sym; p++)
+      if (!nvk_sym(p->sym)) {
+        nvk_log("the game has no %s: OpenGL ES instead", p->sym);
+        return 0;
+      }
+  if (!nvk_draw_init()) return 0;
+  int patched = 0;
+  for (int l = 0; l < 2; l++)
+    for (const nvk_patch *p = lists[l]; p->sym; p++) {
+      if (nvk_redirect(p->sym, p->fn, p->orig)) abort();  // all were found above: not seen; the game is half changed
+      patched++;
+    }
   vk_end_pass_hook = nvk_end_pass;
+  nvk_log("%d game functions replaced", patched);
   nvk_log("native Vulkan renderer: device %s, Vulkan %u.%u, push descriptors %s", vk.props.deviceName,
           VK_VERSION_MAJOR(vk.props.apiVersion), VK_VERSION_MINOR(vk.props.apiVersion),
           vk.push_descriptors ? "yes" : "no");
@@ -188,4 +183,4 @@ void nvk_swap(void) {
   fnvk_present_frame();
 }
 
-size_t nvk_sym_size(const char *mangled) { return game_symbol_size ? game_symbol_size(mangled) : 0; }
+size_t nvk_sym_size(const char *mangled) { return app.game_symbol_size ? app.game_symbol_size(mangled) : 0; }

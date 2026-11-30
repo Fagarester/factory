@@ -16,6 +16,7 @@ enum {
   FNLOG_GL,       // OpenGL ES: context, extensions, adapters, errors
   FNLOG_GLDEBUG,  // OpenGL ES driver messages (KHR_debug)
   FNLOG_GLTRACE,  // every intercepted GL call (heavy)
+  FNLOG_GLPROF,   // calls and driver time of every GL function, every 300 frames (wraps every GL call)
   FNLOG_TEX,      // texture formats, ETC2, atlas cache
   FNLOG_UPSCALE,  // render scale and upscaling
   FNLOG_VK,       // Vulkan: start, failed VkResults, fallback to OpenGL ES
@@ -31,9 +32,9 @@ enum {
   FNLOG_COUNT
 };
 
-#define FNLOG_NAMES                                                                                                   \
-  "core", "game", "sdl", "audio", "frame", "gl", "gldebug", "gltrace", "tex", "upscale", "vk", "vkdev", "vkval",     \
-      "vkswap", "vkframe", "vkgpu", "vkmem", "vkpipe", "vktex", "vktrace"
+#define FNLOG_NAMES                                                                                    \
+  "core", "game", "sdl", "audio", "frame", "gl", "gldebug", "gltrace", "glprof", "tex", "upscale", "vk", "vkdev", \
+      "vkval", "vkswap", "vkframe", "vkgpu", "vkmem", "vkpipe", "vktex", "vktrace"
 
 #define FNLOG_MAX_BYTES (256ull << 20)
 

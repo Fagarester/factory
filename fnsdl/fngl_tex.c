@@ -18,7 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "fnlog.h"
+#include "../common/fnlog.h"
 #include "tex/direct.h"
 #include "tex/etc2.h"
 
@@ -182,43 +182,76 @@ static const tex_target *emu[NBC];    // target used for a missing format
 static int any_emulated;
 static void *(*drv)(const char *);
 
-// texture name -> emulated BC format (open addressing, 0 = empty)
-static struct { GLuint name; GLenum bc; } *tex_map;
-static size_t tex_cap;
+// texture name -> emulated BC format (open addressing; name 0 = empty slot, bc 0 = deleted). It grows at half load
+// and drops the deleted entries then; until the refactor it had a fixed 4096 slots and map_put looped for ever once
+// that many texture names had been seen.
+typedef struct {
+  GLuint name;
+  GLenum bc;
+} tex_slot;
+static tex_slot *tex_map;
+static size_t tex_cap, tex_used;  // used: slots with a name (deleted ones too)
 static pthread_mutex_t tex_lock = PTHREAD_MUTEX_INITIALIZER;
 
+static size_t slot_of(GLuint name, size_t cap) { return (size_t)(name * 2654435761u) & (cap - 1); }
+
+static int map_grow(void) {
+  size_t live = 0;
+  for (size_t i = 0; i < tex_cap; i++) live += tex_map[i].name && tex_map[i].bc;
+  size_t cap = 4096;
+  while (cap < live * 4) cap <<= 1;
+  tex_slot *m = calloc(cap, sizeof *m);
+  if (!m) return 0;
+  for (size_t i = 0; i < tex_cap; i++)
+    if (tex_map[i].name && tex_map[i].bc) {
+      size_t k = slot_of(tex_map[i].name, cap);
+      while (m[k].name) k = (k + 1) & (cap - 1);
+      m[k] = tex_map[i];
+    }
+  free(tex_map);
+  tex_map = m;
+  tex_cap = cap;
+  tex_used = live;
+  return 1;
+}
+
 static void map_put(GLuint name, GLenum bc) {
+  if (!name) return;
   pthread_mutex_lock(&tex_lock);
-  if (!tex_cap) {
-    tex_cap = 4096;
-    tex_map = calloc(tex_cap, sizeof *tex_map);
+  if ((tex_used + 1) * 2 > tex_cap && !map_grow()) {
+    pthread_mutex_unlock(&tex_lock);
+    FNLOG(FNLOG_TEX, "texture map: out of memory");
+    return;
   }
-  size_t i = name * 2654435761u % tex_cap;
-  while (tex_map[i].name && tex_map[i].name != name) i = (i + 1) % tex_cap;
+  size_t i = slot_of(name, tex_cap);
+  while (tex_map[i].name && tex_map[i].name != name) i = (i + 1) & (tex_cap - 1);
+  if (!tex_map[i].name) tex_used++;
   tex_map[i].name = name;
   tex_map[i].bc = bc;
   pthread_mutex_unlock(&tex_lock);
 }
 static GLenum map_get(GLuint name) {
-  if (!tex_cap || !name) return 0;
+  if (!name) return 0;
   pthread_mutex_lock(&tex_lock);
-  size_t i = name * 2654435761u % tex_cap;
   GLenum r = 0;
-  while (tex_map[i].name) {
-    if (tex_map[i].name == name) { r = tex_map[i].bc; break; }
-    i = (i + 1) % tex_cap;
-  }
+  if (tex_cap)
+    for (size_t i = slot_of(name, tex_cap); tex_map[i].name; i = (i + 1) & (tex_cap - 1))
+      if (tex_map[i].name == name) {
+        r = tex_map[i].bc;
+        break;
+      }
   pthread_mutex_unlock(&tex_lock);
   return r;
 }
 static void map_del(GLuint name) {
-  if (!tex_cap) return;
+  if (!name) return;
   pthread_mutex_lock(&tex_lock);
-  size_t i = name * 2654435761u % tex_cap;
-  while (tex_map[i].name) {
-    if (tex_map[i].name == name) { tex_map[i].bc = 0; break; }  // keep slot: probe chains stay intact
-    i = (i + 1) % tex_cap;
-  }
+  if (tex_cap)
+    for (size_t i = slot_of(name, tex_cap); tex_map[i].name; i = (i + 1) & (tex_cap - 1))
+      if (tex_map[i].name == name) {
+        tex_map[i].bc = 0;  // the name stays: probe chains keep working; map_grow drops it
+        break;
+      }
   pthread_mutex_unlock(&tex_lock);
 }
 
@@ -331,6 +364,11 @@ static uint8_t *convert(const tex_target *t, GLenum bc, GLenum dst, const void *
   size_t rows = (size_t)bh * layers;
   *size = dbb ? rows * bw * dbb : rows * 16 * bw * raw_channels(dst);
   uint8_t *out = malloc(*size ? *size : 1);
+  if (!out) {
+    FNLOG(FNLOG_TEX, "texture: out of memory converting %dx%dx%d blocks", bw, bh, layers);
+    *size = 0;
+    return NULL;
+  }
   int n = rows * bw >= 256 ? pool_size() : 1;
   if ((size_t)n > rows) n = (int)rows;
   if (n < 1) n = 1;
@@ -367,7 +405,7 @@ static const void *client_data(const void *data, GLsizei size, void **tmp) {
   void *p = glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, (GLintptr)data, size, GL_MAP_READ_BIT);
   if (!p) return NULL;
   *tmp = malloc(size);
-  memcpy(*tmp, p, size);
+  if (*tmp) memcpy(*tmp, p, size);
   glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
   return *tmp;
 }
@@ -422,10 +460,11 @@ static void upload(int dims, int full, GLenum target, GLint level, GLint x, GLin
   int bw = (w + 3) / 4, bh = (h + 3) / 4;
   void *tmp = NULL;
   const void *src = data ? client_data(data, size, &tmp) : NULL;
-  if (!src && data) { FNSDL_LOG("fngl", "texture: cannot read unpack buffer"); return; }
-  if (src && size < bw * bh * d * bc_block_bytes(bc)) { FNSDL_LOG("fngl", "texture: short data %d", size); free(tmp); return; }
+  if (!src && data) { FNLOG(FNLOG_TEX, "texture: cannot read the unpack buffer"); return; }
+  if (src && size < bw * bh * d * bc_block_bytes(bc)) { FNLOG(FNLOG_TEX, "texture: short data %d", size); free(tmp); return; }
   size_t n = 0;
   uint8_t *out = src ? convert(t, bc, dst, src, bw, bh, d, &n) : NULL;
+  if (src && !out) { free(tmp); return; }
   unpack_state st;
   unpack_push(&st, bw * 4, bh * 4);
   if (t->block_bytes(dst)) {
@@ -507,13 +546,13 @@ static void alloc_level(int dims, GLenum target, GLint level, GLenum bc, GLsizei
 static void a_glTexImage2D(GLenum target, GLint level, GLint ifmt, GLsizei w, GLsizei h, GLint border, GLenum f,
                            GLenum type, const void *data) {
   if (!target_for((GLenum)ifmt)) { r_glTexImage2D(target, level, ifmt, w, h, border, f, type, data); return; }
-  if (data) FNSDL_LOG("fngl", "texture: glTexImage2D with BC format 0x%x and data (desktop driver compression) not supported", ifmt);
+  if (data) FNLOG(FNLOG_TEX, "texture: glTexImage2D with BC format 0x%x and data (desktop driver compression) not supported", ifmt);
   alloc_level(2, target, level, (GLenum)ifmt, w, h, 1);
 }
 static void a_glTexImage3D(GLenum target, GLint level, GLint ifmt, GLsizei w, GLsizei h, GLsizei d, GLint border,
                            GLenum f, GLenum type, const void *data) {
   if (!target_for((GLenum)ifmt)) { r_glTexImage3D(target, level, ifmt, w, h, d, border, f, type, data); return; }
-  if (data) FNSDL_LOG("fngl", "texture: glTexImage3D with BC format 0x%x and data (desktop driver compression) not supported", ifmt);
+  if (data) FNLOG(FNLOG_TEX, "texture: glTexImage3D with BC format 0x%x and data (desktop driver compression) not supported", ifmt);
   alloc_level(3, target, level, (GLenum)ifmt, w, h, d);
 }
 
@@ -530,7 +569,7 @@ static void a_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint 
   GLenum sb = st == GL_RENDERBUFFER ? 0 : map_get(s), db = dt == GL_RENDERBUFFER ? 0 : map_get(d);
   if (db && sb != db) {
     static int once;
-    if (!once++) FNSDL_LOG("fngl", "texture: copy of BC blocks into converted texture skipped (GPU compression off)");
+    if (!once++) FNLOG(FNLOG_TEX, "texture: copy of BC blocks into converted texture skipped (GPU compression off)");
     return;
   }
   r_glCopyImageSubData(s, st, sl, sx, sy, sz, d, dt, dl, dx, dy, dz, w, h, dd);
@@ -570,7 +609,7 @@ void fngl_tex_init(int (*driver_has)(const char *), void *(*driver)(const char *
     for (size_t i = 0; i < NBC; i++)
       if (emu[i] && tex_direct_format(bc_formats[i])) emu[i] = &direct_target;
   for (size_t i = 0; i < NBC; i++)
-    FNSDL_LOG("fngl", "texture format 0x%x: %s", bc_formats[i], native_has[i] ? "native" : emu[i] ? emu[i]->name : "unavailable");
+    FNLOG(FNLOG_TEX, "texture format 0x%x: %s", bc_formats[i], native_has[i] ? "native" : emu[i] ? emu[i]->name : "unavailable");
 }
 
 int fngl_tex_family(int family) {

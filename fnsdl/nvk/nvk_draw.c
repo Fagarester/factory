@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../vk/vk_debug.h"
 #include "../vk/vk_shader.h"
 #include "nvk.h"
 
@@ -92,6 +93,9 @@ static VkRenderPass render_pass(const rp_key *k) {
   ci.pDependencies = dep;
   VkRenderPass rp = VK_NULL_HANDLE;
   VKCHECK(vkCreateRenderPass(vk.dev, &ci, NULL, &rp));
+  FNLOG(FNLOG_VKPIPE, "render pass %zu: %u colour (fmt %d/%d, load %d/%d), depth fmt %d load %d stencil load %d store %d",
+        nrps + 1, k->ncolor, k->color[0], k->color[1], k->load[0], k->load[1], k->depth, k->load[2], k->stencil_load,
+        k->store_depth);
   rps = realloc(rps, (nrps + 1) * sizeof *rps);
   rps[nrps++] = (rp_entry){*k, rp};
   return rp;
@@ -196,7 +200,7 @@ static int depth_dontcare = -1;
 enum { END_TARGET, END_IMAGES, END_COPY, END_OTHER, END_N };
 static const char *const end_names[END_N] = {"target switch", "texture prep", "copy", "upload/submit/other"};
 static uint64_t st_passes, st_color_load, st_color_clear, st_end[END_N];
-static int tracing;  // the frame being traced (NVK_TRACE_AT): draws, and passes with their load ops
+static int tracing;  // the frame being traced ("vktrace": one every 10 s, or NVK_TRACE_AT): draws, passes, clears
 static uint64_t pass_draws;  // draws in the open pass (the trace)
 static int end_reason = END_OTHER;
 
@@ -244,7 +248,7 @@ static void begin_pass(void) {
   k.ncolor = (uint8_t)t.ncolor;
   if (t.depth) {
     vk_image *d = t.depth;
-    if (depth_dontcare < 0) depth_dontcare = !getenv("NVK_DEPTH_STORE");
+    if (depth_dontcare < 0) depth_dontcare = !getenv("NVK_DEPTH_STORE");  // NVK_DEPTH_STORE: always store (a test)
     int fresh = d->layout == VK_IMAGE_LAYOUT_UNDEFINED;
     vk_image_layout(d, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
     k.depth = d->format;
@@ -274,7 +278,7 @@ static void begin_pass(void) {
   pass_draws = 0;
   if (tracing) {
     static const char *const op[3] = {"load", "clear", "dontcare"};
-    nvk_log("pass fbo %u %ux%u: c0 %s fmt %d%s%s, c1 %s, depth %s stencil %s store %d", S.fbo, ext.width,
+    nvk_trace("pass fbo %u %ux%u: c0 %s fmt %d%s%s, c1 %s, depth %s stencil %s store %d", S.fbo, ext.width,
             ext.height, t.ncolor ? op[k.load[0]] : "-", t.ncolor ? (int)t.color[0]->format : 0,
             t.color[0] && t.color[0]->swapchain ? " swapchain" : "", t.flip ? " window" : "",
             t.ncolor > 1 ? op[k.load[1]] : "-", t.depth ? op[k.load[2]] : "-", t.depth ? op[k.stencil_load] : "-",
@@ -292,7 +296,7 @@ void nvk_end_pass(void) {
   end_reason = END_OTHER;
   if (!S.open) return;
   st_end[why]++;
-  if (tracing) nvk_log("  end: %llu draws, %s", (unsigned long long)pass_draws, end_names[why]);
+  if (tracing) nvk_trace("  end: %llu draws, %s", (unsigned long long)pass_draws, end_names[why]);
   vkCmdEndRenderPass(vk_cmd());
   S.open = 0;
   S.pipe = VK_NULL_HANDLE;
@@ -356,7 +360,7 @@ static void clear_target(uint32_t fbo, const float rgba[4], int color0, int colo
     if (!n) return;
     VkClearRect r = {{{0, 0}, target_extent(&S.t)}, 0, 1};
     if (tracing)
-      nvk_log("  clear in pass after %llu draws: c0 %d c1 %d depth %d stencil %d", (unsigned long long)pass_draws, color0,
+      nvk_trace("  clear in pass after %llu draws: c0 %d c1 %d depth %d stencil %d", (unsigned long long)pass_draws, color0,
               color1, depth, stencil);
     vkCmdClearAttachments(vk_cmd(), n, a, 1, &r);
     return;
@@ -446,7 +450,7 @@ static void spv_load(void) {
   snprintf(id, sizeof id, "%s", fnvk_rewrite_id());
   if (fread(head, 1, 68, f) != 68 || memcmp(head, "NVKH", 4) || memcmp(head + 4, id, 64)) {
     fclose(f);
-    nvk_log("SPIR-V cache %s: another build, made anew", spv_path);
+    FNLOG(FNLOG_VKPIPE, "SPIR-V cache %s: another build, made anew", spv_path);
     return;
   }
   spv_fresh = 0;
@@ -475,7 +479,7 @@ static void spv_load(void) {
     spv[nspv++] = e;
   }
   fclose(f);
-  nvk_log("SPIR-V cache %s: %zu programs", spv_path, nspv);
+  FNLOG(FNLOG_VKPIPE, "SPIR-V cache %s: %zu programs", spv_path, nspv);
 }
 
 static int spv_find(uint64_t key, fnvk_spirv *out) {
@@ -568,6 +572,8 @@ static program *program_get(uint32_t vs, uint32_t fs) {
     nvk_log("program %u/%u does not compile:\n%s", vs, fs, p->sp.log);
     return p;
   }
+  FNLOG(FNLOG_VKPIPE, "program %u/%u: %s, %d resources, %.1f ms", vs, fs, cached ? "from the SPIR-V cache" : "compiled",
+        p->sp.nres, ms_now() - t0);
   p->mod[0] = shader_module(p->sp.code[0], p->sp.words[0]);
   p->mod[1] = shader_module(p->sp.code[1], p->sp.words[1]);
   VkDescriptorSetLayoutBinding b[FNVK_MAX_RES];
@@ -653,14 +659,14 @@ void nvk_t_createPipelineStateObject_c(void *gi, const uint8_t *spec, void **ret
       for (int r = 0; r < p->prog->sp.nres; r++)
         if (!strcmp(p->prog->sp.res[r].name, name)) p->slot[i] = r;
   }
-  if (nvk_trace_on()) {
+  if (FNLOG_ON(FNLOG_VKPIPE)) {
     char line[1024];
-    int k = snprintf(line, sizeof line, "pso prog %u/%u bindings:", p->prog->vs, p->prog->fs);
+    int k = snprintf(line, sizeof line, "pipeline state object: program %u/%u, bindings:", p->prog->vs, p->prog->fs);
     for (int i = 0; i < p->nbind && k < 960; i++) {
       const char *name = FP(bind->b, i * 16 + 8);
       k += snprintf(line + k, sizeof line - k, " %d:%s->%d", i, name ? name : "?", p->slot[i]);
     }
-    nvk_log("%s", line);
+    fnlog_write(FNLOG_VKPIPE, "%s", line);
   }
   const vec *layout = FP(spec, PSS_LAYOUT);
   uint32_t off = 0;
@@ -884,9 +890,13 @@ static VkPipeline pipeline(nvk_pso *p) {
   VkPipeline pipe = VK_NULL_HANDLE;
   double t0 = ms_now();
   VkResult r = vkCreateGraphicsPipelines(vk.dev, pcache, 1, &ci, NULL, &pipe);
-  pipe_ms += ms_now() - t0;
+  double dt = ms_now() - t0;
+  pipe_ms += dt;
   n_pipe_built++;
-  if (r) nvk_log("vkCreateGraphicsPipelines: %d", r);
+  if (r) nvk_log("vkCreateGraphicsPipelines: %s", vk_result_name(r));
+  FNLOG(FNLOG_VKPIPE, "pipeline %llu: program %u/%u, %s, blend %d, depth %d stencil %d, window mode %d, %.1f ms",
+        (unsigned long long)n_pipe_built, p->prog->vs, p->prog->fs, p->instanced ? "instanced" : "per vertex",
+        p->blend.blendEnable, depth_on, stencil_on, spec.mode, dt);
   p->pipes = realloc(p->pipes, (p->npipes + 1) * sizeof *p->pipes);
   p->pipes[p->npipes++] = (pipe_entry){{key[0], key[1], key[2]}, pipe};
   return pipe;
@@ -1036,6 +1046,7 @@ static void write_descriptors(nvk_pso *p) {
     n++;
   }
   VkCommandBuffer c = vk_cmd();
+  vks.descriptor_writes += n;
   if (vk.push_descriptors) {
     vk.push_descriptors(c, VK_PIPELINE_BIND_POINT_GRAPHICS, g->layout, 0, n, w);
   } else {
@@ -1049,7 +1060,7 @@ static void write_descriptors(nvk_pso *p) {
   dlast_layout = g->layout;
 }
 
-// ---------------------------------------------------------------- one-frame trace (NVK_TRACE_AT=<seconds>)
+// ---------------------------------------------------------------- one-frame trace ("vktrace")
 static void trace_draw(const char *kind, uint32_t count) {
   if (!tracing) return;
   nvk_pso *p = B.p;
@@ -1068,12 +1079,12 @@ static void trace_draw(const char *kind, uint32_t count) {
     else
       k += snprintf(line + k, sizeof line - k, " t%d=%u:none", i, B.tex[i]);
   }
-  nvk_log("draw %s", line);
+  nvk_trace("draw %s", line);
 }
 
 // ---------------------------------------------------------------- draws
 static void (*bind_bindings)(void *gi, const void *bindings);
-static uint64_t draws, pipelines_made_log;
+static uint64_t draws;
 
 static void set_dynamic(void) {
   VkCommandBuffer c = vk_cmd();
@@ -1103,13 +1114,11 @@ static void set_dynamic(void) {
   S.dyn_dirty = 0;
 }
 
-// Skipped draws by reason (FN_LOG build: logged every 600 frames): 0 no pipeline state, 1 its program failed,
-// 2 no pass, 3 no Vulkan pipeline, 4 no vertex buffer, 5 no index buffer
+// Skipped draws by reason (the "vkframe" report): 0 no pipeline state, 1 its program failed, 2 no pass, 3 no Vulkan
+// pipeline, 4 no vertex buffer, 5 no index buffer
 static uint64_t skipped[6];
-#ifdef FN_LOG
 static const char *const skip_names[6] = {"no PSO", "program failed", "no pass", "no pipeline", "no vertex buffer",
                                           "no index buffer"};
-#endif
 
 // Everything a draw needs; 0 = skip it.
 static int draw_setup(void) {
@@ -1135,6 +1144,7 @@ static int draw_setup(void) {
   if (pipe != S.pipe) {
     vkCmdBindPipeline(c, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     S.pipe = pipe;
+    vks.pipeline_binds++;
   }
   if (S.dyn_dirty) set_dynamic();
   write_descriptors(p);
@@ -1359,7 +1369,7 @@ static void v_fbBlitTo3D(void *fb, void *b3, const int32_t *s, size_t n) {
   if (nvk_trace_on()) {
     static int nlog;
     if (nlog++ < 20)
-      nvk_log("blitTo3D fb %u -> 3D tex %u, %zu slices, first {%d,%d,%d,%d,%d,%d,%d}, src %s fmt %d -> fmt %d",
+      nvk_trace("blitTo3D fb %u -> 3D tex %u, %zu slices, first {%d,%d,%d,%d,%d,%d,%d}, src %s fmt %d -> fmt %d",
               F32(fb, FB_NAME), b3 ? F32(b3, B3_NAME) : 0, n, s[0], s[1], s[2], s[3], s[4], s[5], s[6],
               a.ncolor ? "ok" : "none", a.ncolor ? (int)a.color[0]->format : -1, t ? (int)t->img->format : -1);
   }
@@ -1389,7 +1399,7 @@ static void *pcache_load(size_t *n) {
   if (d && fread(d, 1, (size_t)len, f) == (size_t)len) *n = (size_t)len;
   else free(d), d = NULL;
   fclose(f);
-  nvk_log("pipeline cache %s: %zu bytes", pcache_path, *n);
+  FNLOG(FNLOG_VKPIPE, "pipeline cache %s: %zu bytes", pcache_path, *n);
   return d;
 }
 
@@ -1407,28 +1417,60 @@ static void pcache_save(void) {
       ok &= fclose(f) == 0;
       if (ok) rename(tmp, pcache_path);
       else remove(tmp);
+      FNLOG(FNLOG_VKPIPE, "pipeline cache saved: %zu bytes%s", n, ok ? "" : " (write failed)");
     }
   }
   free(d);
 }
 
 // ---------------------------------------------------------------- install
-void nvk_draw_install(void) {
-  // TextureCopyHelperOpenGL::copyRegionsFromFramebuffer stays the game's: with ARB_copy_image (reported) it copies
-  // regions {dstX, dstY, srcX, srcY, w, h} into level <arg> with glCopyImageSubData (nvk_copy_image_sub) — the
-  // game's GPU mipmaps (TextureProcessor::generateMipmapsAccelerated).
-  // StagingBitmapOpenGL: NVK_TRACE logs whether it is created at all (not replaced).
-  if (nvk_trace_on()) {
-    extern void nvk_trace_staging(void);
-    nvk_trace_staging();
+// TextureCopyHelperOpenGL::copyRegionsFromFramebuffer stays the game's: with ARB_copy_image (reported) it copies
+// regions {dstX, dstY, srcX, srcY, w, h} into level <arg> with glCopyImageSubData (nvk_copy_image_sub) — the
+// game's GPU mipmaps (TextureProcessor::generateMipmapsAccelerated).
+extern void nvk_t_createPipelineStateObject(void);
+const nvk_patch nvk_draw_patches[] = {
+    {"_ZN23GraphicsInterfaceOpenGL25createPipelineStateObjectERK26PipelineStateSpecification",
+     (void *)nvk_t_createPipelineStateObject},
+    {"_ZN23GraphicsInterfaceOpenGL17bindPipelineStateEP19PipelineStateObject", (void *)v_bindPipelineState},
+    {"_ZN23GraphicsInterfaceOpenGL21bindDepthStencilStateEPK17DepthStencilStateh", (void *)v_bindDepthStencilState},
+    {"_ZN23GraphicsInterfaceOpenGL17bindUniformBufferEjRK19PipelineStateObjectPK13UniformBuffer",
+     (void *)v_bindUniformBuffer},
+    {"_ZN23GraphicsInterfaceOpenGL11bindTextureEjRK19PipelineStateObjectPK11VideoBitmapPK12SamplerState",
+     (void *)v_bindTexture},
+    {"_ZN23GraphicsInterfaceOpenGL16bindTextureArrayEjRK19PipelineStateObjectPK16VideoBitmapArrayPK12SamplerState",
+     (void *)v_bindTextureArray},
+    {"_ZN23GraphicsInterfaceOpenGL13bindTexture3DEjRK19PipelineStateObjectPK13VideoBitmap3DPK12SamplerState",
+     (void *)v_bindTexture3D},
+    {"_ZN23GraphicsInterfaceOpenGL10bindBufferEjRK19PipelineStateObjectPK11VideoBuffer", (void *)v_bindBuffer},
+    {"_ZN23GraphicsInterfaceOpenGL18resetPipelineStateEv", (void *)v_resetPipelineState,
+     (void **)&orig_resetPipelineState},
+    {"_ZN23GraphicsInterfaceOpenGL4drawERK12DrawBindingsP11VideoBufferjj", (void *)v_draw},
+    {"_ZN23GraphicsInterfaceOpenGL11drawIndexedERK12DrawBindingsP11VideoBufferS4_jj", (void *)v_drawIndexed},
+    {"_ZN23GraphicsInterfaceOpenGL13drawInstancedERK12DrawBindingsP11VideoBufferS4_jjjj", (void *)v_drawInstanced},
+    {"_ZN17FramebufferOpenGL5clearE5ColorN11Framebuffer12CapabilitiesE", (void *)v_fbClear},
+    {"_ZN17FramebufferOpenGL6copyToEP11Framebuffer", (void *)v_fbCopyTo},
+    {"_ZN17FramebufferOpenGL6blitToER11VideoBitmapiiiiii", (void *)v_fbBlitTo},
+    {"_ZN17FramebufferOpenGL15blitTo3DTextureER13VideoBitmap3DPKN11Framebuffer24BlitTo3DTextureSliceDescEm",
+     (void *)v_fbBlitTo3D},
+    {NULL, NULL},
+};
+
+#define FETCH_SHADER "_ZN23GraphicsInterfaceOpenGL11fetchShaderERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEjb"
+#define BIND_BINDINGS "_ZN17GraphicsInterface12bindBindingsERK12DrawBindings"
+
+// Before any patch: what the drawing path needs from the game and the device. 0 = nvk is not usable.
+int nvk_draw_init(void) {
+  fetch_shader = nvk_sym(FETCH_SHADER);
+  bind_bindings = nvk_sym(BIND_BINDINGS);
+  if (!fetch_shader || !bind_bindings) {
+    nvk_log("the game has no fetchShader / bindBindings");
+    return 0;
   }
-  extern void nvk_t_createPipelineStateObject(void);
-  fetch_shader = nvk_sym("_ZN23GraphicsInterfaceOpenGL11fetchShaderERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEjb");
-  bind_bindings = nvk_sym("_ZN17GraphicsInterface12bindBindingsERK12DrawBindings");
   VkPipelineCacheCreateInfo pc = {VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
   void *saved = pcache_load(&pc.initialDataSize);
   pc.pInitialData = saved;
   if (vkCreatePipelineCache(vk.dev, &pc, NULL, &pcache) != VK_SUCCESS) {  // a cache of another driver: empty
+    FNLOG(FNLOG_VKPIPE, "pipeline cache not taken by the driver: empty");
     pc.initialDataSize = 0;
     pc.pInitialData = NULL;
     VKCHECK(vkCreatePipelineCache(vk.dev, &pc, NULL, &pcache));
@@ -1439,142 +1481,96 @@ void nvk_draw_install(void) {
   independent_blend = f.independentBlend;
   dummies_make();
   dummy_sampler = nearest_sampler();
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL25createPipelineStateObjectERK26PipelineStateSpecification",
-               (void *)nvk_t_createPipelineStateObject, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL17bindPipelineStateEP19PipelineStateObject", (void *)v_bindPipelineState,
-               NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL21bindDepthStencilStateEPK17DepthStencilStateh",
-               (void *)v_bindDepthStencilState, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL17bindUniformBufferEjRK19PipelineStateObjectPK13UniformBuffer",
-               (void *)v_bindUniformBuffer, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL11bindTextureEjRK19PipelineStateObjectPK11VideoBitmapPK12SamplerState",
-               (void *)v_bindTexture, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL16bindTextureArrayEjRK19PipelineStateObjectPK16VideoBitmapArrayPK12SamplerState",
-               (void *)v_bindTextureArray, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL13bindTexture3DEjRK19PipelineStateObjectPK13VideoBitmap3DPK12SamplerState",
-               (void *)v_bindTexture3D, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL10bindBufferEjRK19PipelineStateObjectPK11VideoBuffer",
-               (void *)v_bindBuffer, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL18resetPipelineStateEv", (void *)v_resetPipelineState,
-               (void **)&orig_resetPipelineState);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL4drawERK12DrawBindingsP11VideoBufferjj", (void *)v_draw, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL11drawIndexedERK12DrawBindingsP11VideoBufferS4_jj", (void *)v_drawIndexed,
-               NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL13drawInstancedERK12DrawBindingsP11VideoBufferS4_jjjj",
-               (void *)v_drawInstanced, NULL);
-  nvk_redirect("_ZN17FramebufferOpenGL5clearE5ColorN11Framebuffer12CapabilitiesE", (void *)v_fbClear, NULL);
-  nvk_redirect("_ZN17FramebufferOpenGL6copyToEP11Framebuffer", (void *)v_fbCopyTo, NULL);
-  nvk_redirect("_ZN17FramebufferOpenGL6blitToER11VideoBitmapiiiiii", (void *)v_fbBlitTo, NULL);
-  nvk_redirect("_ZN17FramebufferOpenGL15blitTo3DTextureER13VideoBitmap3DPKN11Framebuffer24BlitTo3DTextureSliceDescEm",
-               (void *)v_fbBlitTo3D, NULL);
-  (void)pipelines_made_log;
+  return 1;
 }
 
-// once every 600 frames, when draws were skipped since the last report (nvk_main.c, nvk_swap)
+// ---------------------------------------------------------------- reports
+// once a second: "vkframe" (work per frame), "vkgpu" (GPU time), "vkmem" (every 5 s), "vkpipe" (after new
+// pipelines; the pipeline cache is saved then too, at most once every 10 s)
+static void report(double dt) {
+  static vk_stats l;
+  static uint64_t l_draws, l_passes, l_load, l_clear, l_end[END_N], l_skipped[6];
+  static unsigned n;
+  double frames = (double)(vks.frames - l.frames);
+  double pf = frames > 0 ? frames : 1;
+  if (FNLOG_ON(FNLOG_VKFRAME)) {
+    char ends[200], sk[200] = "";
+    int k = 0, ks = 0;
+    for (int i = 0; i < END_N; i++) k += snprintf(ends + k, sizeof ends - k, " %s %.1f", end_names[i], (st_end[i] - l_end[i]) / pf);
+    for (int i = 0; i < 6; i++)
+      if (skipped[i] != l_skipped[i])
+        ks += snprintf(sk + ks, sizeof sk - ks, " %s %llu", skip_names[i], (unsigned long long)(skipped[i] - l_skipped[i]));
+    fnlog_write(FNLOG_VKFRAME,
+                "%.1f FPS | per frame: %.0f draws, %.1f passes (colour %.1f loaded, %.1f cleared; ends:%s), %.0f "
+                "pipeline binds, %.0f descriptor writes, %.1f sets, %.2f submits, %.0f KB uploaded | per second: %.0f "
+                "GPU waits (%.1f ms), %.1f ms fence waits, %.0f readbacks; acquire %.2f ms, present %.2f ms per frame%s%s",
+                frames / dt, (draws - l_draws) / pf, (st_passes - l_passes) / pf, (st_color_load - l_load) / pf,
+                (st_color_clear - l_clear) / pf, ends, (vks.pipeline_binds - l.pipeline_binds) / pf,
+                (vks.descriptor_writes - l.descriptor_writes) / pf, (vks.descriptor_sets - l.descriptor_sets) / pf,
+                (vks.submits - l.submits) / pf, (vks.upload_bytes - l.upload_bytes) / 1024.0 / pf,
+                (vks.finishes - l.finishes) / dt, (vks.finish_ns - l.finish_ns) / 1e6 / dt,
+                (vks.fence_wait_ns - l.fence_wait_ns) / 1e6 / dt, (vks.downloads - l.downloads) / dt,
+                vks.acquires > l.acquires ? (vks.acquire_ns - l.acquire_ns) / 1e6 / (vks.acquires - l.acquires) : 0.0,
+                vks.presents > l.presents ? (vks.present_ns - l.present_ns) / 1e6 / (vks.presents - l.presents) : 0.0,
+                ks ? " | skipped draws:" : "", sk);
+    if (vks.suboptimal != l.suboptimal || vks.out_of_date != l.out_of_date || vks.val_errors != l.val_errors)
+      fnlog_write(FNLOG_VKFRAME, "  suboptimal presents %llu, out of date %llu, validation errors %llu",
+                  (unsigned long long)(vks.suboptimal - l.suboptimal), (unsigned long long)(vks.out_of_date - l.out_of_date),
+                  (unsigned long long)(vks.val_errors - l.val_errors));
+  }
+  if (FNLOG_ON(FNLOG_VKGPU) && vks.gpu_cmds > l.gpu_cmds)
+    fnlog_write(FNLOG_VKGPU, "GPU %.2f ms per frame (%.0f %% busy), %.2f ms per command buffer, %llu buffers",
+                (vks.gpu_ns - l.gpu_ns) / 1e6 / pf, (vks.gpu_ns - l.gpu_ns) / 1e7 / dt,
+                (vks.gpu_ns - l.gpu_ns) / 1e6 / (double)(vks.gpu_cmds - l.gpu_cmds),
+                (unsigned long long)(vks.gpu_cmds - l.gpu_cmds));
+  if (FNLOG_ON(FNLOG_VKMEM) && n % 5 == 0) {
+    uint64_t host, host_free, images;
+    vk_mem_stats(&host, &host_free, &images);
+    fnlog_write(FNLOG_VKMEM, "memory: buffer pool %llu MB (%llu MB free), images %llu MB (%llu live), %llu render "
+                "passes, %zu framebuffers, %zu programs", (unsigned long long)(host >> 20),
+                (unsigned long long)(host_free >> 20), (unsigned long long)(images >> 20),
+                (unsigned long long)(vks.images_made - vks.images_freed), (unsigned long long)nrps, nfbs, nprogs);
+  }
+  n++;
+  static uint64_t told_prog, told_pipe, saved_pipe;
+  static double since_save;
+  since_save += dt;
+  if (n_prog_built != told_prog || n_pipe_built != told_pipe) {
+    FNLOG(FNLOG_VKPIPE, "%llu programs built (%llu from the SPIR-V cache, %.0f ms in all), %llu pipelines (%.0f ms in all)",
+          (unsigned long long)n_prog_built, (unsigned long long)n_prog_cached, prog_ms, (unsigned long long)n_pipe_built,
+          pipe_ms);
+    told_prog = n_prog_built;
+    told_pipe = n_pipe_built;
+  }
+  if (n_pipe_built != saved_pipe && since_save >= 10) {
+    pcache_save();
+    saved_pipe = n_pipe_built;
+    since_save = 0;
+  }
+  l = vks;
+  l_draws = draws, l_passes = st_passes, l_load = st_color_load, l_clear = st_color_clear;
+  memcpy(l_end, st_end, sizeof l_end);
+  memcpy(l_skipped, skipped, sizeof l_skipped);
+}
+
 void nvk_draw_frame_end(void) {
-  static uint64_t frames;
-  static double start, at = -1;
-  struct timespec ts;
-  clock_gettime(CLOCK_MONOTONIC, &ts);
-  double now = ts.tv_sec + ts.tv_nsec * 1e-9;
-  if (at < 0) {
-    start = now;
-    at = getenv("NVK_TRACE_AT") ? atof(getenv("NVK_TRACE_AT")) : 0;
+  static double start, last, trace_at = -1;
+  double now = ms_now() / 1e3;
+  if (trace_at < 0) {
+    start = last = now;
+    const char *e = getenv("NVK_TRACE_AT");  // one frame at that second only (instead of one every 10 s)
+    trace_at = e ? atof(e) : 0;
   }
   if (tracing) {
     tracing = 0;
-    nvk_log("trace: frame end");
-    for (uint32_t name = 1; name < 400; name++) {  // 3D textures (colour LUTs): slice 0, a few texels
-      nvk_tex *t = nvk_tex_get(name);
-      if (!t || !t->img || t->type != VK_IMAGE_VIEW_TYPE_3D) continue;
-      uint32_t w = t->img->w, h = t->img->h;
-      uint8_t *px = malloc((size_t)w * h * 4);
-      vk_download(t->img, 0, 0, 0, 0, w, h, px, (size_t)w * h * 4);
-      const uint8_t *a0 = px, *a1 = px + ((size_t)(h - 1) * w + (w - 1)) * 4, *a2 = px + ((size_t)(h / 2) * w + w / 2) * 4;
-      nvk_log("3D tex %u %ux%ux%u slice 0: (0,0)=%u,%u,%u,%u (mid)=%u,%u,%u,%u (end)=%u,%u,%u,%u", name, w, h,
-              t->img->d, a0[0], a0[1], a0[2], a0[3], a2[0], a2[1], a2[2], a2[3], a1[0], a1[1], a1[2], a1[3]);
-      free(px);
-    }
-    // the textures of the window's draws: per mip level, the mean alpha and how many texels are not zero
-    for (uint32_t name = 1; name < 200; name++) {
-      nvk_tex *t = nvk_tex_get(name);
-      if (!t || !t->img || t->fmt != 0 || t->img->levels < 2) continue;
-      for (uint32_t l = 0; l < t->img->levels; l++) {
-        uint32_t w = t->img->w >> l, h = t->img->h >> l;
-        size_t n = (size_t)w * h * 4;
-        uint8_t *px = malloc(n);
-        vk_download(t->img, l, 0, 0, 0, w, h, px, n);
-        double a = 0;
-        size_t nz = 0;
-        for (size_t i = 0; i < n; i += 4) a += px[i + 3], nz += px[i] | px[i + 1] | px[i + 2] | px[i + 3] ? 1 : 0;
-        nvk_log("tex %u level %u %ux%u: mean alpha %.1f, %.1f%% texels not zero", name, l, w, h, a / (n / 4),
-                100.0 * nz / (n / 4));
-        free(px);
-      }
-    }
-  } else if (at > 0 && now - start >= at) {
-    at = 0;
+    nvk_trace("trace: frame end");
+  } else if (nvk_trace_on() && (trace_at > 0 ? now - start >= trace_at : now - last >= 10)) {
+    if (trace_at > 0) trace_at = 1e30;
     tracing = 1;
-    nvk_log("trace: frame %llu", (unsigned long long)frames);
+    nvk_trace("trace: frame %llu", (unsigned long long)vks.frames);
   }
-  if (++frames % 600) return;
-#ifdef FN_LOG
-  static uint64_t last[6];
-  char line[256];
-  int k = 0, any = 0;
-  for (int i = 0; i < 6; i++)
-    if (skipped[i] != last[i]) {
-      k += snprintf(line + k, sizeof line - k, " %s %llu", skip_names[i], (unsigned long long)(skipped[i] - last[i]));
-      last[i] = skipped[i];
-      any = 1;
-    }
-  if (any) nvk_log("frames %llu: skipped draws:%s", (unsigned long long)frames, line);
-  {
-    static uint64_t lp, ll, lc, le[END_N];
-    char e[256];
-    int k = 0;
-    for (int i = 0; i < END_N; i++) k += snprintf(e + k, sizeof e - k, " %s %.1f", end_names[i], (st_end[i] - le[i]) / 600.0), le[i] = st_end[i];
-    nvk_log("frames %llu, per frame: %.1f passes, colour %.1f loaded %.1f cleared; ends:%s", (unsigned long long)frames,
-            (st_passes - lp) / 600.0, (st_color_load - ll) / 600.0, (st_color_clear - lc) / 600.0, e);
-    lp = st_passes, ll = st_color_load, lc = st_color_clear;
-    uint64_t host, host_free, images;
-    vk_mem_stats(&host, &host_free, &images);
-    nvk_log("frames %llu: memory: buffer pool %llu MB (%llu MB free), images %llu MB", (unsigned long long)frames,
-            (unsigned long long)(host >> 20), (unsigned long long)(host_free >> 20), (unsigned long long)(images >> 20));
+  if (now - last >= 1.0) {
+    report(now - last);
+    last = now;
   }
-#endif
-  static uint64_t last_prog, last_pipe;
-  if (n_prog_built != last_prog || n_pipe_built != last_pipe) {
-    nvk_log("frames %llu: %llu programs built (%llu from the SPIR-V cache, %.0f ms in all), %llu pipelines (%.0f ms in all)",
-            (unsigned long long)frames, (unsigned long long)n_prog_built, (unsigned long long)n_prog_cached, prog_ms,
-            (unsigned long long)n_pipe_built,
-            pipe_ms);
-    if (n_pipe_built != last_pipe) pcache_save();
-    last_prog = n_prog_built;
-    last_pipe = n_pipe_built;
-  }
-}
-
-void tex_direct_backtrace(char *out, size_t n);
-// NVK_TRACE: is GraphicsInterfaceOpenGL::createStagingBitmap used? (the original runs; logged with callers)
-static void (*staging_orig)(void);
-__attribute__((naked)) static void v_createStagingBitmap(void) {
-  __asm__ volatile(
-      "stp x29, x30, [sp, #-96]!\n mov x29, sp\n stp x0, x1, [sp, #16]\n stp x2, x3, [sp, #32]\n"
-      "stp x4, x5, [sp, #48]\n stp x6, x7, [sp, #64]\n str x8, [sp, #80]\n bl staging_note\n"
-      "ldp x0, x1, [sp, #16]\n ldp x2, x3, [sp, #32]\n ldp x4, x5, [sp, #48]\n ldp x6, x7, [sp, #64]\n"
-      "ldr x8, [sp, #80]\n adrp x16, staging_orig\n ldr x16, [x16, :lo12:staging_orig]\n ldp x29, x30, [sp], #96\n"
-      "br x16\n");
-}
-__attribute__((used)) static void staging_note(void) {
-  static int n;
-  if (n++ < 5) {
-    char bt[512];
-    tex_direct_backtrace(bt, sizeof bt);
-    nvk_log("createStagingBitmap called; callers:%s", bt);
-  }
-}
-void nvk_trace_staging(void) {
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL19createStagingBitmapEjj9CpuAccess12BitmapFormat",
-               (void *)v_createStagingBitmap, (void **)&staging_orig);
 }

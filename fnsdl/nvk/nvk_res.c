@@ -80,6 +80,10 @@ static uint32_t full_levels(uint32_t w, uint32_t h, uint32_t d) {
 static nvk_tex *tex_new(int fmt, VkImageViewType type, uint32_t w, uint32_t h, uint32_t d, uint32_t layers,
                         uint32_t levels, uint32_t *name) {
   nvk_tex *t = calloc(1, sizeof *t);
+  if (!t) {
+    *name = 0;
+    return NULL;
+  }
   t->fmt = fmt;
   t->type = type;
   VkFormat vf = nvk_bitmap_format(fmt, &t->bc);
@@ -87,10 +91,9 @@ static nvk_tex *tex_new(int fmt, VkImageViewType type, uint32_t w, uint32_t h, u
   uint32_t full = full_levels(w, h, type == VK_IMAGE_VIEW_TYPE_3D ? d : 1);
   if (levels > full) levels = full;
   t->img = vk_image_create(vf, type, w ? w : 1, h ? h : 1, d, layers, levels);
-  if (nvk_trace_on() && w * h >= 256 * 256)
-    nvk_log("texture fmt %d %ux%ux%u layers %u levels %u (asked %u) type %d", fmt, w, h, d, layers, levels,
-            levels, (int)type);
   *name = nvk_name_new(NVK_T_TEX, t);
+  FNLOG(FNLOG_VKTEX, "texture %u: format %d (Vulkan %d%s) %ux%ux%u, %u layers, %u levels, view type %d%s", *name, fmt, vf,
+        t->bc ? ", BC held as ETC2/EAC" : "", w, h, d, layers, levels, (int)type, t->img ? "" : ": NOT MADE");
   return t;
 }
 
@@ -101,6 +104,7 @@ void nvk_tex_free(uint32_t name) {
     nvk_image_gone(t->img);
     vk_image_destroy(t->img);
   }
+  FNLOG(FNLOG_VKTEX, "texture %u freed", name);
   free(t);
   nvk_name_del(NVK_T_TEX, name);
 }
@@ -116,6 +120,7 @@ static void tex_upload(nvk_tex *t, uint32_t level, int x, int y, int z, uint32_t
   uint8_t *packed = NULL;
   if (stride && stride != (long)row) {
     packed = malloc(row * rows * d);
+    if (!packed) return;
     size_t n = (size_t)(stride < 0 ? -stride : stride) < row ? (size_t)(stride < 0 ? -stride : stride) : row;
     for (uint32_t i = 0; i < rows * d; i++) memcpy(packed + i * row, data + (long)i * stride, n);
     data = packed;
@@ -126,6 +131,7 @@ static void tex_upload(nvk_tex *t, uint32_t level, int x, int y, int z, uint32_t
     size_t n = 0;
     void *etc = fngl_tex_to_etc2(t->bc, data, (int)(row_texels / 4), (int)(img_rows / 4), (int)d, &n);
     if (etc) vk_upload(t->img, level, x, y, z, w, h, d, etc, n, row_texels, img_rows);
+    if (nvk_trace_on()) nvk_trace("upload %ux%ux%u level %u: BC 0x%x converted to ETC2/EAC on the CPU", w, h, d, level, t->bc);
     free(etc);
   } else {
     vk_upload(t->img, level, x, y, z, w, h, d, data, size, row_texels, img_rows);
@@ -191,7 +197,7 @@ static void v_generateTextureObject(void *bm, const uint8_t *data, int flip) {
 
 // VideoBitmapOpenGL::setSize(w, h): new size, contents undefined (the game draws it again)
 static void v_bitmapSetSize(void *bm, uint32_t w, uint32_t h) {
-  nvk_log("bitmap %p resized to %ux%u", bm, w, h);
+  FNLOG(FNLOG_VKTEX, "bitmap %p resized to %ux%u", bm, w, h);
   F32(bm, BM_W) = w;
   F32(bm, BM_H) = h;
   FF(bm, BM_INV) = 1.0f / (float)w;
@@ -207,24 +213,17 @@ static void v_bitmapSetSize(void *bm, uint32_t w, uint32_t h) {
 static void v_bitmapUpdate(void *bm, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t level,
                            const uint8_t *data, int stride) {
   if (!w || !h) return;
-  if (nvk_trace_on()) {  // uploads per texture and level, every 500th logged
+  if (nvk_trace_on()) {  // every 500th upload, and every one into a mip level above 0
     static unsigned long n;
-    nvk_tex *t = nvk_tex_get(F32(bm, BM_NAME));
-    if (t && t->img && t->img->levels > 1 && (level > 0 || n % 500 == 0))
-    if (t && t->fmt == 0 && stride >= (int)(w * 4)) {  // RGBA only: the mean alpha of the data
-      unsigned long as = 0;
-      for (uint32_t r = 0; r < h; r++)
-        for (uint32_t c = 0; c < w; c++) as += data[(long)r * stride + c * 4 + 3];
-      nvk_log("upload tex %u level %u (%u,%u) %ux%u stride %d mean alpha %.1f", F32(bm, BM_NAME), level, x, y, w, h,
-              stride, (double)as / (w * h));
-    }
+    if (level > 0 || n % 500 == 0)
+      nvk_trace("upload texture %u level %u (%u,%u) %ux%u stride %d", F32(bm, BM_NAME), level, x, y, w, h, stride);
     n++;
   }
   tex_upload(nvk_tex_get(F32(bm, BM_NAME)), level, (int)x, (int)y, 0, w, h, 1, data, stride);
 }
 
 static void v_bitmapGenerateMipmaps(void *bm) {
-  if (nvk_trace_on()) nvk_log("generateMipmaps tex %u levels %u", F32(bm, BM_NAME), F8(bm, BM_LEVELS));
+  FNLOG(FNLOG_VKTEX, "generateMipmaps texture %u, %u levels", F32(bm, BM_NAME), F8(bm, BM_LEVELS));
   if (F8(bm, BM_LEVELS) < 2) return;
   nvk_tex *t = nvk_tex_get(F32(bm, BM_NAME));
   if (t && !compressed(t->fmt)) gen_mips(t->img);
@@ -287,11 +286,11 @@ void nvk_t_copyToMemoryBitmap_c(const void *bm, void **ret) {
       if (!told++) nvk_log("copyToMemoryBitmap of compressed format %d %ux%u: zeros (GPU compression stays off)", t->fmt, w, h);
       memset(px, 0, n);
     } else {
-#ifdef FN_LOG
-      char bt[512];
-      tex_direct_backtrace(bt, sizeof bt);
-      nvk_log("copyToMemoryBitmap of format %d %ux%u: zeros; callers:%s", t ? t->fmt : -1, w, h, bt);
-#endif
+      if (FNLOG_ON(FNLOG_VKTEX)) {
+        char bt[512];
+        tex_direct_backtrace(bt, sizeof bt);
+        fnlog_write(FNLOG_VKTEX, "copyToMemoryBitmap of format %d %ux%u: zeros; callers:%s", t ? t->fmt : -1, w, h, bt);
+      }
       memset(px, 0, n);
     }
   }
@@ -391,19 +390,6 @@ void nvk_t_createVideoBitmap3D_c(void *gi, const uint8_t *data, uint32_t w, uint
         const uint8_t *src = orientation ? data + ((size_t)z * h + y) * row : data + z * row + (size_t)y * stride;
         memcpy(vol + ((size_t)z * h + y) * row, src, row);
       }
-#ifdef FN_LOG
-    if (nvk_trace_on() && w && h && d) {
-      char line[512];
-      int k = snprintf(line, sizeof line, "3D texture %ux%ux%u fmt %d stride %u orientation %u:", w, h, d, fmt, stride,
-                       orientation);
-      for (int i = 0; i < 6 && k < 480; i++) {  // texels (x, y, z) = (i, i, i)*3
-        uint32_t x = i * 3 % w, y = i * 3 % h, z = i * 3 % d;
-        const uint8_t *px = vol + (((size_t)z * h + y) * w + x) * fmt_bytes(fmt);
-        k += snprintf(line + k, sizeof line - k, " (%u,%u,%u)=%u,%u,%u,%u", x, y, z, px[0], px[1], px[2], px[3]);
-      }
-      nvk_log("%s", line);
-    }
-#endif
     tex_upload(t, 0, 0, 0, 0, w, h, d, vol, 0);
     free(vol);
   }
@@ -455,9 +441,8 @@ void nvk_t_createSamplerState_c(void *gi, const uint8_t *spec, void **ret) {
   ci.borderColor = bc[3] < 0.5f                          ? VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK
                    : bc[0] + bc[1] + bc[2] < 1.5f         ? VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK
                                                           : VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
-  if (nvk_trace_on())
-    nvk_log("sampler min %u mag %u mip %u wrap %u/%u/%u bias %.2f lod %.2f..%.2f", u[0], u[1], u[2], u[3], u[4], u[5],
-            f[6], f[7], f[8]);
+  FNLOG(FNLOG_VKTEX, "sampler min %u mag %u mip %u wrap %u/%u/%u bias %.2f lod %.2f..%.2f", u[0], u[1], u[2], u[3], u[4],
+        u[5], f[6], f[7], f[8]);
   if (ci.mipLodBias > vk.props.limits.maxSamplerLodBias) ci.mipLodBias = vk.props.limits.maxSamplerLodBias;
   if (ci.mipLodBias < -vk.props.limits.maxSamplerLodBias) ci.mipLodBias = -vk.props.limits.maxSamplerLodBias;
   nvk_sampler *s = calloc(1, sizeof *s);
@@ -589,7 +574,7 @@ void nvk_t_createUniformBuffer_c(void *gi, uint32_t size, void **ret) {
   b->kind = NVK_BUF_UNIFORM;
   b->cur.cls = 0xffff;
   buf_orphan(b, size);
-  memset(b->cur.ptr, 0, size);
+  if (b->cur.ptr) memset(b->cur.ptr, 0, size);
   F32(o, UB_NAME) = nvk_name_new(NVK_T_BUF, b);
   *ret = o;
 }
@@ -609,28 +594,27 @@ void *nvk_fb_get(uint32_t name) { return nvk_name_get(NVK_T_FB, name); }
 static void v_generateFramebufferObject(void *fb) { F32(fb, FB_NAME) = nvk_name_new(NVK_T_FB, fb); }
 
 // ---------------------------------------------------------------- install
-void nvk_res_install(void) {
-  extern void nvk_t_createUniformBuffer(void), nvk_t_createVideoBuffer(void), nvk_t_createVideoBitmapArray(void),
-      nvk_t_createSamplerState(void), nvk_t_copyToMemoryBitmap(void), nvk_t_createVideoBitmap3D(void);
-  nvk_redirect("_ZN17VideoBitmapOpenGL21generateTextureObjectEPKhb", (void *)v_generateTextureObject, NULL);
-  nvk_redirect("_ZN17VideoBitmapOpenGL7setSizeEjj", (void *)v_bitmapSetSize, NULL);
-  nvk_redirect("_ZN17VideoBitmapOpenGL18updateMipmapPixelsEjjjjjPKhi", (void *)v_bitmapUpdate, NULL);
-  nvk_redirect("_ZN17VideoBitmapOpenGL15generateMipmapsEv", (void *)v_bitmapGenerateMipmaps, NULL);
-  nvk_redirect("_ZNK17VideoBitmapOpenGL18copyToMemoryBitmapEv", (void *)nvk_t_copyToMemoryBitmap, NULL);
-  nvk_redirect("_ZNK17VideoBitmapOpenGL11copyDataRawERSt6vectorIhSaIhEEm", (void *)v_copyDataRaw, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL22createVideoBitmapArrayEjjjRK13BitmapOptions",
-               (void *)nvk_t_createVideoBitmapArray, NULL);
-  nvk_redirect("_ZN22VideoBitmapArrayOpenGL18updateMipmapPixelsEjjPKh", (void *)v_arrayUpdate, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL19createVideoBitmap3DEPKhjjjjN13VideoBitmap3D15DataOrientationERK13BitmapOptions",
-               (void *)nvk_t_createVideoBitmap3D, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL18createSamplerStateERK16SamplerStateSpec",
-               (void *)nvk_t_createSamplerState, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL17createVideoBufferEN11VideoBuffer4TypeE13BufferOptions",
-               (void *)nvk_t_createVideoBuffer, NULL);
-  nvk_redirect("_ZN17VideoBufferOpenGL9mapBufferEmmb", (void *)v_mapBuffer, NULL);
-  nvk_redirect("_ZN17VideoBufferOpenGL11unmapBufferEv", (void *)v_unmapBuffer, NULL);
-  nvk_redirect("_ZN17VideoBufferOpenGL12updateBufferEmPKv", (void *)v_updateBuffer, NULL);
-  nvk_redirect("_ZN23GraphicsInterfaceOpenGL19createUniformBufferEj", (void *)nvk_t_createUniformBuffer, NULL);
-  nvk_redirect("_ZN19UniformBufferOpenGL12updateBufferEPKvj", (void *)v_uniformUpdate, NULL);
-  nvk_redirect("_ZN17FramebufferOpenGL25generateFramebufferObjectEv", (void *)v_generateFramebufferObject, NULL);
-}
+extern void nvk_t_createUniformBuffer(void), nvk_t_createVideoBuffer(void), nvk_t_createVideoBitmapArray(void),
+    nvk_t_createSamplerState(void), nvk_t_copyToMemoryBitmap(void), nvk_t_createVideoBitmap3D(void);
+const nvk_patch nvk_res_patches[] = {
+    {"_ZN17VideoBitmapOpenGL21generateTextureObjectEPKhb", (void *)v_generateTextureObject},
+    {"_ZN17VideoBitmapOpenGL7setSizeEjj", (void *)v_bitmapSetSize},
+    {"_ZN17VideoBitmapOpenGL18updateMipmapPixelsEjjjjjPKhi", (void *)v_bitmapUpdate},
+    {"_ZN17VideoBitmapOpenGL15generateMipmapsEv", (void *)v_bitmapGenerateMipmaps},
+    {"_ZNK17VideoBitmapOpenGL18copyToMemoryBitmapEv", (void *)nvk_t_copyToMemoryBitmap},
+    {"_ZNK17VideoBitmapOpenGL11copyDataRawERSt6vectorIhSaIhEEm", (void *)v_copyDataRaw},
+    {"_ZN23GraphicsInterfaceOpenGL22createVideoBitmapArrayEjjjRK13BitmapOptions", (void *)nvk_t_createVideoBitmapArray},
+    {"_ZN22VideoBitmapArrayOpenGL18updateMipmapPixelsEjjPKh", (void *)v_arrayUpdate},
+    {"_ZN23GraphicsInterfaceOpenGL19createVideoBitmap3DEPKhjjjjN13VideoBitmap3D15DataOrientationERK13BitmapOptions",
+     (void *)nvk_t_createVideoBitmap3D},
+    {"_ZN23GraphicsInterfaceOpenGL18createSamplerStateERK16SamplerStateSpec", (void *)nvk_t_createSamplerState},
+    {"_ZN23GraphicsInterfaceOpenGL17createVideoBufferEN11VideoBuffer4TypeE13BufferOptions",
+     (void *)nvk_t_createVideoBuffer},
+    {"_ZN17VideoBufferOpenGL9mapBufferEmmb", (void *)v_mapBuffer},
+    {"_ZN17VideoBufferOpenGL11unmapBufferEv", (void *)v_unmapBuffer},
+    {"_ZN17VideoBufferOpenGL12updateBufferEmPKv", (void *)v_updateBuffer},
+    {"_ZN23GraphicsInterfaceOpenGL19createUniformBufferEj", (void *)nvk_t_createUniformBuffer},
+    {"_ZN19UniformBufferOpenGL12updateBufferEPKvj", (void *)v_uniformUpdate},
+    {"_ZN17FramebufferOpenGL25generateFramebufferObjectEv", (void *)v_generateFramebufferObject},
+    {NULL, NULL},
+};

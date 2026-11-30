@@ -31,7 +31,16 @@ void fnlog_init(void) {
     p += n;
     p += strspn(p, ", ");
   }
-  if (!t0) t0 = now_s();
+  if (!t0) {  // one time scale for both libraries: the first to start notes it in the environment
+    const char *e = getenv("FN_LOG_T0");
+    t0 = e ? atof(e) : 0;
+    if (t0 <= 0) {
+      char buf[32];
+      t0 = now_s();
+      snprintf(buf, sizeof buf, "%.6f", t0);
+      setenv("FN_LOG_T0", buf, 1);
+    }
+  }
   fnlog_mask = m;
 }
 

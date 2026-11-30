@@ -4,6 +4,7 @@
 // is gone, nvk replaces the game's renderer itself.
 #include "fnvk.h"
 #include "vk_internal.h"
+#include "vk_debug.h"
 #include "vk_shader.h"
 #include "../fn_upscale.h"
 #include "../upscale/sgsr1.h"
@@ -108,6 +109,7 @@ static void read_rgba(vk_image *img, uint32_t level, uint32_t layer, int x, int 
   uint32_t bw, bpp = vk_format_block(img->format, &bw);
   size_t size = (size_t)w * h * bpp;
   uint8_t *tmp = malloc(size);
+  if (!tmp) return;
   vk_download(img, level, x, y, layer, w, h, tmp, size);
   uint8_t *o = out;
   size_t opitch = ((size_t)w * 4 + 4 - 1) / 4 * 4;
@@ -211,7 +213,7 @@ static void GL_APIENTRY v_glGetIntegerv(GLenum pname, GLint *v) {
     case GL_MAX_SAMPLES: *v = 1; return;
     case 0x84FF: *v = (GLint)l->maxSamplerAnisotropy; return;
   }
-  fnvk_log("glGetIntegerv 0x%x not handled", pname);
+  FNLOG(FNLOG_VK, "glGetIntegerv 0x%x not handled: 0", pname);
   *v = 0;
 }
 
@@ -467,11 +469,8 @@ static struct {
   int stale, failed;
   int frame_idx;  // image acquired for the frame being recorded, -1 none
 } sc = {.frame_idx = -1};
-static int present_on, present_traced;
-#define PTRACE(...) \
-  do { \
-    if (present_traced < 3) { fnvk_log(__VA_ARGS__); fflush(stderr); } \
-  } while (0)
+static int present_on;
+#define swaplog(...) FNLOG(FNLOG_VKSWAP, __VA_ARGS__)
 
 void fnvk_set_native_window(void *w) {
   present_on = 1;
@@ -519,7 +518,8 @@ static void surface_update(void) {
   if (!sc.window) return;
   VkAndroidSurfaceCreateInfoKHR ci = {VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, NULL, 0, sc.window};
   VkResult r = vkCreateAndroidSurfaceKHR(vk.inst, &ci, NULL, &sc.surface);
-  if (r) fnvk_log("vkCreateAndroidSurfaceKHR: %d", r);
+  if (r) fnvk_log("vkCreateAndroidSurfaceKHR: %s", vk_result_name(r));
+  else swaplog("surface for window %p", sc.window);
 }
 
 static int chain_create(void) {
@@ -537,6 +537,25 @@ static int chain_create(void) {
   if (nf > 32) nf = 32;
   vkGetPhysicalDeviceSurfaceFormatsKHR(vk.pd, sc.surface, &nf, f);
   if (!nf) return 0;
+  if (FNLOG_ON(FNLOG_VKSWAP)) {
+    char line[600];
+    int k = snprintf(line, sizeof line, "surface: extent %ux%u (min %ux%u, max %ux%u), images %u..%u, transform current "
+                     "0x%x supported 0x%x, alpha 0x%x, usage 0x%x; formats:", caps.currentExtent.width,
+                     caps.currentExtent.height, caps.minImageExtent.width, caps.minImageExtent.height,
+                     caps.maxImageExtent.width, caps.maxImageExtent.height, caps.minImageCount, caps.maxImageCount,
+                     caps.currentTransform, caps.supportedTransforms, caps.supportedCompositeAlpha, caps.supportedUsageFlags);
+    for (uint32_t i = 0; i < nf && k < (int)sizeof line - 24; i++)
+      k += snprintf(line + k, sizeof line - k, " %d/%d", f[i].format, f[i].colorSpace);
+    swaplog("%s", line);
+    uint32_t npm = 0;
+    VkPresentModeKHR pm[8];
+    vkGetPhysicalDeviceSurfacePresentModesKHR(vk.pd, sc.surface, &npm, NULL);
+    if (npm > 8) npm = 8;
+    vkGetPhysicalDeviceSurfacePresentModesKHR(vk.pd, sc.surface, &npm, pm);
+    k = snprintf(line, sizeof line, "present modes (0 immediate, 1 mailbox, 2 fifo, 3 fifo relaxed):");
+    for (uint32_t i = 0; i < npm; i++) k += snprintf(line + k, sizeof line - k, " %d", pm[i]);
+    swaplog("%s", line);
+  }
   VkSurfaceFormatKHR use = f[0];
   for (uint32_t i = 0; i < nf; i++)
     if (f[i].format == VK_FORMAT_R8G8B8A8_UNORM) use = f[i];
@@ -576,7 +595,7 @@ static int chain_create(void) {
   ci.clipped = VK_TRUE;
   VkResult r = vkCreateSwapchainKHR(vk.dev, &ci, NULL, &sc.chain);
   if (r) {
-    fnvk_log("vkCreateSwapchainKHR: %d", r);
+    fnvk_log("vkCreateSwapchainKHR: %s", vk_result_name(r));
     sc.chain = VK_NULL_HANDLE;
     return 0;
   }
@@ -609,8 +628,8 @@ static int chain_create(void) {
   sc.rot = rot;
   sc.transform_ok = 0;
   sc.stale = 0;
-  fnvk_log("swapchain %ux%u, format %d, %u images, transform current 0x%x used 0x%x", sc.w, sc.h, sc.format,
-           sc.count, caps.currentTransform, ci.preTransform);
+  fnvk_log("swapchain %ux%u, format %d, %u images (asked %u), transform current 0x%x used 0x%x (turned %d by us)",
+           sc.w, sc.h, sc.format, sc.count, n, caps.currentTransform, ci.preTransform, rot);
   return 1;
 }
 
@@ -629,9 +648,13 @@ static vk_image *sc_target(void) {
   if (!sc.chain || sc.stale || lw != win.w || lh != win.h || sc.format != VK_FORMAT_R8G8B8A8_UNORM) return NULL;
   VkSemaphore acq = sc.acquired[vk_frame_slot()];
   uint32_t idx = 0;
+  uint64_t t0 = vk_now_ns();
   VkResult r = vkAcquireNextImageKHR(vk.dev, sc.chain, 1000000000ull, acq, VK_NULL_HANDLE, &idx);
-  PTRACE("acquire (slot %u): %d, image %u", vk_frame_slot(), r, idx);
-  if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1;
+  uint64_t dt = vk_now_ns() - t0;
+  vks.acquire_ns += dt;
+  vks.acquires++;
+  swaplog("acquire (slot %u): %s, image %u, %.2f ms", vk_frame_slot(), vk_result_name(r), idx, dt / 1e6);
+  if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1, vks.out_of_date++;
   if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) return NULL;
   // the next submit (end of frame, or an earlier finish) waits for the image before writing it
   vk_submit_wait(acq, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -642,9 +665,13 @@ static vk_image *sc_target(void) {
 
 static void queue_present(uint32_t idx) {
   VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &sc.done[idx], 1, &sc.chain, &idx, NULL};
+  uint64_t t0 = vk_now_ns();
   VkResult r = vkQueuePresentKHR(vk.queue, &pi);
-  PTRACE("present: %d", r);
-  present_traced++;
+  uint64_t dt = vk_now_ns() - t0;
+  vks.present_ns += dt;
+  vks.presents++;
+  if (r == VK_SUBOPTIMAL_KHR) vks.suboptimal++;
+  swaplog("present image %u: %s, %.2f ms", idx, vk_result_name(r), dt / 1e6);
   // SUBOPTIMAL (the screen is rotated against the panel, images are not pre-rotated) is kept: the system
   // rotates. Recreating on it cost a full GPU stall every frame (lab7: about 29 FPS). With pre-rotation a new
   // swapchain is made once when the transform changed (the phone turned the other way round).
@@ -663,7 +690,11 @@ static void queue_present(uint32_t idx) {
       }
     }
   }
-  if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1;
+  if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) {
+    sc.stale = 1;
+    vks.out_of_date++;
+    fnvk_log("present: %s: a new swapchain", vk_result_name(r));
+  }
 }
 
 // End of frame. Returns 1 when the frame was submitted (with a present).
@@ -692,10 +723,14 @@ static int present(void) {
   if (!present_on || !sc.chain || sc.stale || !win.color || !up_ensure(sc.format)) return 0;
   VkSemaphore acq = sc.acquired[vk_frame_slot()];
   uint32_t idx = 0;
+  uint64_t t0 = vk_now_ns();
   VkResult r = vkAcquireNextImageKHR(vk.dev, sc.chain, 1000000000ull, acq, VK_NULL_HANDLE, &idx);
-  PTRACE("acquire for the upscale pass (slot %u): %d, image %u; window image %ux%u -> %ux%u turned %d",
-         vk_frame_slot(), r, idx, win.w, win.h, sc.w, sc.h, sc.rot);
-  if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1;
+  uint64_t dt = vk_now_ns() - t0;
+  vks.acquire_ns += dt;
+  vks.acquires++;
+  swaplog("acquire for the upscale pass (slot %u): %s, image %u, %.2f ms; window image %ux%u -> %ux%u turned %d",
+          vk_frame_slot(), vk_result_name(r), idx, dt / 1e6, win.w, win.h, sc.w, sc.h, sc.rot);
+  if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1, vks.out_of_date++;
   if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) return 0;
   if (!up.fb[idx]) {
     VkFramebufferCreateInfo fi = {VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO, NULL, 0, up.rp, 1,
@@ -769,6 +804,7 @@ void fnvk_present_frame(void) {
   if (vk_end_pass_hook) vk_end_pass_hook();
   if (!sc.chain) up_fake();
   if (!present()) vk_end_frame();
+  vks.frames++;
   chain_maintain();
 }
 
@@ -799,7 +835,7 @@ int fnvk_read_window(int w, int h, void *rgba) {
   read_rgba(src, 0, 0, 0, 0, w, h, rgba);
   if (src->swapchain || src == win.fake) {  // rows top-down: to GL order
     uint8_t *p = rgba, *tmp = malloc((size_t)w * 4);
-    for (int y = 0; y < h / 2; y++) {
+    for (int y = 0; tmp && y < h / 2; y++) {
       memcpy(tmp, p + (size_t)y * w * 4, (size_t)w * 4);
       memcpy(p + (size_t)y * w * 4, p + (size_t)(h - 1 - y) * w * 4, (size_t)w * 4);
       memcpy(p + (size_t)(h - 1 - y) * w * 4, tmp, (size_t)w * 4);

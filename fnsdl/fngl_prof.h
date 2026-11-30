@@ -1,4 +1,4 @@
-// FNGL_PROF=1: per-frame GL call counts and driver time (fngl_prof.c).
+// Log category "glprof": per-frame GL call counts and driver time (fngl_prof.c).
 #pragma once
 
 int fngl_prof_enabled(void);

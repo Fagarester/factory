@@ -1,8 +1,8 @@
-// FNGL_PROF=1: calls and driver time of every GL function per frame (thunks in
-// fngl_prof.S). Every FNGL_PROF_FRAMES frames (default 300) the log gets the
-// totals per frame and the top functions by time. Measures how much CPU the GL
-// driver costs, i.e. what a Vulkan backend could save at most.
+// Log category "glprof": calls and driver time of every GL function per frame (thunks in fngl_prof.S). Every
+// FNGL_PROF_FRAMES frames (default 300) the log gets the totals per frame and the top functions by time. Measures
+// how much CPU the GL driver costs, i.e. what a Vulkan backend could save at most.
 #include "fngl_prof.h"
+#include "../common/fnlog.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -32,7 +32,7 @@ static void dump_init(void) {
 }
 
 int fngl_prof_enabled(void) {
-  if (enabled < 0) enabled = getenv("FNGL_PROF") != NULL;
+  if (enabled < 0) enabled = FNLOG_ON(FNLOG_GLPROF) || getenv("FNGL_PROF");
   return enabled;
 }
 
@@ -110,9 +110,9 @@ void fngl_prof_frame(void) {
     tc += dc[i];
     tt += dt[i];
   }
-  fprintf(stderr,
-          "[fngl prof] %ld frames: %.2f ms/frame wall, render thread CPU %.2f ms/frame, GL calls %.0f/frame, "
-          "time in GL %.2f ms/frame, swap %.2f ms/frame\n",
+  fnlog_write(FNLOG_GLPROF,
+          "%ld frames: %.2f ms/frame wall, render thread CPU %.2f ms/frame, GL calls %.0f/frame, "
+          "time in GL %.2f ms/frame, swap %.2f ms/frame",
           frames, (wall - wall0) / f * 1e3 / nf, (cpu - cpu0) * 1e3 / nf, tc / nf, tt / f * 1e3 / nf,
           (swap_ticks - base_swap) / f * 1e3 / nf);
   for (int k = 0; k < 25; k++) {  // top functions by time
@@ -120,7 +120,7 @@ void fngl_prof_frame(void) {
     for (int i = 0; i < n; i++)
       if (dt[i] && (best < 0 || dt[i] > dt[best])) best = i;
     if (best < 0) break;
-    fprintf(stderr, "[fngl prof]   %-34s %9.1f calls/frame %8.1f us/frame\n", names[best], dc[best] / nf,
+    fnlog_write(FNLOG_GLPROF, "  %-34s %9.1f calls/frame %8.1f us/frame", names[best], dc[best] / nf,
             dt[best] / f * 1e6 / nf);
     dt[best] = 0;
   }

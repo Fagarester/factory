@@ -3,14 +3,14 @@
 // Rule: a GL name present in GLES 3.2 resolves to the driver function itself
 // (no wrapper, no per-call cost). Only functions whose desktop semantics
 // differ get an adapter here. Names with no GLES equivalent get a stub that
-// logs the first call (in a FN_LOG=1 build), so missing pieces show up at run time.
+// logs its first call (log category "gl" or "vk"), so missing pieces show up at run time.
 #include "fngl.h"
 #include "fngl_tex.h"
 #include "tex/direct.h"
 #include "fngl_prof.h"
 #include "vk/fnvk.h"
 #include "fn_upscale.h"
-#include "fnlog.h"
+#include "../common/fnlog.h"
 
 #include <GLES3/gl32.h>
 #include <dlfcn.h>
@@ -26,9 +26,8 @@
 
 static void *gles;
 static void *(*egl_proc)(const char *);
-static int log_calls;
-
-#define fnlog(...) FNSDL_LOG("fngl", __VA_ARGS__)
+#define fnlog(...) FNLOG(FNLOG_GL, __VA_ARGS__)
+#define gltrace(...) FNLOG(FNLOG_GLTRACE, __VA_ARGS__)
 
 static void *driver(const char *name) {
   void *p = gles ? dlsym(gles, name) : NULL;
@@ -55,7 +54,8 @@ static const struct { const char *desktop, *gles; int opt_in; } ext_map[] = {
   {"GL_EXT_texture_compression_s3tc", "@s3tc"},  // native or converted (fngl_tex.c)
   {"GL_ARB_texture_compression_bptc", "GL_EXT_texture_compression_bptc"},
   {"GL_ARB_texture_compression_rgtc", "@rgtc"},
-  // Off by default: suspected cause of missing geometry under load (2026-11-16).
+  // Opt-in (FNGL_ENABLE_EXTENSIONS): turned off while missing geometry was hunted (2026-11-16); that was not its
+  // fault (LEARNING.md), but nobody measured it on since.
   {"GL_ARB_buffer_storage", "GL_EXT_buffer_storage", 1},
   {"GL_EXT_texture_filter_anisotropic", "GL_EXT_texture_filter_anisotropic"},
   {"GL_ARB_texture_filter_anisotropic", "GL_EXT_texture_filter_anisotropic"},
@@ -183,7 +183,7 @@ static void a_glShaderSource(GLuint sh, GLsizei count, const GLchar *const *str,
   memcpy(out + hl + 8, body, bl + 1);
   const GLchar *p = out;
   r_glShaderSource(sh, 1, &p, NULL);
-  if (getenv("FNGL_DUMP_SHADERS")) fnlog("shader %u:\n%s", sh, out);
+  gltrace("shader %u:\n%s", sh, out);
   free(out);
   free(src);
 }
@@ -231,11 +231,11 @@ static int sampler_param_ok(GLenum p) {
   return 1;
 }
 static void a_glSamplerParameteri(GLuint s, GLenum p, GLint v) {
-  if (log_calls) fnlog("glSamplerParameteri 0x%x 0x%x", p, v);
+  gltrace("glSamplerParameteri 0x%x 0x%x", p, v);
   if (sampler_param_ok(p)) r_glSamplerParameteri(s, p, v);
 }
 static void a_glSamplerParameterf(GLuint s, GLenum p, GLfloat v) {
-  if (log_calls) fnlog("glSamplerParameterf 0x%x %f", p, v);
+  gltrace("glSamplerParameterf 0x%x %f", p, v);
   if (sampler_param_ok(p)) r_glSamplerParameterf(s, p, v);
 }
 
@@ -359,7 +359,7 @@ static void a_glGetTexImage(GLenum target, GLint level, GLenum format, GLenum ty
     GLenum st = glCheckFramebufferStatus(GL_READ_FRAMEBUFFER);
     if (st != GL_FRAMEBUFFER_COMPLETE && target == GL_TEXTURE_2D &&
         draw_readback((GLuint)tex, level, w, h, format, type, pixels)) {
-      if (log_calls) fnlog("glGetTexImage via draw (texture not attachable)");
+      gltrace("glGetTexImage via draw (texture not attachable)");
       break;
     }
     if (st != GL_FRAMEBUFFER_COMPLETE) {
@@ -370,7 +370,7 @@ static void a_glGetTexImage(GLenum target, GLint level, GLenum format, GLenum ty
   }
   glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
   glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)old_fbo);
-  if (log_calls) fnlog("glGetTexImage target 0x%x level %d %dx%dx%d format 0x%x type 0x%x", target, level, w, h, d, format, type);
+  gltrace("glGetTexImage target 0x%x level %d %dx%dx%d format 0x%x type 0x%x", target, level, w, h, d, format, type);
 }
 
 // ---- compressed textures: size query and readback
@@ -501,16 +501,15 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
   glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
   glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)old_fbo);
   glDeleteTextures(1, &tmp);
-  if (log_calls) fnlog("glGetCompressedTexImage %dx%d format 0x%x -> %zu bytes", w, h, f, size);
+  gltrace("glGetCompressedTexImage %dx%d format 0x%x -> %zu bytes", w, h, f, size);
 }
 
-// ---- tracing of texture writes (FNGL_TRACE=1)
+// ---- tracing of texture writes, buffers and draws (log category "gltrace": wrappers installed only then)
 static void (*r_glCopyImageSubData)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei);
 static void (*r_glCompressedTexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, const void *);
 static void (*r_glCompressedTexSubImage3D)(GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLsizei, const void *);
-static int trace;
-static int trace_budget = 100000;
-#define TRACE(...) do { if (trace && trace_budget > 0) { trace_budget--; fnlog(__VA_ARGS__); } } while (0)
+static int trace;  // the "gltrace" category was on when the game asked for its functions
+#define TRACE(...) gltrace(__VA_ARGS__)
 static void t_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint sy, GLint sz, GLuint d, GLenum dt, GLint dl,
                                  GLint dx, GLint dy, GLint dz, GLsizei w, GLsizei h, GLsizei dd) {
   TRACE("glCopyImageSubData src %u t0x%x l%d (%d,%d,%d) -> dst %u t0x%x l%d (%d,%d,%d) %dx%dx%d", s, st, sl, sx, sy, sz,
@@ -542,7 +541,7 @@ static void t_glReadPixels(GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLe
   }
 }
 
-// ---- buffer usage statistics (FNGL_TRACE): printed every 600 calls of glMapBufferRange
+// ---- buffer usage statistics ("gltrace"): printed every 2000 calls of glMapBufferRange
 static void *(*r_glMapBufferRange)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
 static GLsync (*r_glFenceSync)(GLenum, GLbitfield);
 static GLenum (*r_glClientWaitSync)(GLsync, GLbitfield, GLuint64);
@@ -552,7 +551,6 @@ static long st_map, st_fence, st_cwait, st_wait, st_access[64];
 static void (*r_glBufferData)(GLenum, GLsizeiptr, const void *, GLenum);
 static void (*r_glBindBuffer)(GLenum, GLuint);
 static void (*r_glBindBufferRange)(GLenum, GLuint, GLuint, GLintptr, GLsizeiptr);
-static int trace_buf_lines = 400;
 static GLuint bound_buf[16];
 static int tidx(GLenum t) {
   switch (t) { case GL_ARRAY_BUFFER: return 0; case GL_ELEMENT_ARRAY_BUFFER: return 1; case GL_UNIFORM_BUFFER: return 2;
@@ -561,21 +559,21 @@ static int tidx(GLenum t) {
 }
 static void t_glBindBuffer(GLenum t, GLuint b) { bound_buf[tidx(t)] = b; r_glBindBuffer(t, b); }
 static void t_glBufferData(GLenum t, GLsizeiptr sz, const void *d, GLenum u) {
-  if (trace_buf_lines > 0 && sz >= 65536) { trace_buf_lines--; fnlog("glBufferData t0x%x buf %u size %ld data %p usage 0x%x", t, bound_buf[tidx(t)], (long)sz, d, u); }
+  if (sz >= 65536) { gltrace("glBufferData t0x%x buf %u size %ld data %p usage 0x%x", t, bound_buf[tidx(t)], (long)sz, d, u); }
   r_glBufferData(t, sz, d, u);
 }
 static void t_glBindBufferRange(GLenum t, GLuint i, GLuint b, GLintptr o, GLsizeiptr sz) {
-  if (trace_buf_lines > 0 && (st_map % 5000) < 3) { trace_buf_lines--; fnlog("glBindBufferRange t0x%x idx %u buf %u off %ld size %ld", t, i, b, (long)o, (long)sz); }
+  if ((st_map % 5000) < 3) { gltrace("glBindBufferRange t0x%x idx %u buf %u off %ld size %ld", t, i, b, (long)o, (long)sz); }
   r_glBindBufferRange(t, i, b, o, sz);
 }
 static void *t_glMapBufferRange(GLenum t, GLintptr o, GLsizeiptr l, GLbitfield a) {
   if (!trace) goto map;
   st_map++;
-  if (trace_buf_lines > 0 && (st_map % 5000) < 6) { trace_buf_lines--; fnlog("map t0x%x buf %u off %ld len %ld acc 0x%x", t, bound_buf[tidx(t)], (long)o, (long)l, a); }
+  if ((st_map % 5000) < 6) { gltrace("map t0x%x buf %u off %ld len %ld acc 0x%x", t, bound_buf[tidx(t)], (long)o, (long)l, a); }
   st_access[a & 63]++;
   if (st_map % 2000 == 0) {
-    fnlog("buffers: map %ld fence %ld clientwait %ld wait %ld", st_map, st_fence, st_cwait, st_wait);
-    for (int i = 0; i < 64; i++) if (st_access[i]) fnlog("  access 0x%x: %ld", i, st_access[i]);
+    gltrace("buffers: map %ld fence %ld clientwait %ld wait %ld", st_map, st_fence, st_cwait, st_wait);
+    for (int i = 0; i < 64; i++) if (st_access[i]) gltrace("  access 0x%x: %ld", i, st_access[i]);
   }
 map:
   if (sync_maps == 1) a &= ~GL_MAP_UNSYNCHRONIZED_BIT;
@@ -590,7 +588,7 @@ static GLsync t_glFenceSync(GLenum c, GLbitfield f) { st_fence++; return r_glFen
 static GLenum t_glClientWaitSync(GLsync s, GLbitfield f, GLuint64 t) { st_cwait++; return r_glClientWaitSync(s, f, t); }
 static void t_glWaitSync(GLsync s, GLbitfield f, GLuint64 t) { st_wait++; r_glWaitSync(s, f, t); }
 
-// ---- draw call statistics (FNGL_TRACE)
+// ---- draw call statistics ("gltrace")
 static void (*r_glDrawElementsBaseVertex)(GLenum, GLsizei, GLenum, const void *, GLint);
 static void (*r_glDrawElements)(GLenum, GLsizei, GLenum, const void *);
 static void (*r_glDrawElementsInstancedBaseVertex)(GLenum, GLsizei, GLenum, const void *, GLsizei, GLint);
@@ -607,7 +605,7 @@ static void dr_note(int k, GLsizei count, GLenum type, const void *off, GLint ba
   if (total % 50000 == 0) {
     static const char *nm[] = {"DrawElementsBaseVertex", "DrawElements", "DrawElementsInstancedBaseVertex", "DrawArrays", "DrawArraysInstanced"};
     for (int i = 0; i < 5; i++)
-      if (dr_n[i]) fnlog("draw %s: n %ld maxcount %ld maxbase %ld maxoffset %ld types %ld", nm[i], dr_n[i], dr_maxcount[i], dr_maxbase[i], dr_maxoff[i], dr_type[i]);
+      if (dr_n[i]) gltrace("draw %s: n %ld maxcount %ld maxbase %ld maxoffset %ld types %ld", nm[i], dr_n[i], dr_maxcount[i], dr_maxbase[i], dr_maxoff[i], dr_type[i]);
   }
 }
 static void t_glDrawElementsBaseVertex(GLenum m, GLsizei c, GLenum t, const void *o, GLint b) { dr_note(0, c, t, o, b); r_glDrawElementsBaseVertex(m, c, t, o, b); }
@@ -650,12 +648,12 @@ static int nstubs;
 static uint64_t stub_hit(int i) {
   if (!stub_called[i]) {
     stub_called[i] = 1;
-    fnlog("MISSING GL function called: %s (logged once; later calls are silent)", stub_names[i]);
-#ifdef FN_LOG
-    char bt[512];
-    tex_direct_backtrace(bt, sizeof bt);
-    fnlog("  callers:%s", bt);
-#endif
+    int cat = fnvk_active() ? FNLOG_VK : FNLOG_GL;
+    if (FNLOG_ON(cat)) {
+      char bt[512];
+      tex_direct_backtrace(bt, sizeof bt);
+      fnlog_write(cat, "MISSING GL function called: %s (logged once; later calls are silent); callers:%s", stub_names[i], bt);
+    }
   }
   return 0;
 }
@@ -672,7 +670,6 @@ static void *make_stub(const char *name) {
 }
 
 // ---------------------------------------------------------------- public
-void fngl_note_requested_profile(int profile) { (void)profile; }
 
 void fngl_init(void *(*egl_get_proc)(const char *)) {
   egl_proc = egl_get_proc;
@@ -680,21 +677,22 @@ void fngl_init(void *(*egl_get_proc)(const char *)) {
   gles = lib ? dlopen(lib, RTLD_NOW | RTLD_LOCAL) : NULL;
   if (!gles) gles = dlopen("libGLESv3.so", RTLD_NOW | RTLD_LOCAL);
   if (!gles) gles = dlopen("libGLESv2.so", RTLD_NOW | RTLD_LOCAL);
-  log_calls = getenv("FNGL_LOG") != NULL;
-  trace = getenv("FNGL_TRACE") != NULL;
+  trace = FNLOG_ON(FNLOG_GLTRACE);
   fn_upscale_init();
   fn_upscale_set_bind((void (*)(GLenum, GLuint))driver("glBindFramebuffer"));
   // FNGL_SYNC_MAPS: 0 = as the game asks, 1 = all maps synchronized, 2 = invalidate on restart (default)
   sync_maps = getenv("FNGL_SYNC_MAPS") ? atoi(getenv("FNGL_SYNC_MAPS")) : 2;
 }
 
-// Driver error reports (FNGL_DEBUG=1): first 200 messages of medium/high severity.
+// Driver messages (log category "gldebug"): all but notifications, up to 5000.
 static void GL_APIENTRY debug_cb(GLenum src, GLenum type, GLuint id, GLenum sev, GLsizei len, const GLchar *msg,
                                  const void *user) {
   static int count;
-  (void)src; (void)id; (void)len; (void)user;
-  if (sev == GL_DEBUG_SEVERITY_NOTIFICATION || sev == GL_DEBUG_SEVERITY_LOW) return;
-  if (count++ < 200) fnlog("driver debug type 0x%x sev 0x%x: %s", type, sev, msg);
+  (void)len; (void)user;
+  if (sev == GL_DEBUG_SEVERITY_NOTIFICATION) return;
+  if (count++ < 5000)
+    FNLOG(FNLOG_GLDEBUG, "%s source 0x%x type 0x%x id %u: %s",
+          sev == GL_DEBUG_SEVERITY_HIGH ? "HIGH" : sev == GL_DEBUG_SEVERITY_MEDIUM ? "medium" : "low", src, type, id, msg);
 }
 
 static int resolved_real;
@@ -721,7 +719,7 @@ static void resolve_real(void) {
   snprintf(glsl_version, sizeof glsl_version, "%d.%d0", vmaj, vmin);
   fnlog("driver: %s / %s", r_glGetString(GL_RENDERER), gv ? gv : "?");
   build_extensions();
-  if (getenv("FNGL_DEBUG")) {
+  if (FNLOG_ON(FNLOG_GLDEBUG)) {
     glEnable(GL_DEBUG_OUTPUT);
     glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
     glDebugMessageCallback(debug_cb, NULL);
@@ -756,15 +754,22 @@ static void *get_proc(const char *name) {
   void *p = fngl_tex_adapter(name);
   if (p) return p;
   if (!strcmp(name, "glCopyImageSubData") && (p = fngl_tex_copy_adapter(driver(name)))) return p;
+  // The name as it is, then the extension variants. eglGetProcAddress costs ~0.5-0.9 ms per miss on Adreno: ~100
+  // desktop-only names with 4 lookups each took 0.43 s of every start. KHR never matched (KHR_debug is core in GLES
+  // 3.2): only EXT and OES are asked (glMapBufferOES, glQueryCounterEXT, glMultiDrawArraysEXT...). The plain name
+  // still goes to EGL too: Adreno answers some desktop names there (glPointSize, glLogicOp).
   p = driver(name);
   if (p) return p;
-  static const char *const suffixes[] = {"EXT", "OES", "KHR"};
-  for (size_t i = 0; i < 3; i++) {
+  static const char *const suffixes[] = {"EXT", "OES"};
+  for (size_t i = 0; i < 2; i++) {
     char alt[128];
     snprintf(alt, sizeof alt, "%s%s", name, suffixes[i]);
-    if ((p = driver(alt))) return p;
+    if ((p = driver(alt))) {
+      fnlog("%s from %s", name, alt);
+      return p;
+    }
   }
-  if (log_calls) fnlog("no GLES function for %s", name);
+  fnlog("no GLES function for %s", name);
   return make_stub(name);
 }
 
@@ -773,7 +778,7 @@ void *fngl_get_proc(const char *name) {
   if (fnvk_active() && !strncmp(name, "gl", 2)) {  // Vulkan renderer: no GL call goes to the GLES driver
     p = nvk_get_proc(name);  // nvk: only the few calls kept game code makes
     if (!p) {
-      if (log_calls) fnlog("no Vulkan implementation of %s", name);
+      FNLOG(FNLOG_VK, "no Vulkan implementation of %s", name);
       p = make_stub(name);
     }
   } else if (fnvk_active())

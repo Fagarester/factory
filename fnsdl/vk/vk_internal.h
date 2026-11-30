@@ -11,12 +11,13 @@
 
 #define FNVK_FRAMES 3  // command buffers in flight
 
-#include "../fnlog.h"
-#define fnvk_log(...) FNSDL_LOG("fnvk", __VA_ARGS__)
-#define VKCHECK(x)                                                                \
-  do {                                                                            \
-    VkResult r_ = (x);                                                            \
-    if (r_ != VK_SUCCESS) fnvk_log("%s failed: %d (%s:%d)", #x, r_, __FILE__, __LINE__); \
+#include "../../common/fnlog.h"
+#define fnvk_log(...) FNLOG(FNLOG_VK, __VA_ARGS__)
+const char *vk_result_name(VkResult r);
+#define VKCHECK(x)                                                                                              \
+  do {                                                                                                          \
+    VkResult r_ = (x);                                                                                          \
+    if (r_ != VK_SUCCESS) fnvk_log("%s failed: %s (%s:%d)", #x, vk_result_name(r_), __FILE__, __LINE__);         \
   } while (0)
 
 typedef struct {
@@ -37,6 +38,7 @@ typedef struct {
 extern fnvk_device vk;
 
 int vk_core_init(void);
+uint64_t vk_now_ns(void);  // CLOCK_MONOTONIC
 extern int vk_core_native;  // FN_RENDERER=nvk (fnsdl/nvk): Vulkan 1.1 core without dynamic rendering
 int nvk_activate(void);     // nvk: checks the game and replaces its renderer; 0 = not usable
 void nvk_swap(void);

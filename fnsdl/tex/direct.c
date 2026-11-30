@@ -33,7 +33,8 @@
 #include <unistd.h>
 
 #include "etc2.h"
-#include "../fnlog.h"
+#include "../../common/fnlog.h"
+#include "../app.h"
 
 static int state = -1;  // -1 not tried, 0 off, 1 on
 
@@ -258,16 +259,6 @@ __asm__(".text\n.p2align 2\n.type bc4_decode_stub,%function\nbc4_decode_stub:\n"
         "  fmov w5, s0\n  mov w6, v0.s[1]\n  b bc4_decode_c\n.size bc4_decode_stub, .-bc4_decode_stub\n");
 
 // ---------------------------------------------------------------- finding and checking the game's functions
-static void *loader_fn(const char *name) {
-  void *h = dlopen("libfnative.so", RTLD_NOW | RTLD_NOLOAD);  // the APK; in proot the loader is the executable
-  void *p = h ? dlsym(h, name) : NULL;
-  return p ? p : dlsym(RTLD_DEFAULT, name);
-}
-
-static void *(*game_symbol)(const char *);
-static int (*game_redirect_at)(void *, void *, void **);
-static int (*game_symbols)(const char *, void (*)(const char *, void *, size_t, void *), void *);
-
 #define DXT_BLOCK "_ZN14DXTCompression3STBL18compress_dxt_blockEPhPKhii"
 #define ALPHA_BLOCK "_ZL23stb__CompressAlphaBlockPhS_i"
 #define BC4_DECODE "_ZN16DXTDecompressionL18decompressBlockBC4EjjjPKhPhi"
@@ -305,16 +296,15 @@ static void scan_lambda(const char *name, void *addr, size_t size, void *ctx) {
     return;
   }
   s->bad++;
-  FNSDL_LOG("fngl", "etc2 direct: unknown block lambda %s (%d bytes, %d/%d calls)", name, bytes, dxt, alpha);
+  FNLOG(FNLOG_TEX, "etc2 direct: unknown block lambda %s (%d bytes, %d/%d calls)", name, bytes, dxt, alpha);
 }
 
 // game functions as address ranges
 typedef struct { uintptr_t a, e; } range;
 static range r_create, r_gi_init, r_gc_init;
-static size_t (*game_symbol_size)(const char *);
 static int find_range(const char *name, range *r) {
-  r->a = (uintptr_t)game_symbol(name);
-  r->e = r->a + (game_symbol_size ? game_symbol_size(name) : 0);
+  r->a = (uintptr_t)app.game_symbol(name);
+  r->e = r->a + (app.game_symbol_size ? app.game_symbol_size(name) : 0);
   return r->a && r->e > r->a;
 }
 static int in(const range *r, uintptr_t p) { return p > r->a && p <= r->e; }
@@ -336,49 +326,48 @@ int tex_direct_foreign(void) {
 }
 
 static int install(void) {
-  game_symbol = (void *(*)(const char *))loader_fn("fn_game_symbol");
-  game_redirect_at = (int (*)(void *, void *, void **))loader_fn("fn_game_redirect_at");
-  game_symbols = (int (*)(const char *, void (*)(const char *, void *, size_t, void *), void *))loader_fn("fn_game_symbols");
-  game_symbol_size = (size_t (*)(const char *))loader_fn("fn_game_symbol_size");
-  if (!game_symbol || !game_redirect_at || !game_symbols) {
-    FNSDL_LOG("fngl", "etc2 direct: the loader does not export the game access");
+  app_init();
+  void *(*game_symbol)(const char *) = app.game_symbol;
+  int (*game_redirect_at)(void *, void *, void **) = app.game_redirect_at;
+  if (!game_symbol || !game_redirect_at || !app.game_symbols || !app.game_symbol_size) {
+    FNLOG(FNLOG_TEX, "etc2 direct: the loader does not export the game access");
     return 0;
   }
   scan s = {game_symbol(DXT_BLOCK), game_symbol(ALPHA_BLOCK), 0, 0, NULL};
   uint32_t *bc4 = game_symbol(BC4_DECODE);
   if (!s.dxt || !s.alpha || !bc4) {
-    FNSDL_LOG("fngl", "etc2 direct: the game has no stb_dxt block functions (%p %p %p)", s.dxt, s.alpha, (void *)bc4);
+    FNLOG(FNLOG_TEX, "etc2 direct: the game has no stb_dxt block functions (%p %p %p)", s.dxt, s.alpha, (void *)bc4);
     return 0;
   }
   if (bc4[0] != 0x0e0c3c0au || bc4[1] != 0x1e260009u) {  // mov w10, v0.s[1]; fmov w9, s0
-    FNSDL_LOG("fngl", "etc2 direct: decompressBlockBC4 has another calling convention (%08x %08x)", bc4[0], bc4[1]);
+    FNLOG(FNLOG_TEX, "etc2 direct: decompressBlockBC4 has another calling convention (%08x %08x)", bc4[0], bc4[1]);
     return 0;
   }
   if (!find_range(CREATE_BITMAP, &r_create) || !find_range(GI_INIT, &r_gi_init) || !find_range(GC_INIT, &r_gc_init)) {
-    FNSDL_LOG("fngl", "etc2 direct: createVideoBitmap / initialize / GlobalContext::init not found");
+    FNLOG(FNLOG_TEX, "etc2 direct: createVideoBitmap / initialize / GlobalContext::init not found");
     return 0;
   }
-  game_symbols(LAMBDA, scan_lambda, &s);
+  app.game_symbols(LAMBDA, scan_lambda, &s);
   if (s.bad || s.lambdas < 5 || !s.ycocg) {
-    FNSDL_LOG("fngl", "etc2 direct: block lambdas not as expected (%d found, %d unknown, YCoCg %s)", s.lambdas, s.bad,
+    FNLOG(FNLOG_TEX, "etc2 direct: block lambdas not as expected (%d found, %d unknown, YCoCg %s)", s.lambdas, s.bad,
           s.ycocg ? "yes" : "no");
     return 0;
   }
   void *copy = game_symbol(COPY_BORDER);
   if (!copy) {
-    FNSDL_LOG("fngl", "etc2 direct: no BitmapUtil::copyWithDuplicatedBorder");
+    FNLOG(FNLOG_TEX, "etc2 direct: no BitmapUtil::copyWithDuplicatedBorder");
     return 0;
   }
   // all found: now replace (the ones that need their old code first)
   void *orig = NULL;
   if (game_redirect_at(copy, (void *)h_copy, &orig) || !orig) {
-    FNSDL_LOG("fngl", "etc2 direct: cannot replace copyWithDuplicatedBorder");
+    FNLOG(FNLOG_TEX, "etc2 direct: cannot replace copyWithDuplicatedBorder");
     return 0;
   }
   copy_orig = (copy_fn)orig;
   orig = NULL;
   if (game_redirect_at(s.ycocg, (void *)h_ycocg, &orig) || !orig) {  // copyWithDuplicatedBorder alone: harmless
-    FNSDL_LOG("fngl", "etc2 direct: cannot replace the YCoCg lambda");
+    FNLOG(FNLOG_TEX, "etc2 direct: cannot replace the YCoCg lambda");
     return 0;
   }
   ycocg_orig = (block_lambda)orig;
@@ -386,10 +375,10 @@ static int install(void) {
   r |= game_redirect_at(s.alpha, (void *)h_compress_alpha_block, NULL);
   r |= game_redirect_at(bc4, (void *)bc4_decode_stub, NULL);
   if (r) {  // not seen; the game's blocks are mixed now
-    FNSDL_LOG("fngl", "etc2 direct: replacing failed half way (%d)", r);
+    FNLOG(FNLOG_TEX, "etc2 direct: replacing failed half way (%d)", r);
     abort();
   }
-  FNSDL_LOG("fngl", "etc2 direct: the game writes ETC2/EAC instead of BC (%d block lambdas, YCoCg re-encoded, %ld cores)", s.lambdas,
+  FNLOG(FNLOG_TEX, "etc2 direct: the game writes ETC2/EAC instead of BC (%d block lambdas, YCoCg re-encoded, %ld cores)", s.lambdas,
         sysconf(_SC_NPROCESSORS_ONLN));
   return 1;
 }
@@ -410,7 +399,7 @@ int tex_direct_enable(void) {
   const char *e = getenv("FN_ETC2_DIRECT");  // 0: convert at upload as before (comparison, other game versions)
   if (e && !strcmp(e, "0")) {
     state = 0;
-    FNSDL_LOG("fngl", "etc2 direct: off (FN_ETC2_DIRECT=0)");
+    FNLOG(FNLOG_TEX, "etc2 direct: off (FN_ETC2_DIRECT=0)");
   } else {
     state = install();
   }
@@ -420,15 +409,17 @@ int tex_direct_enable(void) {
 
 int tex_direct_active(void) { return state > 0; }
 
-// game offsets of the callers (frame pointer chain) as text, for diagnostics
+// the callers (frame pointer chain) as text, for diagnostics: game functions by name, others by address
 void tex_direct_backtrace(char *out, size_t n) {
-  uintptr_t base = game_symbol ? (uintptr_t)game_symbol(DXT_BLOCK) - 0x3345b60 : 0;
+  app_init();
   void **fp = __builtin_frame_address(0);
   size_t k = 0;
   out[0] = 0;
-  for (int i = 0; i < 12 && fp && k + 20 < n; i++) {
-    uintptr_t ra = (uintptr_t)fp[1];
-    k += snprintf(out + k, n - k, " %lx", (unsigned long)(ra - base));
+  for (int i = 0; i < 12 && fp && k + 24 < n; i++) {
+    void *ra = fp[1];
+    char where[160];
+    if (app.game_describe && app.game_describe(ra, where, sizeof where)) k += snprintf(out + k, n - k, " %s", where);
+    else k += snprintf(out + k, n - k, " %p", ra);
     void **next = fp[0];
     if (next <= fp) break;
     fp = next;

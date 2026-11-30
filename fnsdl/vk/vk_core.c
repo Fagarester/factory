@@ -1,10 +1,18 @@
 // Vulkan device, memory, frames and transfers for the Vulkan renderer (see vk_internal.h).
 #include "vk_internal.h"
+#include "vk_debug.h"
 #include "../tex/direct.h"
 
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+
+uint64_t vk_now_ns(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
+}
 
 fnvk_device vk;
 int vk_core_native;
@@ -46,6 +54,47 @@ typedef struct {
 static frame frames[FNVK_FRAMES];
 static unsigned cur;
 
+// GPU time per command buffer ("vkgpu"): a timestamp at its start and end, read once its fence has signalled
+static VkQueryPool timestamps;
+static int stamped[FNVK_FRAMES];
+static double ts_period;  // ns per timestamp tick
+static uint64_t ts_mask;
+
+static void timestamps_init(void) {
+  if (!FNLOG_ON(FNLOG_VKGPU)) return;
+  uint32_t nq = 0;
+  vkGetPhysicalDeviceQueueFamilyProperties(vk.pd, &nq, NULL);
+  VkQueueFamilyProperties *qf = calloc(nq ? nq : 1, sizeof *qf);
+  if (!qf) return;
+  vkGetPhysicalDeviceQueueFamilyProperties(vk.pd, &nq, qf);
+  uint32_t bits = vk.qfam < nq ? qf[vk.qfam].timestampValidBits : 0;
+  free(qf);
+  if (!bits || vk.props.limits.timestampPeriod <= 0) {
+    FNLOG(FNLOG_VKGPU, "no timestamps on the graphics queue: no GPU times");
+    return;
+  }
+  VkQueryPoolCreateInfo ci = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP,
+                              2 * FNVK_FRAMES, 0};
+  if (vkCreateQueryPool(vk.dev, &ci, NULL, &timestamps) != VK_SUCCESS) {
+    timestamps = VK_NULL_HANDLE;
+    return;
+  }
+  ts_period = vk.props.limits.timestampPeriod;
+  ts_mask = bits >= 64 ? ~0ull : (1ull << bits) - 1;
+  FNLOG(FNLOG_VKGPU, "GPU timestamps: %u bits, %.2f ns per tick", bits, ts_period);
+}
+
+static void timestamps_read(unsigned slot) {
+  if (!timestamps || !stamped[slot]) return;
+  stamped[slot] = 0;
+  uint64_t t[2];
+  if (vkGetQueryPoolResults(vk.dev, timestamps, slot * 2, 2, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
+    return;
+  uint64_t d = (t[1] - t[0]) & ts_mask;
+  vks.gpu_ns += (uint64_t)(d * ts_period);
+  vks.gpu_cmds++;
+}
+
 static void slice_free(vk_slice s);
 
 static void frame_release(frame *f) {
@@ -58,13 +107,16 @@ static void frame_release(frame *f) {
 
 static void frame_wait(frame *f) {
   if (!f->submitted) return;
+  uint64_t t0 = vk_now_ns();
   VkResult wr = vkWaitForFences(vk.dev, 1, &f->fence, VK_TRUE, UINT64_MAX);
+  vks.fence_wait_ns += vk_now_ns() - t0;
   if (wr) {
     static int told;
-    if (told++ < 3) fnvk_log("vkWaitForFences failed: %d (frame %llu)", wr, (unsigned long long)vk_frame_serial);
+    if (told++ < 20) fnvk_log("vkWaitForFences: %s (frame %llu)", vk_result_name(wr), (unsigned long long)vk_frame_serial);
   }
   VKCHECK(vkResetFences(vk.dev, 1, &f->fence));
   f->submitted = 0;
+  timestamps_read((unsigned)(f - frames));
   frame_release(f);
 }
 
@@ -79,6 +131,10 @@ VkCommandBuffer vk_cmd(void) {
     VKCHECK(vkBeginCommandBuffer(f->cmd, &bi));
     f->recording = 1;
     vk_cmd_epoch++;
+    if (timestamps) {
+      vkCmdResetQueryPool(f->cmd, timestamps, cur * 2, 2);
+      vkCmdWriteTimestamp(f->cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, timestamps, cur * 2);
+    }
   }
   return f->cmd;
 }
@@ -90,6 +146,10 @@ static void submit_current(void) {
   frame *f = &frames[cur];
   if (vk_end_pass_hook) vk_end_pass_hook();
   vk_cmd();  // an empty frame still gets a submit, so its fence and retirements work the same way
+  if (timestamps) {
+    vkCmdWriteTimestamp(f->cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, timestamps, cur * 2 + 1);
+    stamped[cur] = 1;
+  }
   VKCHECK(vkEndCommandBuffer(f->cmd));
   f->recording = 0;
   VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
@@ -109,9 +169,10 @@ static void submit_current(void) {
     si.pSignalSemaphores = &signal;
   }
   VkResult sr = vkQueueSubmit(vk.queue, 1, &si, f->fence);
+  vks.submits++;
   if (sr) {
     static int told;
-    if (told++ < 3) fnvk_log("vkQueueSubmit failed: %d (frame %llu)", sr, (unsigned long long)vk_frame_serial);
+    if (told++ < 20) fnvk_log("vkQueueSubmit: %s (frame %llu)", vk_result_name(sr), (unsigned long long)vk_frame_serial);
   }
   f->submitted = 1;
 }
@@ -133,9 +194,12 @@ void vk_end_frame(void) {
 }
 
 void vk_finish(void) {
+  uint64_t t0 = vk_now_ns();
   submit_current();
   vk_frame_serial++;
   for (unsigned i = 0; i < FNVK_FRAMES; i++) frame_wait(&frames[(cur + 1 + i) % FNVK_FRAMES]);
+  vks.finishes++;
+  vks.finish_ns += vk_now_ns() - t0;
 }
 
 uint64_t vk_staged_bytes(void) { return frames[cur].staged; }
@@ -155,17 +219,25 @@ VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout dsl) {
         fnvk_log("vkCreateDescriptorPool failed");
         return VK_NULL_HANDLE;
       }
-      f->dpools = realloc(f->dpools, (f->ndpools + 1) * sizeof *f->dpools);
+      VkDescriptorPool *grown = realloc(f->dpools, (f->ndpools + 1) * sizeof *f->dpools);
+      if (!grown) {
+        vkDestroyDescriptorPool(vk.dev, pool, NULL);
+        return VK_NULL_HANDLE;
+      }
+      f->dpools = grown;
       f->dpools[f->ndpools++] = pool;
-      if (f->ndpools > 1) fnvk_log("frame slot %u: %u descriptor pools", cur, f->ndpools);
+      FNLOG(FNLOG_VKMEM, "frame slot %u: descriptor pool %u made (2048 sets)", cur, f->ndpools);
     }
     VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, f->dpools[f->curdpool],
                                       1, &dsl};
     VkDescriptorSet set;
     VkResult r = vkAllocateDescriptorSets(vk.dev, &ai, &set);
-    if (r == VK_SUCCESS) return set;
+    if (r == VK_SUCCESS) {
+      vks.descriptor_sets++;
+      return set;
+    }
     if (r != VK_ERROR_OUT_OF_POOL_MEMORY && r != VK_ERROR_FRAGMENTED_POOL) {
-      fnvk_log("vkAllocateDescriptorSets failed: %d", r);
+      fnvk_log("vkAllocateDescriptorSets: %s", vk_result_name(r));
       return VK_NULL_HANDLE;
     }
     f->curdpool++;  // full: the next pool
@@ -241,10 +313,19 @@ static int add_chunk(uint32_t c) {
     fnvk_log("out of host-visible memory (%llu MB in use)", (unsigned long long)(host_bytes >> 20));
     return 0;
   }
+  chunk *grown = realloc(sc->chunks, (sc->nchunks + 1) * sizeof *sc->chunks);
+  if (!grown) {
+    vkFreeMemory(vk.dev, ch.mem, NULL);
+    vkDestroyBuffer(vk.dev, ch.buf, NULL);
+    return 0;
+  }
+  sc->chunks = grown;
   VKCHECK(vkBindBufferMemory(vk.dev, ch.buf, ch.mem, 0));
   VKCHECK(vkMapMemory(vk.dev, ch.mem, 0, VK_WHOLE_SIZE, 0, (void **)&ch.ptr));
   host_bytes += size;
-  sc->chunks = realloc(sc->chunks, (sc->nchunks + 1) * sizeof *sc->chunks);
+  vks.host_chunks++;
+  FNLOG(FNLOG_VKMEM, "host chunk %llu MB for slices of %llu bytes (pool %llu MB)", (unsigned long long)(size >> 20),
+        (unsigned long long)cs, (unsigned long long)(host_bytes >> 20));
   sc->chunks[sc->nchunks] = ch;
   uint32_t slots = (uint32_t)(size / cs);
   for (uint32_t s = slots; s-- > 0;) push_free(sc, ((uint64_t)sc->nchunks << 32) | s);
@@ -300,23 +381,36 @@ static int core_init(void) {
   VkApplicationInfo app = {VK_STRUCTURE_TYPE_APPLICATION_INFO, NULL, "FNative", 1, "fnvk", 1, VK_API_VERSION_1_1};
   VkInstanceCreateInfo ici = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
   ici.pApplicationInfo = &app;
+  vk_debug_report_instance();
   uint32_t nie = 0;
   vkEnumerateInstanceExtensionProperties(NULL, &nie, NULL);
   VkExtensionProperties *ie = calloc(nie ? nie : 1, sizeof *ie);
-  vkEnumerateInstanceExtensionProperties(NULL, &nie, ie);
-  const char *iext[2];
+  if (ie) vkEnumerateInstanceExtensionProperties(NULL, &nie, ie);
+  else nie = 0;
+  const char *iext[4], *layers[1];
+  uint32_t niext = 0, nlayers = 0;
   if (has_ext(ie, nie, VK_KHR_SURFACE_EXTENSION_NAME) && has_ext(ie, nie, VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) {
-    iext[0] = VK_KHR_SURFACE_EXTENSION_NAME;
-    iext[1] = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME;
-    ici.enabledExtensionCount = 2;
-    ici.ppEnabledExtensionNames = iext;
+    iext[niext++] = VK_KHR_SURFACE_EXTENSION_NAME;
+    iext[niext++] = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME;
     vk.has_surface = 1;
   }
   free(ie);
-  if (vkCreateInstance(&ici, NULL, &vk.inst) != VK_SUCCESS) {
-    fnvk_log("vkCreateInstance failed");
+  int messages = vk_debug_instance_setup(layers, &nlayers, iext, &niext);
+  ici.enabledExtensionCount = niext;
+  ici.ppEnabledExtensionNames = iext;
+  ici.enabledLayerCount = nlayers;
+  ici.ppEnabledLayerNames = layers;
+  VkResult ir = vkCreateInstance(&ici, NULL, &vk.inst);
+  if (ir != VK_SUCCESS && nlayers) {  // the layer did not load: once more without it
+    fnvk_log("vkCreateInstance with the validation layer: %s; again without it", vk_result_name(ir));
+    ici.enabledLayerCount = 0;
+    ir = vkCreateInstance(&ici, NULL, &vk.inst);
+  }
+  if (ir != VK_SUCCESS) {
+    fnvk_log("vkCreateInstance: %s", vk_result_name(ir));
     return 0;
   }
+  if (messages) vk_debug_messenger(vk.inst);
   uint32_t n = 1;
   VkResult er = vkEnumeratePhysicalDevices(vk.inst, &n, &vk.pd);
   if (er < 0 || !n) {
@@ -328,17 +422,24 @@ static int core_init(void) {
   }
   vkGetPhysicalDeviceProperties(vk.pd, &vk.props);
   vkGetPhysicalDeviceMemoryProperties(vk.pd, &vk.mem);
+  vk_debug_report_device(vk.inst, vk.pd);
   uint32_t nq = 0;
   vkGetPhysicalDeviceQueueFamilyProperties(vk.pd, &nq, NULL);
-  VkQueueFamilyProperties *qf = calloc(nq, sizeof *qf);
+  VkQueueFamilyProperties *qf = calloc(nq ? nq : 1, sizeof *qf);
+  if (!qf) return 0;
   vkGetPhysicalDeviceQueueFamilyProperties(vk.pd, &nq, qf);
   vk.qfam = UINT32_MAX;
   for (uint32_t i = 0; i < nq; i++)
     if (qf[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) { vk.qfam = i; break; }
   free(qf);
+  if (vk.qfam == UINT32_MAX) {
+    fnvk_log("no graphics queue");
+    return 0;
+  }
   uint32_t ne = 0;
   vkEnumerateDeviceExtensionProperties(vk.pd, NULL, &ne, NULL);
-  VkExtensionProperties *ext = calloc(ne, sizeof *ext);
+  VkExtensionProperties *ext = calloc(ne ? ne : 1, sizeof *ext);
+  if (!ext) return 0;
   vkEnumerateDeviceExtensionProperties(vk.pd, NULL, &ne, ext);
   // push descriptors are optional (Mali drivers lack them: lab10, MT6886): sets from per-frame pools instead
   const char *need[] = {VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME, VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,
@@ -388,8 +489,9 @@ static int core_init(void) {
   dci.enabledExtensionCount = ndext;
   dci.ppEnabledExtensionNames = dext;
   dci.pEnabledFeatures = &feat;
-  if (vkCreateDevice(vk.pd, &dci, NULL, &vk.dev) != VK_SUCCESS) {
-    fnvk_log("vkCreateDevice failed");
+  VkResult dr_ = vkCreateDevice(vk.pd, &dci, NULL, &vk.dev);
+  if (dr_ != VK_SUCCESS) {
+    fnvk_log("vkCreateDevice: %s", vk_result_name(dr_));
     return 0;
   }
   vkGetDeviceQueue(vk.dev, vk.qfam, 0, &vk.queue);
@@ -418,9 +520,11 @@ static int core_init(void) {
     VkFenceCreateInfo fci = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     VKCHECK(vkCreateFence(vk.dev, &fci, NULL, &frames[i].fence));
   }
-  fnvk_log("device: %s, Vulkan %u.%u.%u, driver 0x%x, host memory type %u, depth/stencil format %d",
-           vk.props.deviceName, VK_VERSION_MAJOR(vk.props.apiVersion), VK_VERSION_MINOR(vk.props.apiVersion),
-           VK_VERSION_PATCH(vk.props.apiVersion), vk.props.driverVersion, host_type, vk.depth_stencil_format);
+  timestamps_init();
+  fnvk_log("device: %s, Vulkan %u.%u.%u, driver 0x%x, host memory type %u, depth/stencil format %d, push descriptors "
+           "%s, BC %s", vk.props.deviceName, VK_VERSION_MAJOR(vk.props.apiVersion), VK_VERSION_MINOR(vk.props.apiVersion),
+           VK_VERSION_PATCH(vk.props.apiVersion), vk.props.driverVersion, host_type, vk.depth_stencil_format,
+           has_push ? "yes" : "no", vk.has_bc ? "yes" : "no (ETC2/EAC)");
   return 1;
 }
 
@@ -479,16 +583,19 @@ vk_image *vk_image_create(VkFormat fmt, VkImageViewType type, uint32_t w, uint32
   if (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
     ci.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
   ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-  if (vkCreateImage(vk.dev, &ci, NULL, &img->image) != VK_SUCCESS) {
-    fnvk_log("vkCreateImage %ux%ux%u fmt %d levels %u layers %u failed", w, h, img->d, fmt, img->levels, img->layers);
+  VkResult cr = vkCreateImage(vk.dev, &ci, NULL, &img->image);
+  if (cr != VK_SUCCESS) {
+    fnvk_log("vkCreateImage %ux%ux%u fmt %d levels %u layers %u: %s", w, h, img->d, fmt, img->levels, img->layers,
+             vk_result_name(cr));
     free(img);
     return NULL;
   }
   VkMemoryRequirements mr;
   vkGetImageMemoryRequirements(vk.dev, img->image, &mr);
-  VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size,
-                             mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-  if (vkAllocateMemory(vk.dev, &ai, NULL, &img->memory) != VK_SUCCESS) {
+  uint32_t mtype = mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+  if (mtype == UINT32_MAX) mtype = mem_type(mr.memoryTypeBits, 0);
+  VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, mtype};
+  if (mtype == UINT32_MAX || vkAllocateMemory(vk.dev, &ai, NULL, &img->memory) != VK_SUCCESS) {
     fnvk_log("out of device memory for a %ux%u image", w, h);
     vkDestroyImage(vk.dev, img->image, NULL);
     free(img);
@@ -496,6 +603,10 @@ vk_image *vk_image_create(VkFormat fmt, VkImageViewType type, uint32_t w, uint32
   }
   img->bytes = mr.size;
   image_bytes += mr.size;
+  vks.images_made++;
+  if (mr.size >= (1u << 20))
+    FNLOG(FNLOG_VKMEM, "image %ux%ux%u fmt %d, %u levels, %u layers: %.1f MB (images %llu MB)", w, h, img->d, fmt,
+          img->levels, img->layers, mr.size / 1048576.0, (unsigned long long)(image_bytes >> 20));
   VKCHECK(vkBindImageMemory(vk.dev, img->image, img->memory, 0));
   VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
   vi.image = img->image;
@@ -522,6 +633,7 @@ static void image_free(void *p) {
   vkDestroyImage(vk.dev, img->image, NULL);
   vkFreeMemory(vk.dev, img->memory, NULL);
   image_bytes -= img->bytes;
+  vks.images_freed++;
   free(img);
 }
 
@@ -622,6 +734,8 @@ void vk_upload(vk_image *img, uint32_t level, int32_t x, int32_t y, int32_t z, u
   if (!s.ptr) return;
   memcpy(s.ptr, data, size);
   frames[cur].staged += size;
+  vks.uploads++;
+  vks.upload_bytes += size;
   if (img->layout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) vk_image_layout(img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
   VkBufferImageCopy r = {0};
   r.bufferOffset = s.off;
@@ -658,4 +772,8 @@ void vk_download(vk_image *img, uint32_t level, int32_t x, int32_t y, uint32_t l
   vk_finish();
   memcpy(out, s.ptr, size);
   slice_free(s);
+  vks.downloads++;
+  vks.download_bytes += size;
+  FNLOG(FNLOG_VKTEX, "readback %ux%u level %u layer %u fmt %d: %zu bytes (a full GPU wait)", w, h, level, layer,
+        img->format, size);
 }
