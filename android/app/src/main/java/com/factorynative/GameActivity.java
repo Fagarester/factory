@@ -1616,6 +1616,16 @@ public class GameActivity extends SDLActivity {
         perf.addView(menuNote(glesNow ? Tr.t("Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.")
                 : Tr.t("Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.")));
         dimOff(glesNow, bgRun);
+        // mimalloc for the game's allocations (loader/alloc.c): the allocator is chosen when the game process starts
+        android.widget.CheckBox malloc = new android.widget.CheckBox(this);
+        malloc.setText(Tr.t("Распределитель памяти mimalloc (быстрее системного: меньше нагрузка ЦП на шаг игры)"));
+        malloc.setTextSize(15);
+        malloc.setChecked(launcherPrefs().getBoolean("mimallocOn", true));
+        malloc.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("mimallocOn", on).commit());
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ml.topMargin = dp(12);
+        perf.addView(malloc, ml);
+        perf.addView(menuNote(Tr.t("Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.")));
         perf.addView(files.textureCompressionSection());
         perf.addView(files.gameLocationSection());
         android.widget.ScrollView perfScroll = new android.widget.ScrollView(this);

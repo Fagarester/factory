@@ -422,9 +422,9 @@ public class LauncherActivity extends Activity {
         List<String> env = new ArrayList<>();
         int r = renderer(m);
         env.add("FN_ANGLE=" + (r == RENDER_ANGLE ? "1" : "0"));
-        // mimalloc (the user's choice, 0.196): with its freed memory returned at once (loader/alloc.c purge_delay 0)
-        // the main menu takes 1.07 GB instead of 3.8 GB, ~1 % slower than before
-        env.add("FN_MALLOC=mimalloc");
+        // mimalloc unless switched off in the gear menu ("Производительность"); with its freed memory returned at once
+        // (loader/alloc.c purge_delay 0) the main menu takes 1.07 GB instead of 3.8 GB, ~1 % slower than before
+        env.add("FN_MALLOC=" + (prefs.getBoolean("mimallocOn", true) ? "mimalloc" : "system"));
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
         env.add("FN_PROF_DIR=" + Dirs.work().getAbsolutePath());  // the profiler's files, nvk's caches
         env.add("FN_ETC2_DIRECT_STATUS=" + etc2DirectStatus().getAbsolutePath());

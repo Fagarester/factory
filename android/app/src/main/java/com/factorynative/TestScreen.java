@@ -229,7 +229,7 @@ final class TestScreen {
                 + (p.getBoolean("upscaleOn", false) ? p.getInt("renderScale", 75) + "% "
                         + ("bilinear".equals(p.getString("upscaler", "gsr")) ? "bilinear" : "GSR") : Tr.t("выкл"))
                 + ", ANGLE " + (r == LauncherActivity.RENDER_ANGLE ? Tr.t("вкл") : Tr.t("выкл"))
-                + ", mimalloc " + Tr.t("вкл")
+                + ", mimalloc " + (p.getBoolean("mimallocOn", true) ? Tr.t("вкл") : Tr.t("выкл"))
                 + Tr.t(", рендер ") + (r == LauncherActivity.RENDER_VULKAN ? "Vulkan (nvk)" : "OpenGL ES")
                 + (logs.isEmpty() ? "" : ", журналы " + logs)
                 + Tr.t("\nПеременные: ") + String.join(" ", act.activeEnv());

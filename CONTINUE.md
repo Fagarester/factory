@@ -8,6 +8,11 @@ APK: out/FNative-0.207-native-test.apk (versionCode 207, подпись = 0.206,
 SIGINT, terminating immediately» (GLES — нормальный Goodbye); причина не выяснена. Копия /root/factorio-native-refactor
 остаётся как была (ветка refactor, приложение com.factorynative.refactor).
 
+0.208 (2026-11-30, просьба пользователя): галочка «Распределитель памяти mimalloc» в шестерёнке → «Производительность»
+(ключ launcher-prefs `mimallocOn`, по умолчанию вкл; новый ключ вместо старого `mimalloc` 0.130–0.194). Лаунчер передаёт
+FN_MALLOC=mimalloc/system; действует после перезапуска игры. proot: оба режима до меню, журнал core показывает
+распределитель. Телефон не проверен, не опубликовано. APK out/FNative-0.208-native-test.apk.
+
 ## Рефакторинг (история, было в /root/factorio-native-refactor)
 
 Отдельная копия проекта для полного рефакторинга (просьба пользователя 2026-11-30): «полный рефакторинг и
