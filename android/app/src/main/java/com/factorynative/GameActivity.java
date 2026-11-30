@@ -224,7 +224,76 @@ public class GameActivity extends SDLActivity {
     private static native int nativeTextWanted();
 
     // ---- the keys only in a game: hidden in the menus (pausing does not hide them)
-    private View keyColumn;
+    private View keyColumn;  // the keys in use: the standard column, or the own keys' layer
+    private View standardColumn;
+    CustomKeys customKeys;  // the own controls ("Управление" → "Своё управление"), null until switched on
+    ControlsEditor controlsEditor;
+
+    private boolean customOn() {
+        return CustomKeys.available() && getSharedPreferences("game", MODE_PRIVATE).getBoolean("customControls", false);
+    }
+
+    /** The own keys instead of the standard column (or back); the layout is built at the first use. */
+    void useCustomControls(boolean on) {
+        if (standardColumn == null) return;
+        if (on && customKeys == null) {
+            customKeys = new CustomKeys(this);
+            customKeys.layer.setVisibility(View.GONE);
+            ((android.view.ViewGroup) standardColumn.getParent()).addView(customKeys.layer,
+                    ((android.view.ViewGroup) standardColumn.getParent()).indexOfChild(standardColumn) + 1,
+                    new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            customKeys.apply(CustomLayout.load(this));
+        }
+        View next = on ? customKeys.layer : standardColumn;
+        if (next == keyColumn) return;
+        if (keyColumn != null) {
+            keyColumn.animate().cancel();
+            keyColumn.setVisibility(View.GONE);
+        }
+        if (customKeys != null) customKeys.releaseAll();
+        rmbButton = on ? null : rmbKeyView instanceof TextView ? (TextView) rmbKeyView : null;
+        if (on) customKeys.apply(customKeys.layout);  // the own RMB key registers itself again
+        keyColumn = next;
+        if (keysShown) {
+            next.setVisibility(View.VISIBLE);
+            next.setAlpha(buttonsAlpha);
+        }
+    }
+
+    /**
+     * The own keys for the editor: shown whatever the game shows (its test), hidden (its previews stand in for them),
+     * or null: back to the game's state.
+     */
+    void customKeysForEditor(Boolean shown) {
+        if (customKeys == null) return;
+        View l = customKeys.layer;
+        l.animate().cancel();
+        if (shown != null) {
+            l.setVisibility(shown ? View.VISIBLE : View.GONE);
+            l.setAlpha(1f);
+        } else {
+            boolean on = keysShown && keyColumn == l;
+            l.setVisibility(on ? View.VISIBLE : View.GONE);
+            l.setAlpha(on ? buttonsAlpha : 0f);
+        }
+    }
+
+    /** The pencil: the editor over the game (the own keys switched on for it if they are not). */
+    void openControlsEditor() {
+        if (!CustomKeys.available()) return;
+        if (customKeys == null) useCustomControls(true);
+        if (controlsEditor == null) {
+            controlsEditor = new ControlsEditor(this, customKeys);
+            mLayout.addView(controlsEditor, new RelativeLayout.LayoutParams(
+                    RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        }
+        showMenu(false);
+        controlsEditor.open();
+    }
+
+    private boolean editorOpen() {
+        return controlsEditor != null && controlsEditor.shown();
+    }
     private boolean keysShown = true;
     // the on-screen controls' opacity (gear menu "Управление": see-through buttons, off by default)
     private float buttonsAlpha = 1f;
@@ -570,7 +639,7 @@ public class GameActivity extends SDLActivity {
 
     /** Our own screens open (the mouse is for them then): the gear menu, the tutorial, the quick bar panel. */
     private boolean ourUiOpen() {
-        return menuOpen() || (tutorial != null && tutorial.getVisibility() == View.VISIBLE)
+        return menuOpen() || editorOpen() || (tutorial != null && tutorial.getVisibility() == View.VISIBLE)
                 || (qb.qbLayer != null && qb.qbLayer.getVisibility() == View.VISIBLE);
     }
 
@@ -742,7 +811,9 @@ public class GameActivity extends SDLActivity {
         }
         if (tutorial != null && tutorial.getVisibility() == View.VISIBLE) tutorial.observe(ev);
         if (ev.getActionMasked() == MotionEvent.ACTION_UP && ownKeyboardClosed && !ourUiOpen()) ownKeyboardAfterTap();
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && ev.getX() > dp(80) && keyboardLift == 0
+        boolean onKeys = keyColumn != null && customKeys != null && keyColumn == customKeys.layer
+                ? customKeys.onKey(ev.getRawX(), ev.getRawY()) : ev.getX() <= dp(80);
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !onKeys && !editorOpen() && keyboardLift == 0
                 && !onView(ownKeyboard, ev.getX(), ev.getY())) {  // typing on the own keyboard is not a touch of the game
             lastGameTouchY = ev.getY();  // a touch of the game (right of the key column): the field typed into
             lastGameTouchX = ev.getX();
@@ -752,6 +823,10 @@ public class GameActivity extends SDLActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && editorOpen()) {
+            if (event.getAction() == KeyEvent.ACTION_UP) controlsEditor.back();
+            return true;
+        }
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && tutorial != null && tutorial.getVisibility() == View.VISIBLE) {
             if (event.getAction() == KeyEvent.ACTION_UP) tutorial.finish();
             return true;
@@ -860,6 +935,7 @@ public class GameActivity extends SDLActivity {
         hudHandler.removeCallbacks(gameStateTick);
         hudHandler.removeCallbacks(restartTick);  // re-posts itself every 0.5 s: it held this activity after the end
         hudHandler.removeCallbacks(ownKeyboardWatch);
+        if (customKeys != null) customKeys.close();
         if (self == this) self = null;
         AppLog.i("destroy");
         AppLog.stop();
@@ -963,7 +1039,7 @@ public class GameActivity extends SDLActivity {
     }
 
     /** Draws a key in the current style; remembers the state for restyling. */
-    private void paintKey(View v, boolean pressed) {
+    void paintKey(View v, boolean pressed) {
         v.setTag(pressed);
         if (!(v instanceof TextView)) { v.setBackground(background(style, pressed, false)); return; }
         TextView t = (TextView) v;
@@ -1352,9 +1428,39 @@ public class GameActivity extends SDLActivity {
         panel.addView(pages, pp);
         menuPagesBox = pages;
 
-        // Управление: touch / cursor
+        // Управление: own controls (a check box and the pencil of the editor), then touch / cursor / gamepad
         LinearLayout controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout customRow = new LinearLayout(this);
+        customRow.setOrientation(LinearLayout.HORIZONTAL);
+        customRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.CheckBox customBox = new android.widget.CheckBox(this);
+        customBox.setText(Tr.t("Своё управление"));
+        customBox.setTextSize(15);
+        customBox.setChecked(customOn());
+        customBox.setOnCheckedChangeListener((b, on) -> {
+            prefs.edit().putBoolean("customControls", on).apply();
+            useCustomControls(on);
+        });
+        customRow.addView(customBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pencil = new TextView(this);
+        pencil.setText("✎");
+        pencil.setTextSize(22);
+        pencil.setGravity(Gravity.CENTER);
+        pencil.setContentDescription(Tr.t("Редактор управления"));
+        pencil.setOnClickListener(v -> {
+            if (!customBox.isChecked()) customBox.setChecked(true);
+            openControlsEditor();
+        });
+        customRow.addView(pencil, new LinearLayout.LayoutParams(dp(48), dp(44)));
+        controls.addView(customRow);
+        controls.addView(menuNote(CustomKeys.available()
+                ? Tr.t("Свои кнопки: ✎ — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. "
+                        + "За основу взяты наши кнопки и их механики.")
+                : Tr.t("Недоступно: в этой сборке нет Lua (libfnlua.so).")));
+        dimOff(CustomKeys.available(), customBox, pencil);
+        customBox.setEnabled(CustomKeys.available());
+        pencil.setEnabled(CustomKeys.available());
         android.widget.RadioGroup mode = new android.widget.RadioGroup(this);
         mode.setOrientation(LinearLayout.VERTICAL);
         android.widget.RadioButton touchBtn = new android.widget.RadioButton(this), cursorBtn = new android.widget.RadioButton(this),
@@ -1491,6 +1597,11 @@ public class GameActivity extends SDLActivity {
 
         android.widget.Button learn = menuButton(Tr.t("Начать обучение управлению"));
         learn.setOnClickListener(v -> {
+            if (keyColumn != standardColumn) {
+                android.widget.Toast.makeText(this, Tr.t("Обучение показывает стандартные кнопки: выключи «Своё управление»"),
+                        android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
             showMenu(false);
             startTutorial();
         });
@@ -1773,7 +1884,7 @@ public class GameActivity extends SDLActivity {
      */
     private void firstWorldTutorial(boolean world) {
         if (getIntent().getIntExtra(EXTRA_BENCH_SECONDS, 0) > 0) return;  // a measurement: nothing over the game
-        if (!world || !keysShown || externalInput) {
+        if (!world || !keysShown || externalInput || keyColumn != standardColumn) {
             worldSince = 0;
             return;
         }
@@ -1991,7 +2102,7 @@ public class GameActivity extends SDLActivity {
      * Two keys in one: a tap sends [tapCode]; held (HOLD_MS) it holds [holdCode] until released. The second key's
      * name is shown small in the top-right corner (Enter, held = Tab: the game's tips close with Tab; Q, held = E; Alt, held = Space).
      */
-    static final int MARK_UP = 1, MARK_DOWN = 2, MARK_CROSS = 4, MARK_RIGHT = 8, MARK_DRUM = 16;
+    static final int MARK_UP = 1, MARK_DOWN = 2, MARK_CROSS = 4, MARK_RIGHT = 8, MARK_DRUM = 16, MARK_PLUSMINUS = 32;
 
     private TextView tapHoldKey(String label, int tapCode, int holdCode, String holdMark) {
         MarkedKey k = new MarkedKey(this);
@@ -2158,7 +2269,7 @@ public class GameActivity extends SDLActivity {
      * The right mouse button pressed / let go where the game's mouse is: the cursor (cursor mode) or the last touch
      * of the game (touch mode).
      */
-    private void rightAtGame(boolean down) {
+    void rightAtGame(boolean down) {
         float x = cursorMode && curX >= 0 ? curX : lastGameTouchX, y = cursorMode && curY >= 0 ? curY : lastGameTouchY;
         if (x < 0 || y < 0 || mSurface == null) return;
         float bx = mSurface.toBufferX(x), by = mSurface.toBufferY(surfaceY(y));
@@ -2171,7 +2282,7 @@ public class GameActivity extends SDLActivity {
     }
 
     /** The result card pops up above [target], in the key style, pressed look. */
-    private void showComboCard(View target, String text) {
+    void showComboCard(View target, String text) {
         if (comboCard == null) return;
         comboCard.setText(text);
         comboCard.setContentDescription(text);  // paintKeyAs takes the label from here
@@ -2201,11 +2312,74 @@ public class GameActivity extends SDLActivity {
                 .setInterpolator(new android.view.animation.OvershootInterpolator(1.4f)).start();
     }
 
-    private void hideComboCard() {
+    void hideComboCard() {
         if (comboCard == null || comboCard.getVisibility() != View.VISIBLE) return;
         comboCard.animate().cancel();
         comboCard.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(120)
                 .withEndAction(() -> comboCard.setVisibility(View.GONE)).start();
+    }
+
+    // ---- what the own controls' keys (CustomKeys) use of the standard ones
+
+    /** A mouse button pressed / let go where the game's mouse is: at the cursor (cursor mode), else at the last touch. */
+    void mouseAtGame(int button, boolean down) {
+        if (cursorMode) {
+            mouseButton(down ? button : 0, down);
+            return;
+        }
+        float x = lastGameTouchX, y = lastGameTouchY;
+        if (x < 0 || y < 0 || mSurface == null) return;
+        float bx = mSurface.toBufferX(x), by = mSurface.toBufferY(surfaceY(y));
+        if (down) {
+            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, bx, by, false);
+            SDLActivity.onNativeMouse(button, MotionEvent.ACTION_DOWN, bx, by, false);
+        } else {
+            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, bx, by, false);
+        }
+    }
+
+    RadialMenu radialMenu() {
+        return radial;
+    }
+
+    /** The wheel next to key k (as the R key's), or away. */
+    void wheelNextTo(View k, boolean on) {
+        if (wheelPopup == null) return;
+        if (!on) {
+            wheelShown(false);
+            return;
+        }
+        int[] at = new int[2], root = new int[2];
+        k.getLocationOnScreen(at);
+        ((View) wheelPopup.getParent()).getLocationOnScreen(root);
+        wheelPopup.setX(at[0] - root[0] + k.getWidth() + dp(6));
+        wheelPopup.setY(at[1] - root[1] + k.getHeight() / 2f - dp(85));
+        wheelPopup.offset = 0;
+        showWheel(true);
+    }
+
+    void wheelShown(boolean on) {
+        if (wheelPopup != null && !on && wheelPopup.getVisibility() == View.VISIBLE) showWheel(false);
+    }
+
+    void wheelScroll(float dy) {
+        if (wheelPopup == null) return;
+        wheelPopup.offset += dy;
+        wheelPopup.invalidate();
+    }
+
+    TextView rmbButtonView() {
+        return rmbButton;
+    }
+
+    /** The RMB key whose look shows the armed right click (touch mode): the standard one or an own one. */
+    void setRmbKey(TextView k) {
+        rmbButton = k;
+    }
+
+    /** A key that is gone (the own keys rebuilt): no more restyling. */
+    void forgetKey(TextView k) {
+        styledKeys.remove(k);
     }
 
     /**
@@ -2386,7 +2560,7 @@ public class GameActivity extends SDLActivity {
         return pair;
     }
 
-    private static void wheelNotch(float amount) {
+    static void wheelNotch(float amount) {
         SDLActivity.onNativeMouse(0, MotionEvent.ACTION_SCROLL, 0, amount, false);
     }
 
@@ -2640,12 +2814,14 @@ public class GameActivity extends SDLActivity {
         lp.setMargins(dp(8), dp(2), 0, 0);
         overlay.addView(left, lp);
         keyColumn = left;
+        standardColumn = left;
         // hidden until a game runs: no flash of the keys while the game starts
         keysShown = false;
         left.setVisibility(View.GONE);
         left.setAlpha(0f);
         stick.setVisibility(View.GONE);
         stick.setAlpha(0f);
+        if (customOn()) useCustomControls(true);
         gameStateSince = android.os.SystemClock.uptimeMillis();
         hudHandler.post(gameStateTick);
 

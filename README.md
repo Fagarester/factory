@@ -35,4 +35,4 @@ The app asks for file access (the game runs from its folder on the phone's stora
 
 MIT (see `LICENSE`); third-party parts keep their own licenses: SDL3 (zlib), mimalloc (MIT), liblzma / XZ for Java
 (0BSD / public domain), Snapdragon Game Super Resolution (BSD-3-Clause), ZXing core (Apache-2.0, QR codes),
-glslang (BSD-3-Clause and others, from the Android NDK; shaders of the Vulkan renderer).
+glslang (BSD-3-Clause and others, from the Android NDK; shaders of the Vulkan renderer), Lua 5.4 (MIT, the own controls' scripts).

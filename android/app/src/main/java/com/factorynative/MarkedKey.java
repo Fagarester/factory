@@ -24,6 +24,7 @@ final class MarkedKey extends TextView {
     private final android.graphics.Path path = new android.graphics.Path();
     String corner;
     int marks;
+    boolean broken;  // an own key whose code failed: a red frame
 
     private final GameActivity a;
 
@@ -83,6 +84,15 @@ final class MarkedKey extends TextView {
             }
             c.drawCircle(dx, dy, a.dp(0.8f), p);
         }
+        if ((marks & a.MARK_PLUSMINUS) != 0) {  // the wheel: "+" above, "−" below on the right side (as the R key)
+            p.setAlpha(255);
+            p.setTextSize(a.dp(13f));
+            p.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            c.drawText("+", getWidth() - a.dp(9f), a.dp(14f), p);
+            c.drawText("\u2212", getWidth() - a.dp(9f), getHeight() - a.dp(5f), p);
+            p.setTypeface(android.graphics.Typeface.DEFAULT);
+        }
         if ((marks & a.MARK_CROSS) != 0) {  // a small d-pad, low on the right (the corner word is above)
             float cy = getHeight() - a.dp(11f), d = a.dp(4.5f), t = a.dp(2.2f);
             triangle(c, x, cy - d, t, 0);
@@ -91,5 +101,12 @@ final class MarkedKey extends TextView {
             triangle(c, x + d, cy, t, 3);
         }
         p.setAlpha(255);
+        if (broken) {
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(a.dp(2f));
+            p.setColor(0xFFFF4040);
+            c.drawRect(a.dp(1f), a.dp(1f), getWidth() - a.dp(1f), getHeight() - a.dp(1f), p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+        }
     }
 }

@@ -633,3 +633,55 @@ RAM в HUD: память игры, как её считает Android (вмес�
 Клавиатура в стиле игры	Keyboard in the game's style
 Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.	An on-screen keyboard made of the game's buttons instead of the system one: the phone's language layout and English, symbols. Not shown while a keyboard is connected.
 Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Takes effect after a game restart (“Graphics” → “Restart the game”). Turn it off if the game crashes or runs out of memory.
+Ошибка в коде кнопки 	Error in the code of key 
+ — подробности в редакторе	 — details in the editor
+Кнопка	Key
+Свойства	Properties
+Копия	Copy
+Удалить	Delete
+Библиотека	Library
+Проба	Try
+Сброс	Reset
+Правка	Edit
+Применить	Apply
+Механика	Mechanic
+Шаблон	Template
+Справка	Help
+Консоль (print, ошибки)	Console (print, errors)
+Очистить	Clear
+Сначала выбери кнопку: коснись её	Pick a key first: tap it
+Перетащи кнопку — сдвинуть; уголок — размер; «Код» — что она делает	Drag a key to move it; the corner resizes it; “Code” is what it does
+Сохранить изменения управления?	Save the changes of the controls?
+Не сохранять	Don't save
+Не удалось сохранить: 	Could not save: 
+Управление сохранено	Controls saved
+Вернуть наше управление по умолчанию? Свои кнопки и правки библиотеки пропадут (после «Готово»).	Bring back our default controls? Your keys and library changes are lost (after “Done”).
+Вернуть	Bring back
+ошибка в коде	error in the code
+Новая кнопка	New key
+Удалить кнопку 	Delete the key 
+Надпись	Label
+Надпись (новая строка — две строки)	Label (a new line — two lines)
+ID (латиница и цифры; по нему кнопку находит код других: button("ctrl"))	ID (Latin letters and digits; other keys' code finds the key by it: button("ctrl"))
+Ширина, dp	Width, dp
+Высота, dp	Height, dp
+Свойства кнопки	Key properties
+ID: латиница, цифры и _, не с цифры	ID: Latin letters, digits and _, not starting with a digit
+Такой ID уже есть	This ID is taken
+Библиотека механик (mech.lua)	Mechanics library (mech.lua)
+Код: 	Code: 
+✓ работает	✓ works
+Заменить код шаблоном	Replace the code with a template
+Справка: что можно звать из кода кнопки	Help: what a key's code may call
+Клавиша (держать)	Key (hold)
+Касание / удержание	Tap / hold
+Залипание	Latch
+Сочетание	Combination
+Кнопка мыши	Mouse button
+Макрос	Macro
+Свой код	Own code
+Своё управление	Own controls
+Редактор управления	Controls editor
+Свои кнопки: ✎ — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. За основу взяты наши кнопки и их механики.	Your own keys: ✎ — move, resize, add and delete them; each key has its own Lua code. Our keys and their mechanics are the starting point.
+Недоступно: в этой сборке нет Lua (libfnlua.so).	Not available: this build has no Lua (libfnlua.so).
+Обучение показывает стандартные кнопки: выключи «Своё управление»	The tutorial shows the standard keys: turn “Own controls” off
