@@ -9,3 +9,4 @@ third_party/gsr/
 analysis/
 __pycache__/
 android/build/
+javac.*.args

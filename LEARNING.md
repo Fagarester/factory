@@ -347,3 +347,6 @@
 - 2026-11-30 (refactor) перенос участков GameActivity в классы: tools в work/refactor (extract.py, fixrefs.py) и
   move.py, fixall.sh, access.py, fixp.py (там же); ловушка — локальная переменная `a` в перенесённом коде затеняет ссылку на активити
   (`a.dp` → «double cannot be dereferenced»); `this` в конструкторах View → `a`, внутри анонимных Runnable — не трогать.
+- 2026-11-30, перенос рефакторинга: javac при внутреннем сбое пишет javac.<дата>.args в текущую папку; три таких файла
+  попали в коммит ветки refactor (android/app/src/main/java/...). Теперь `javac.*.args` в .gitignore; перед коммитом
+  смотреть `git status` на неожиданные файлы. Подтверждение: коммит 19cd82d (удаление).
