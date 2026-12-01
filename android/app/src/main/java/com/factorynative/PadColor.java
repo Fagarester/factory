@@ -66,33 +66,33 @@ final class PadColor {
         rgbToHsl(argb, hsl);
         final float[] st = {hsl[0], hsl[1], hsl[2], alpha ? Color.alpha(argb) / 255f : 1f};
         final int start = argb;
-        // landscape (a low screen): the ring on the left, the bars on the right, all seen without scrolling
-        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
-        boolean wide = dm.heightPixels / dm.density < 520 || dm.widthPixels > dm.heightPixels;
+        final Runnable[] arrange = new Runnable[1];
+        // the name above all; the ring and the bars below it (portrait) or side by side (landscape, all seen without
+        // scrolling); a turn of the screen while open lays them out again (arrange)
+        LinearLayout root = new LinearLayout(a) {
+            @Override
+            protected void onConfigurationChanged(android.content.res.Configuration c) {
+                super.onConfigurationChanged(c);
+                post(() -> arrange[0].run());
+            }
+        };
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(a.dp(16), a.dp(10), a.dp(16), 0);
+        TextView name = new TextView(a);
+        name.setText(title);
+        name.setTextSize(16);
+        name.setTextColor(0xFFFFFFFF);
+        root.addView(name);
         LinearLayout outer = new LinearLayout(a);
-        outer.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        outer.setPadding(a.dp(16), a.dp(wide ? 4 : 8), a.dp(16), 0);
         outer.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(outer);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         final int[] now = {argb};
         Runnable[] refresh = new Runnable[1];
         Ring ring = new Ring(a, st, start, () -> refresh[0].run());
-        if (wide) {
-            int side = Math.min(a.dp(180), Math.round(dm.heightPixels * 0.55f));
-            outer.addView(ring, new LinearLayout.LayoutParams(side, side));
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            bp.leftMargin = a.dp(16);
-            outer.addView(box, bp);
-            TextView name = new TextView(a);
-            name.setText(title);
-            name.setTextSize(14);
-            name.setTextColor(0xFFFFFFFF);
-            box.addView(name);
-        } else {
-            outer.addView(ring, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(200)));
-            outer.addView(box, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        }
+        outer.addView(ring);
+        outer.addView(box);
         SeekBar sat = bar(a, box, Tr.t("Насыщенность"));
         SeekBar lig = bar(a, box, Tr.t("Яркость: тёмный … светлый"));
         SeekBar alp = alpha ? bar(a, box, Tr.t("Прозрачность … видимость")) : null;
@@ -168,16 +168,42 @@ final class PadColor {
         });
         refresh[0].run();
         android.widget.ScrollView sv = new android.widget.ScrollView(a);  // a very small screen still reaches all
-        sv.addView(outer);
+        sv.addView(root);
         AlertDialog.Builder b = new AlertDialog.Builder(a).setView(sv);
-        if (!wide) b.setTitle(title);
         b
                 .setPositiveButton("OK", null)
                 .setNegativeButton(Tr.t("Отмена"), (d, w) -> got.got(start))
                 .setOnCancelListener(d -> got.got(start));
-        AlertDialog dlg = b.show();
-        if (wide && dlg.getWindow() != null)  // side by side needs width: most of the screen, at most 600 dp
-            dlg.getWindow().setLayout(Math.min(Math.round(dm.widthPixels * 0.9f), a.dp(600)), android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        AlertDialog dlg = b.create();
+        arrange[0] = () -> {
+            android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+            boolean wide = dm.widthPixels > dm.heightPixels || dm.heightPixels / dm.density < 520;
+            outer.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            if (wide) {
+                int side = Math.min(a.dp(180), Math.round(dm.heightPixels * 0.55f));
+                ring.setLayoutParams(new LinearLayout.LayoutParams(side, side));
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                bp.leftMargin = a.dp(16);
+                box.setLayoutParams(bp);
+            } else {
+                ring.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(200)));
+                box.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            }
+            if (dlg.getWindow() != null)  // side by side needs width: most of the screen, at most 600 dp
+                dlg.getWindow().setLayout(wide ? Math.min(Math.round(dm.widthPixels * 0.9f), a.dp(600))
+                        : Math.min(Math.round(dm.widthPixels * 0.92f), a.dp(420)), android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            root.requestLayout();
+        };
+        arrange[0].run();
+        // also when the game's screen changes its width (a turn), should the dialog not hear of the new configuration
+        View decor = a.getWindow().getDecorView();
+        View.OnLayoutChangeListener turned = (v, x0, y0, x1, y1, ox0, oy0, ox1, oy1) -> {
+            if (x1 - x0 != ox1 - ox0) v.post(arrange[0]);
+        };
+        decor.addOnLayoutChangeListener(turned);
+        dlg.setOnDismissListener(d -> decor.removeOnLayoutChangeListener(turned));
+        dlg.show();
+        arrange[0].run();  // the window's size is set once it is shown
     }
 
     private static SeekBar bar(GameActivity a, LinearLayout box, String name) {
