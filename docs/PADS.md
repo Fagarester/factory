@@ -20,16 +20,17 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 | Editor | `PadEditor.java`: move (1 % grid), add, copy, delete, element panel, style panel, own-menu buttons, profiles (choose, new, copy, rename, delete) |
 | Bundled profile | `assets/pads/profiles/controls-1.icp` ("control") → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update; controls-2…5 of 0.216–0.220 are removed unless saved) |
 
-## Look of a button (0.219)
+## Look of a button (0.219–0.222)
 
-`PadProfile.Look` (JSON "look", buttons and own-menu roots): a square, corner 0..1 (1 = circle, or a capsule when
-stretched; 0.219's "form" CIRCLE reads as corner 1, TRIANGLE as a square), rotation,
-aspect (width / height, 0.25..4), base half size in steps (old shapes map to it: CIRCLE 3, SQUARE 2.5 with corner 0.3,
-RECT / ROUND_RECT 4 x 2); the button's `Layer` (`top`) and any number of copies under it (`layers`, 1 nearest): size,
-change while pressed −1..1 (animated), colour, alpha; each `Layer`: neon (colour, size, only while pressed, over or under the shape) and an effect (bloom,
-linear or radial gradient; strength, second colour). "shape" is still written (the nearest of the four) for Factory.
-The touch follows the turned form (Region of the path, 8 % bigger). The editor's "Тест" by the ✕ (PadView.setTest) shows the pressed look
-and the layers' animation of the selected element live.
+`PadProfile.Look` (JSON "look", buttons and own-menu roots): `base` (half size in steps; old shapes: CIRCLE 3, SQUARE
+2.5, RECT / ROUND_RECT 4 x 2), `morphMs`, and the layers `all` (0 = the button, 1.. copies under it, 1 nearest). Each
+`Layer`: form (corner 0..1 — 1 is a circle or a capsule, rotation, aspect, scale), fill (colour, alpha), line (style's
+or own colour), press (size change −1..1) or `morph` = the index of the layer it flows into while pressed (that one,
+marked ◆, is only a pressed look), neon (colour, size, only while pressed — fades in with the press, over/under), effect
+(bloom, linear or radial gradient; two different ones cross-fade in a morph), idle animation (PULSE, BREATHE, SPIN,
+FLICKER, WAVE; speed, amount — only an animated button redraws every frame). Older looks (0.219 form/under, 0.221
+top/layers) are read into this. "shape" is still written (the nearest of the four) for Factory. The touch follows the
+button's layer at rest (Region of the path, 8 % bigger). The editor's "Тест" in the fixed panel head shows the press.
 
 ## Rules
 

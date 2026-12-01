@@ -118,15 +118,14 @@ final class PadView extends View {
                 if (!e.scrollStyle.equals("DIAL") && e.orientation != 1) { float t = w; w = h; h = t; }
                 break;
             case "RADIAL_MENU": w = h = 3; break;
-            default: {  // BUTTON, CUSTOM_MENU: the free form, turned; the view holds the turned shape
-                PadProfile.Look l = e.look;
-                float sq = (float) Math.sqrt(Math.max(0.25f, Math.min(4f, l.aspect)));
-                shapeHW = l.base * u * e.scale * sq;
-                shapeHH = l.base * u * e.scale / sq;
-                double a = Math.toRadians(l.rotation);
-                float c = (float) Math.abs(Math.cos(a)), si = (float) Math.abs(Math.sin(a));
-                halfW = shapeHW * c + shapeHH * si;
-                halfH = shapeHW * si + shapeHH * c;
+            default: {  // BUTTON, CUSTOM_MENU: the button's layer at rest, turned; the view holds it
+                PadProfile.Layer t = e.look.top();
+                float sq = (float) Math.sqrt(Math.max(0.25f, Math.min(4f, t.aspect)));
+                float hw = e.look.base * u * e.scale * sq * t.scale, hh = e.look.base * u * e.scale / sq * t.scale;
+                double ang = Math.toRadians(t.rotation);
+                float c = (float) Math.abs(Math.cos(ang)), si = (float) Math.abs(Math.sin(ang));
+                halfW = hw * c + hh * si;
+                halfH = hw * si + hh * c;
                 return;
             }
         }
@@ -134,45 +133,154 @@ final class PadView extends View {
         halfH = h * u * e.scale;
     }
 
-    // ---- the free form of a button (PadProfile.Look): a square, its corners rounded, turned, flattened or stretched
+    // ---- the look of a button (PadProfile.Look): layers, each a rounded square turned, flattened or stretched,
+    //      with fill, line, neon, effect and an idle animation; a press grows or shrinks a layer, or morphs it into
+    //      another layer's look
 
-    private float shapeHW, shapeHH;
     private final Path shapePath = new Path();
     private final android.graphics.Matrix turn = new android.graphics.Matrix();
+    private final long born = android.os.SystemClock.uptimeMillis();
 
     private boolean looked() {
         return e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU");
     }
 
-    /** The form around the view's centre, k times its size (the under-copy), turned. */
-    private Path form(float k, Path out) {
-        PadProfile.Look l = e.look;
-        float cx = getWidth() / 2f, cy = getHeight() / 2f, hw = shapeHW * k, hh = shapeHH * k;
-        float rad = Math.max(0, Math.min(1, l.corner)) * Math.min(hw, hh);
+    /** One drawn state of a layer: what a press and an animation make of it, or a mix of two layers (a morph). */
+    private static final class V {
+        float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fx2A, fx2Strength, wave, waveA;
+        int color, lineColor, neonColor, fxColor, fx2Color;
+        boolean line, neonOver;
+        String fx = "NONE", fx2 = "NONE";
+    }
+
+    /** The layer at the press k (0..1) and the time t (seconds): its own press size and idle animation applied. */
+    private V state(PadProfile.Layer y, float k, float t, boolean pressSize) {
+        V v = new V();
+        v.corner = Math.max(0, Math.min(1, y.corner));
+        v.rot = y.rotation;
+        v.aspect = Math.max(0.25f, Math.min(4f, y.aspect));
+        v.scale = y.scale * (pressSize ? 1 + y.press * k : 1);
+        v.color = y.color;
+        v.alpha = y.alpha;
+        v.line = y.line && (st.showOutline || y.lineColor >= 0);
+        v.lineColor = y.lineColor >= 0 ? y.lineColor : st.outlineColor;
+        v.lineA = y.lineColor >= 0 ? y.lineAlpha : st.outlineAlpha;
+        v.neonA = y.neon ? (y.neonPress ? k : 1f) : 0f;
+        v.neonColor = y.neonColor;
+        v.neonSize = y.neonSize;
+        v.neonOver = y.neonOver;
+        v.fx = y.fx;
+        v.fxA = 1f;
+        v.fxStrength = y.fxStrength;
+        v.fxColor = y.fxColor;
+        float f = Math.max(0.05f, y.animSpeed), amt = Math.max(0, Math.min(1, y.animAmount));
+        double ph = 2 * Math.PI * f * t;
+        switch (y.anim) {
+            case "PULSE": v.scale *= 1 + 0.15f * amt * (float) Math.sin(ph); break;
+            case "BREATHE": {
+                float b = 1 - 0.7f * amt * (0.5f + 0.5f * (float) Math.sin(ph));
+                v.alpha *= b;
+                v.lineA *= b;
+                v.neonA *= b;
+                break;
+            }
+            case "SPIN": v.rot += (float) (360 * f * t % 360); break;
+            case "FLICKER": {  // a neon tube: mostly on, now and then a quick dip
+                float n = (float) (Math.sin(ph * 3.1) * Math.sin(ph * 7.3 + 1) * Math.sin(ph * 1.7 + 2));
+                float d = n > 0.35f ? 1 - amt : 1 - 0.15f * amt * Math.abs(n);
+                v.neonA *= d;
+                v.lineA *= 0.4f + 0.6f * d;
+                v.alpha *= 0.5f + 0.5f * d;
+                break;
+            }
+            case "WAVE":  // the band crosses in the first 70 % of a turn, then a pause
+                v.wave = (float) (((f * t) % 1.0) / 0.7);
+                v.waveA = amt;
+                break;
+            default: break;
+        }
+        if (!y.anim.equals("WAVE")) v.wave = -1;
+        return v;
+    }
+
+    private static float mix(float a, float b, float k) {
+        return a + (b - a) * k;
+    }
+
+    private static int mixColor(int a, int b, float k) {
+        int r = Math.round(mix((a >> 16) & 0xFF, (b >> 16) & 0xFF, k)), g = Math.round(mix((a >> 8) & 0xFF, (b >> 8) & 0xFF, k)),
+                bl = Math.round(mix(a & 0xFF, b & 0xFF, k));
+        return (r << 16) | (g << 8) | bl;
+    }
+
+    /** Layer a flowing into layer b by k: the form, the colours and the glow mix; two different effects cross-fade. */
+    private static V morph(V a, V b, float k) {
+        V v = new V();
+        v.corner = mix(a.corner, b.corner, k);
+        float dr = ((b.rot - a.rot) % 360 + 540) % 360 - 180;  // the short way round
+        v.rot = a.rot + dr * k;
+        v.aspect = (float) Math.exp(mix((float) Math.log(a.aspect), (float) Math.log(b.aspect), k));
+        v.scale = mix(a.scale, b.scale, k);
+        v.color = mixColor(a.color, b.color, k);
+        v.alpha = mix(a.alpha, b.alpha, k);
+        v.line = a.line || b.line;
+        v.lineColor = mixColor(a.lineColor, b.lineColor, k);
+        v.lineA = mix(a.line ? a.lineA : 0, b.line ? b.lineA : 0, k);
+        v.neonColor = mixColor(a.neonColor, b.neonColor, k);
+        v.neonSize = mix(a.neonSize, b.neonSize, k);
+        v.neonA = mix(a.neonA, b.neonA, k);
+        v.neonOver = k < 0.5f ? a.neonOver : b.neonOver;
+        if (a.fx.equals(b.fx)) {
+            v.fx = a.fx;
+            v.fxA = 1;
+            v.fxStrength = mix(a.fxStrength, b.fxStrength, k);
+            v.fxColor = mixColor(a.fxColor, b.fxColor, k);
+        } else {
+            v.fx = a.fx;
+            v.fxA = 1 - k;
+            v.fxStrength = a.fxStrength;
+            v.fxColor = a.fxColor;
+            v.fx2 = b.fx;
+            v.fx2A = k;
+            v.fx2Strength = b.fxStrength;
+            v.fx2Color = b.fxColor;
+        }
+        v.wave = k < 0.5f ? a.wave : b.wave;
+        v.waveA = k < 0.5f ? a.waveA : b.waveA;
+        return v;
+    }
+
+    /** The form of a state around the view's centre. */
+    private Path form(V v, Path out) {
+        float cx = getWidth() / 2f, cy = getHeight() / 2f, sq = (float) Math.sqrt(v.aspect);
+        float hw = e.look.base * u * e.scale * sq * v.scale, hh = e.look.base * u * e.scale / sq * v.scale;
+        float rad = v.corner * Math.min(hw, hh);
         out.reset();
         out.addRoundRect(cx - hw, cy - hh, cx + hw, cy + hh, rad, rad, Path.Direction.CW);
-        if (l.rotation != 0) {
-            turn.setRotate(l.rotation, cx, cy);
+        if (v.rot != 0) {
+            turn.setRotate(v.rot, cx, cy);
             out.transform(turn);
         }
         return out;
     }
 
     private boolean onForm(float x, float y) {
+        V v = state(e.look.top(), 0, 0, false);
+        v.scale *= 1.08f;  // a little bigger: edges are easy to touch
         android.graphics.Region rg = new android.graphics.Region(), clip = new android.graphics.Region(0, 0,
                 Math.max(1, getWidth()), Math.max(1, getHeight()));
-        rg.setPath(form(1.08f, shapePath), clip);  // a little bigger: edges are easy to touch
+        rg.setPath(form(v, shapePath), clip);
         return rg.contains(Math.round(x), Math.round(y));
     }
 
-    // how far the press is now (0 let go … 1 pressed): the layers grow or shrink with it, smoothly
+    // how far the press is now (0 let go … 1 pressed): sizes, glows and morphs follow it, smoothly
     private float pressK;
     private long pressAt;
     private final Runnable pressAnim = new Runnable() {
         @Override public void run() {
             float target = pressTarget();
             long now = android.os.SystemClock.uptimeMillis();
-            float step = Math.min(1f, (now - pressAt) / 120f);
+            float step = Math.min(1f, (now - pressAt) / (float) Math.max(30, e.look.morphMs));
             pressAt = now;
             pressK = Math.abs(target - pressK) <= step ? target : pressK + Math.signum(target - pressK) * step;
             invalidate();
@@ -198,10 +306,7 @@ final class PadView extends View {
     }
 
     private void pressLook() {
-        if (!looked() || e.look.layers.isEmpty()) {
-            pressK = pressTarget();
-            return;
-        }
+        if (!looked()) return;
         pressAt = android.os.SystemClock.uptimeMillis();
         removeCallbacks(pressAnim);
         postOnAnimation(pressAnim);
@@ -217,40 +322,43 @@ final class PadView extends View {
     }
 
     /** Neon along the path: a blurred wide line and a thin bright core. */
-    private void neon(Canvas cv, Path path, PadProfile.Layer l, float alpha) {
-        float s = Math.max(0.05f, Math.min(1, l.neonSize));
+    private void neon(Canvas cv, Path path, V v) {
+        if (v.neonA <= 0.01f) return;
+        float s = Math.max(0.05f, Math.min(1, v.neonSize));
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeJoin(Paint.Join.ROUND);
-        p.setColor(argb(l.neonColor, alpha));
+        p.setColor(argb(v.neonColor, v.neonA));
         p.setStrokeWidth(u * (0.4f + s * 1.2f));
         p.setMaskFilter(blur(u * (0.6f + s * 2.6f), android.graphics.BlurMaskFilter.Blur.NORMAL));
         cv.drawPath(path, p);
         cv.drawPath(path, p);
         p.setMaskFilter(null);
         p.setStrokeWidth(u * 0.22f);
-        int c = l.neonColor, lit = ((Math.min(255, ((c >> 16) & 0xFF) + 90)) << 16) | ((Math.min(255, ((c >> 8) & 0xFF) + 90)) << 8)
+        int c = v.neonColor, lit = ((Math.min(255, ((c >> 16) & 0xFF) + 90)) << 16) | ((Math.min(255, ((c >> 8) & 0xFF) + 90)) << 8)
                 | Math.min(255, (c & 0xFF) + 90);
-        p.setColor(argb(lit, alpha));
+        p.setColor(argb(lit, v.neonA));
         cv.drawPath(path, p);
         p.setStrokeWidth(u * 0.25f);
     }
 
-    /** The fill effect of a layer: bloom (a soft light around the shape) or a gradient fill. fillA: the fill's own alpha. */
-    private void effect(Canvas cv, Path path, PadProfile.Layer l, int baseRgb, float fillA, boolean down) {
-        float s = Math.max(0, Math.min(1, l.fxStrength));
-        if (l.fx.equals("BLOOM")) {
+    /** An effect at weight w: bloom (a soft light around the shape) or a gradient fill. */
+    private void effect(Canvas cv, Path path, String fx, float w, float strength, int fxColor, V v, float k) {
+        if (w <= 0.01f || fx.equals("NONE")) return;
+        float s = Math.max(0, Math.min(1, strength));
+        if (fx.equals("BLOOM")) {
             p.setStyle(Paint.Style.FILL);
-            p.setColor(argb(l.fxColor, (down ? 0.9f : 0.45f) * (0.3f + 0.7f * s)));
+            p.setColor(argb(fxColor, w * (0.45f + 0.45f * k) * (0.3f + 0.7f * s)));
             p.setMaskFilter(blur(u * (1f + 4f * s), android.graphics.BlurMaskFilter.Blur.OUTER));
             cv.drawPath(path, p);
             p.setMaskFilter(null);
-        } else if (l.fx.startsWith("GRADIENT") && fillA > 0) {
-            android.graphics.RectF b = new android.graphics.RectF();
+        } else if (fx.startsWith("GRADIENT")) {
+            RectF b = new RectF();
             path.computeBounds(b, true);
-            int c0 = argb(baseRgb, fillA), c1 = argb(l.fxColor, fillA * (0.4f + 0.6f * s));
+            float fa = Math.max(v.alpha, 0.25f + 0.5f * k) * w;
+            int c0 = argb(v.color, fa), c1 = argb(fxColor, fa * (0.4f + 0.6f * s));
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFFFFFFFF);
-            p.setShader(l.fx.equals("GRADIENT_R")
+            p.setShader(fx.equals("GRADIENT_R")
                     ? new android.graphics.RadialGradient(b.centerX(), b.centerY(), Math.max(1, Math.max(b.width(), b.height()) / 2),
                             c0, c1, android.graphics.Shader.TileMode.CLAMP)
                     : new android.graphics.LinearGradient(0, b.top, 0, b.bottom, c0, c1, android.graphics.Shader.TileMode.CLAMP));
@@ -259,42 +367,75 @@ final class PadView extends View {
         }
     }
 
-    /** A button in its free form: its layers (the last one lowest), then the button, each with its neon and effect. */
+    /** One layer's state drawn: neon under, effects, fill, line, neon over, the wave of light. */
+    private void drawState(Canvas cv, V v, float k, boolean pressedFill) {
+        Path fp = form(v, new Path());
+        if (!v.neonOver) neon(cv, fp, v);
+        effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
+        effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
+        boolean gradient = (v.fx.startsWith("GRADIENT") && v.fxA > 0.5f) || (v.fx2.startsWith("GRADIENT") && v.fx2A > 0.5f);
+        if (v.alpha > 0 && !gradient) {
+            fill(argb(v.color, v.alpha));
+            cv.drawPath(fp, p);
+        }
+        if (pressedFill && k > 0 && !gradient) {  // the button without a morph: filled while pressed, as before
+            fill(argb(v.lineColor, v.lineA * k));
+            cv.drawPath(fp, p);
+        }
+        if (v.line && v.lineA > 0.01f) {
+            stroke(argb(v.lineColor, v.lineA));
+            p.setStrokeWidth(u * 0.25f);
+            cv.drawPath(fp, p);
+        }
+        if (v.wave >= 0 && v.wave <= 1 && v.waveA > 0) {  // a band of light across the shape, moving
+            RectF b = new RectF();
+            fp.computeBounds(b, true);
+            float x = b.left - b.width() * 0.3f + b.width() * 1.6f * v.wave;
+            int mid = Math.round(0xCC * v.waveA) << 24 | 0xFFFFFF;
+            cv.save();
+            cv.clipPath(fp);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            p.setShader(new android.graphics.LinearGradient(x - b.width() * 0.25f, b.top, x + b.width() * 0.25f, b.bottom,
+                    new int[] {0x00FFFFFF, mid, 0x00FFFFFF}, null, android.graphics.Shader.TileMode.CLAMP));
+            cv.drawPath(fp, p);
+            p.setShader(null);
+            cv.restore();
+        }
+        if (v.neonOver) neon(cv, fp, v);
+    }
+
+    /** A button in its look: the copies (the last one lowest), then the button; morph targets only as pressed looks. */
     private void drawLooked(Canvas cv, float sw, boolean down) {
         PadProfile.Look l = e.look;
-        boolean outlined = st.showOutline || marked;
-        int ink = outline();
+        float t = (android.os.SystemClock.uptimeMillis() - born) / 1000f, k = pressK;
+        boolean anim = false;
         for (int i = l.layers.size() - 1; i >= 0; i--) {
+            if (l.target(i)) continue;
             PadProfile.Layer y = l.layers.get(i);
-            Path up = form(Math.max(0.01f, y.scale * (1 + y.press * pressK)), new Path());
-            boolean glow = y.neon && (!y.neonPress || down);
-            if (glow && !y.neonOver) neon(cv, up, y, 1f);
-            effect(cv, up, y, y.color, y.alpha, down);
-            if (!y.fx.startsWith("GRADIENT")) {
-                fill(argb(y.color, y.alpha));
-                cv.drawPath(up, p);
-            }
-            if (glow && y.neonOver) neon(cv, up, y, 1f);
+            anim |= !y.anim.equals("NONE");
+            V v;
+            int m = y.morph;
+            if (m >= 0 && m < l.layers.size() && m != i) {
+                PadProfile.Layer to = l.layers.get(m);
+                anim |= !to.anim.equals("NONE");
+                v = morph(state(y, 0, t, false), state(to, 1, t, false), k);
+            } else v = state(y, k, t, true);
+            drawState(cv, v, k, i == 0 && (m < 0 || m >= l.layers.size()));
         }
-        Path fp = form(1f, shapePath);
-        boolean glow = l.top.neon && (!l.top.neonPress || down);
-        if (glow && !l.top.neonOver) neon(cv, fp, l.top, 1f);
-        boolean gradient = l.top.fx.startsWith("GRADIENT");
-        effect(cv, fp, l.top, st.outlineColor, gradient ? (down ? st.outlineAlpha : st.outlineAlpha * 0.3f) : 0f, down);
-        if (down && !gradient) {
-            fill(outlined ? ink : argb(st.outlineColor, st.outlineAlpha * 0.35f));
-            cv.drawPath(fp, p);
+        if (marked && !st.showOutline) {  // the editor: a line-less button still shows its place
+            V v = state(l.top(), 0, t, false);
+            stroke(0x66FF9F1C);
+            cv.drawPath(form(v, new Path()), p);
         }
-        if (outlined) {
-            stroke(ink);
-            p.setStrokeWidth(sw);
-            cv.drawPath(fp, p);
-        }
-        if (glow && l.top.neonOver) neon(cv, fp, l.top, 1f);
-        float cx = getWidth() / 2f, cy = getHeight() / 2f, bw = shapeHW * 2 - sw * 2, bh = shapeHH * 2 - sw * 2;
-        glow(cv, cx, cy, Math.min(shapeHW, shapeHH));
-        boolean dark = down && outlined && !gradient;
-        drawContent(cv, cx, cy, bw, bh, dark ? DARK : content(), label(), e.iconId, Math.abs(l.aspect - 1) < 0.2f, e.scale, e.iconScale);
+        float cx = getWidth() / 2f, cy = getHeight() / 2f;
+        V rest = state(l.top(), 0, 0, false);
+        float sq = (float) Math.sqrt(rest.aspect), hw = l.base * u * e.scale * sq * rest.scale, hh = l.base * u * e.scale / sq * rest.scale;
+        glow(cv, cx, cy, Math.min(hw, hh));
+        boolean dark = k > 0.5f && l.top().morph < 0 && st.showOutline && l.top().line && !l.top().fx.startsWith("GRADIENT");
+        drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : content(), label(), e.iconId,
+                Math.abs(rest.aspect - 1) < 0.2f, e.scale, e.iconScale);
+        if (anim && isShown()) postInvalidateOnAnimation();  // an idle animation: the next frame
     }
 
     /** Whether the point (view coordinates) is on the element's shape (a round one is round to touch). */
