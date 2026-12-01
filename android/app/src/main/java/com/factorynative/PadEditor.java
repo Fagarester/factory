@@ -62,10 +62,16 @@ final class PadEditor extends FrameLayout {
         info.setShadowLayer(a.dp(2f), 0, a.dp(1f), 0xFF000000);
         info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
         top.addView(info);
-        tool("＋ " + Tr.t("Элемент"), this::add);
+        iconTool("＋", Tr.t("Элемент"), this::add);
         iconTool("⚙", Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
         iconTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
-        iconTool("🗑", Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
+        TextView del = binChip(() -> { if (needSelected()) delete(); });
+        del.setMinWidth(a.dp(44));
+        del.setOnLongClickListener(v -> {
+            toast(Tr.t("Удалить"));
+            return true;
+        });
+        bar.addView(del);
         tool(Tr.t("Профиль ▾"), this::profileMenu);
         tool("⇅", () -> {
             barBottom = !barBottom;
@@ -105,6 +111,13 @@ final class PadEditor extends FrameLayout {
     }
 
     void open() {
+        // the tool bar in the gear menu's look now (the theme may have changed since)
+        for (int i = 0; i < bar.getChildCount(); i++) if (bar.getChildAt(i) instanceof TextView) {
+            TextView t = (TextView) bar.getChildAt(i);
+            CharSequence text = t.getText();
+            buttonLook(t);
+            t.setText(text);
+        }
         original = pads.profile.copy();
         work = pads.profile.copy();
         pads.editing = true;
@@ -300,12 +313,18 @@ final class PadEditor extends FrameLayout {
         head.removeAllViews();
         subHeadBox.removeAllViews();
         subHeadBox.setVisibility(GONE);
+        frameLook();
+        panel.post(() -> {  // once the rows are made (this panel's maker runs on): the gear menu's look
+            themeRows(panel);
+            themeRows(headBox);
+        });
         TextView t = new TextView(a);
         t.setText(title);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setTextSize(15);
+        t.setTextSize(16);  // the panel's title: a heading
         t.setTextColor(Color.WHITE);
+        if (a.skinned()) t.setTypeface(a.skin.bold);
         head.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         if (element && selected != null && (selected.e.type.equals("BUTTON") || selected.e.type.equals("CUSTOM_MENU"))) {
             // the panel's tabs: "Общая" (what the button does, its text, icon, size) and "Слои" (its look)
@@ -316,13 +335,7 @@ final class PadEditor extends FrameLayout {
                     panelTab = tab;
                     openPanel();
                 });
-                if (k == panelTab) {
-                    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                    g.setColor(0xE0FF9F1C);
-                    g.setCornerRadius(a.dp(6f));
-                    c.setBackground(g);
-                    c.setTextColor(0xFF1E1E1E);
-                }
+                tabLook(c, k == panelTab);
                 head.addView(c);
             }
             TextView test = chip(Tr.t("Тест"), () -> { });
@@ -353,6 +366,17 @@ final class PadEditor extends FrameLayout {
         x.setTextColor(Color.WHITE);
         x.setGravity(Gravity.CENTER);
         x.setOnClickListener(v -> closePanel());
+        if (a.skinned()) {  // the game's close mark, as the gear menu's
+            x.setText("");
+            x.setBackground(a.skin.frameButton());
+            android.graphics.drawable.Drawable ci = a.skin.closeIcon();
+            if (ci != null) {
+                ci.setBounds(0, 0, a.dp(20), a.dp(20));
+                x.setCompoundDrawables(ci, null, null, null);
+                x.setPadding(a.dp(10), 0, 0, 0);
+            } else x.setText("✕");
+            x.setTag("tab");
+        }
         head.addView(x, new LinearLayout.LayoutParams(a.dp(40), a.dp(40)));
         // the panel stays clear of the selected element: on the left if the element is on the right
         LayoutParams lp = (LayoutParams) panelBox.getLayoutParams();
@@ -581,13 +605,7 @@ final class PadEditor extends FrameLayout {
                 layerTab = tab;
                 openPanel();
             });
-            if (k == layerTab) {
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                g.setColor(0xE0FF9F1C);
-                g.setCornerRadius(a.dp(6f));
-                c.setBackground(g);
-                c.setTextColor(0xFF1E1E1E);
-            }
+            tabLook(c, k == layerTab);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
             subHeadBox.addView(c, lp);
@@ -711,7 +729,7 @@ final class PadEditor extends FrameLayout {
     private void header(String s) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextSize(14);
+        t.setTextSize(15);  // a heading: the game's caption colour in the Factorio theme
         t.setTextColor(0xFFFF9F1C);
         t.setPadding(0, a.dp(12), 0, a.dp(2));
         panel.addView(t);
@@ -726,13 +744,7 @@ final class PadEditor extends FrameLayout {
                 got.got(v);
                 if (reopen != null) reopen.run();
             });
-            if (v.equals(current)) {
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                g.setColor(0xE0FF9F1C);
-                g.setCornerRadius(a.dp(6f));
-                c.setBackground(g);
-                c.setTextColor(0xFF1E1E1E);
-            }
+            tabLook(c, v.equals(current));
             row.addView(c, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         panel.addView(row);
@@ -963,7 +975,7 @@ final class PadEditor extends FrameLayout {
             final int at = i;
             LinearLayout row = new LinearLayout(a);  // the bin, "Выбрать", the key
             row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView bin = chip("🗑", () -> {
+            TextView bin = binChip(() -> {
                 keys.remove(at);
                 setHotkeys(e, keys);
                 openPanel();
@@ -1142,6 +1154,88 @@ final class PadEditor extends FrameLayout {
         bar.addView(chip(text, r));
     }
 
+    // ---- the look of the gear menu (GameActivity: the "Factorio" theme's game sprites, else the key theme's colours)
+
+    /** A button: the game's button (Factorio theme) or a key of the theme. Tagged: the panel's theming leaves it be. */
+    private void buttonLook(TextView t) {
+        t.setTag("tab");
+        if (a.skinned()) {
+            t.setBackground(a.skin.button());
+            t.setTypeface(a.skin.semibold);
+            t.setTextColor(0xFF000000);
+            t.setShadowLayer(0, 0, 0, 0);
+        } else {
+            t.setBackground(a.background(a.style, false, false, false));
+            a.styleText(t, a.style, a.style.text, true);
+        }
+    }
+
+    /** A tab or a choice of a few: the gear menu's tab, chosen or not. */
+    private void tabLook(TextView t, boolean on) {
+        t.setTag("tab");
+        a.paintTab(t, on);
+    }
+
+    /** The panel's widgets in the gear menu's look: texts, check boxes, sliders (buttons and tabs keep theirs). */
+    private void themeRows(View root) {
+        if (a.skinned()) a.skin.skin(root);
+        else if (root instanceof android.view.ViewGroup) a.tintGroup((android.view.ViewGroup) root);
+    }
+
+    /** The panel's frame: the game's window (Factorio theme) or the theme's panel. */
+    private void frameLook() {
+        if (a.skinned()) {
+            panelBox.setBackground(a.skin.frame());
+            panelBox.setPadding(a.skin.px(12), a.skin.px(6), a.skin.px(12), a.skin.px(12));
+        } else {
+            panelBox.setBackground(a.background(a.style, false, true));
+            panelBox.setPadding(0, 0, 0, 0);
+        }
+        headBox.setBackground(null);
+        subHeadBox.setBackground(null);
+    }
+
+    /** A white bin (the colour of the button's text), drawn: the emoji bin is coloured. */
+    private TextView binChip(Runnable r) {
+        TextView t = chip(" ", r);
+        int ink = t.getCurrentTextColor();
+        float s = a.dp(18f);
+        android.graphics.drawable.Drawable bin = new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float w = b.width(), h = b.height(), x = b.left, y = b.top, lw = w * 0.1f;
+                p.setColor(ink);
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeWidth(lw);
+                p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+                c.drawLine(x + w * 0.12f, y + h * 0.24f, x + w * 0.88f, y + h * 0.24f, p);  // the lid
+                c.drawLine(x + w * 0.4f, y + h * 0.1f, x + w * 0.6f, y + h * 0.1f, p);       // its handle
+                android.graphics.Path body = new android.graphics.Path();
+                body.moveTo(x + w * 0.22f, y + h * 0.32f);
+                body.lineTo(x + w * 0.28f, y + h * 0.92f);
+                body.lineTo(x + w * 0.72f, y + h * 0.92f);
+                body.lineTo(x + w * 0.78f, y + h * 0.32f);
+                c.drawPath(body, p);
+                c.drawLine(x + w * 0.42f, y + h * 0.42f, x + w * 0.43f, y + h * 0.8f, p);
+                c.drawLine(x + w * 0.58f, y + h * 0.42f, x + w * 0.57f, y + h * 0.8f, p);
+            }
+
+            @Override public void setAlpha(int al) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+        bin.setBounds(0, 0, Math.round(s), Math.round(s));
+        android.text.SpannableString sp = new android.text.SpannableString(" ");
+        sp.setSpan(new android.text.style.ImageSpan(bin, android.text.style.DynamicDrawableSpan.ALIGN_CENTER), 0, 1, 0);
+        t.setText(sp);
+        t.setContentDescription(Tr.t("Удалить"));
+        return t;
+    }
+
     /** A tool shown as a sign; its name for the screen reader and as a hint on a long press. */
     private void iconTool(String sign, String name, Runnable r) {
         TextView t = chip(sign, r);
@@ -1163,11 +1257,7 @@ final class PadEditor extends FrameLayout {
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(a.dp(36));
         t.setPadding(a.dp(10), a.dp(4), a.dp(10), a.dp(4));
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(0xE0383A3F);
-        g.setCornerRadius(a.dp(6f));
-        g.setStroke(a.dp(1), 0xFF5F6368);
-        t.setBackground(g);
+        buttonLook(t);
         t.setOnClickListener(v -> r.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
