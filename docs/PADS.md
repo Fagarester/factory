@@ -28,7 +28,7 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 `Layer`: form (corner 0..1 — 1 is a circle or a capsule, rotation, aspect, scale), fill (colour, alpha), line (style's
 or own colour), press (size change −1..1) or `morph` = the index of the layer it flows into while pressed (that one,
 marked ◆, is only a pressed look), neon (colour, size, only while pressed — fades in with the press, over/under), effect
-(bloom, linear or radial gradient; two different ones cross-fade in a morph), idle animation (PULSE, BREATHE, SPIN,
+(bloom = light inside the shape from its centre, added over the fill; linear or radial gradient = the fill; two different ones cross-fade in a morph), idle animation (PULSE, BREATHE, SPIN,
 FLICKER, WAVE; speed, amount — only an animated button redraws every frame). Older looks (0.219 form/under, 0.221
 top/layers) are read into this. "shape" is still written (the nearest of the four) for Factory. The touch follows the
 button's layer at rest (Region of the path, 8 % bigger). The editor's "Тест" in the fixed panel head shows the press.

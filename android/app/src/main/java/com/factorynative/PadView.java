@@ -348,12 +348,23 @@ final class PadView extends View {
     private void effect(Canvas cv, Path path, String fx, float w, float strength, int fxColor, V v, float k) {
         if (w <= 0.01f || fx.equals("NONE")) return;
         float s = Math.max(0, Math.min(1, strength));
-        if (fx.equals("BLOOM")) {
+        if (fx.equals("BLOOM")) {  // light inside the shape: bright in the middle, fading to the edges, added as light
+            RectF b = new RectF();
+            path.computeBounds(b, true);
+            float a = Math.min(1f, w * (0.45f + 0.45f * k) * (0.4f + 0.6f * s));
+            float reach = Math.max(1, Math.max(b.width(), b.height()) / 2 * (0.55f + 0.65f * s));
+            int c0 = argb(fxColor, a), c1 = argb(fxColor, a * 0.45f), c2 = fxColor & 0xFFFFFF;
+            cv.save();
+            cv.clipPath(path);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(argb(fxColor, w * (0.45f + 0.45f * k) * (0.3f + 0.7f * s)));
-            p.setMaskFilter(blur(u * (1f + 4f * s), android.graphics.BlurMaskFilter.Blur.OUTER));
+            p.setColor(0xFFFFFFFF);
+            p.setShader(new android.graphics.RadialGradient(b.centerX(), b.centerY(), reach, new int[] {c0, c1, c2},
+                    new float[] {0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+            p.setBlendMode(android.graphics.BlendMode.SCREEN);
             cv.drawPath(path, p);
-            p.setMaskFilter(null);
+            p.setBlendMode(null);
+            p.setShader(null);
+            cv.restore();
         } else if (fx.startsWith("GRADIENT")) {
             RectF b = new RectF();
             path.computeBounds(b, true);
@@ -374,8 +385,9 @@ final class PadView extends View {
     private void drawState(Canvas cv, V v, float k, boolean pressedFill) {
         Path fp = form(v, new Path());
         if (!v.neonOver) neon(cv, fp, v);
-        effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
-        effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
+        // gradients are the fill (under), the bloom is light inside it (over the fill)
+        if (!v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
+        if (!v.fx2.equals("BLOOM")) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
         boolean gradient = (v.fx.startsWith("GRADIENT") && v.fxA > 0.5f) || (v.fx2.startsWith("GRADIENT") && v.fx2A > 0.5f);
         if (v.alpha > 0 && !gradient) {
             fill(argb(v.color, v.alpha));
@@ -385,6 +397,8 @@ final class PadView extends View {
             fill(argb(v.pressColor, v.pressA * k));
             cv.drawPath(fp, p);
         }
+        if (v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
+        if (v.fx2.equals("BLOOM")) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
         if (v.line && v.lineA > 0.01f) {
             stroke(argb(v.lineColor, v.lineA));
             p.setStrokeWidth(u * 0.25f);
