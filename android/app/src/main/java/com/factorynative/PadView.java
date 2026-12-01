@@ -322,7 +322,7 @@ final class PadView extends View {
         return f;
     }
 
-    /** Neon along the path: a blurred wide line and a thin bright core. */
+    /** Neon along the path: only the glow (a blurred wide line); the line itself is the "Контур" one. */
     private void neon(Canvas cv, Path path, V v) {
         if (v.neonA <= 0.01f) return;
         float s = Math.max(0.05f, Math.min(1, v.neonSize));
@@ -334,11 +334,6 @@ final class PadView extends View {
         cv.drawPath(path, p);
         cv.drawPath(path, p);
         p.setMaskFilter(null);
-        p.setStrokeWidth(u * 0.22f);
-        int c = v.neonColor, lit = ((Math.min(255, ((c >> 16) & 0xFF) + 90)) << 16) | ((Math.min(255, ((c >> 8) & 0xFF) + 90)) << 8)
-                | Math.min(255, (c & 0xFF) + 90);
-        p.setColor(argb(lit, v.neonA));
-        cv.drawPath(path, p);
         p.setStrokeWidth(u * 0.25f);
     }
 
