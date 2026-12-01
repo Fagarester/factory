@@ -48,7 +48,7 @@ final class ControlsEditor extends FrameLayout {
     private String codeFor;  // a key's ID, LIB for the library, null: closed
     private String backTo;  // the library opened by a key's "Справка": that key (its unapplied text in draft)
     private String[] draft;  // code, label, ID, width, height as typed
-    private TextView helpChip, moreHelpChip, backChip;
+    private TextView helpChip, moreHelpChip, backChip, copyChip, clearChip;
 
     private static final String LIB = "\u0000lib";
     private static final int GRID = 1;  // dp
@@ -116,7 +116,7 @@ final class ControlsEditor extends FrameLayout {
         info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
         top.addView(info);
         tool("＋ " + Tr.t("Кнопка"), this::addKey);
-        tool(Tr.t("Параметры"), () -> { if (needSelected()) openCode(selected); });
+        tool(Tr.t("Редактировать"), () -> { if (needSelected()) openCode(selected); });
         tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
         tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
         tool(Tr.t("Библиотека"), () -> {
@@ -161,16 +161,27 @@ final class ControlsEditor extends FrameLayout {
         HorizontalScrollView codeBarScroll = new HorizontalScrollView(a);
         codeBarScroll.setHorizontalScrollBarEnabled(false);
         codeBarScroll.addView(codeBar);
-        // a key: Применить, Справка (its mechanic in the library); the library: ← К кнопке, Применить, Доп. справка (the API)
+        // a key: Применить, Копировать, Справка (its mechanic in the library, or the API); the library: ← К кнопке,
+        // Применить, Копировать, Доп. справка (the API); ✕ alone in the corner
         backChip = chip("← " + Tr.t("К кнопке"), this::backToKey);
         codeBar.addView(backChip);
         codeBar.addView(chip(Tr.t("Применить"), this::applyCode));
+        copyChip = chip(Tr.t("Копировать"), this::copyCode);
+        codeBar.addView(copyChip);
         helpChip = chip(Tr.t("Справка"), this::showMechanic);
         codeBar.addView(helpChip);
         moreHelpChip = chip(Tr.t("Доп. справка"), this::help);
         codeBar.addView(moreHelpChip);
-        codeBar.addView(chip("✕", this::closeCode));
         titleRow.addView(codeBarScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f));
+        TextView closeX = new TextView(a);
+        closeX.setText("✕");
+        closeX.setTextSize(20);
+        closeX.setTextColor(Color.WHITE);
+        closeX.setGravity(Gravity.CENTER);
+        closeX.setOnClickListener(v -> closeCode());
+        LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(a.dp(40), a.dp(40));
+        xl.leftMargin = a.dp(4);
+        titleRow.addView(closeX, xl);
         codePanel.addView(titleRow);
         // the key's fields in one row: label (\n = two lines), ID, width, height
         paramsBox = new LinearLayout(a);
@@ -203,14 +214,15 @@ final class ControlsEditor extends FrameLayout {
         LinearLayout consoleHead = new LinearLayout(a);
         consoleHead.setOrientation(LinearLayout.HORIZONTAL);
         consoleHead.setGravity(Gravity.CENTER_VERTICAL);
-        consoleLabel = new TextView(a);
-        consoleLabel.setTextColor(0xFFBDBDBD);
+        consoleLabel = chip("");  // looks like a button: it folds and unfolds the console
         consoleLabel.setTextSize(12);
-        consoleLabel.setMinHeight(a.dp(32));
-        consoleLabel.setGravity(Gravity.CENTER_VERTICAL);
+        consoleLabel.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         consoleLabel.setOnClickListener(v -> showConsole(consoleScrollHidden()));
-        consoleHead.addView(consoleLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        consoleHead.addView(chip(Tr.t("Очистить"), keys::clearConsole));
+        LinearLayout.LayoutParams chl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        chl.setMargins(0, a.dp(3), a.dp(3), a.dp(3));
+        consoleHead.addView(consoleLabel, chl);
+        clearChip = chip(Tr.t("Очистить"), keys::clearConsole);  // only with the console open
+        consoleHead.addView(clearChip);
         codePanel.addView(consoleHead);
         consoleScroll = new ScrollView(a);
         consoleView = new TextView(a);
@@ -288,6 +300,7 @@ final class ControlsEditor extends FrameLayout {
 
     private void showConsole(boolean on) {
         consoleScroll.setVisibility(on ? VISIBLE : GONE);
+        clearChip.setVisibility(on ? VISIBLE : GONE);
         a.gamePrefs().edit().putBoolean("editorConsoleOpen", on).apply();
         consoleTitle();
     }
@@ -295,7 +308,9 @@ final class ControlsEditor extends FrameLayout {
     private void consoleTitle() {
         String t = keys.consoleText();
         int lines = t.isEmpty() ? 0 : t.split("\n").length;
-        consoleLabel.setText((consoleScrollHidden() ? "▸ " : "▾ ") + Tr.t("Консоль (print, ошибки)") + (lines > 0 ? ": " + lines : ""));
+        boolean folded = consoleScrollHidden();
+        consoleLabel.setText((folded ? "▸  " : "▾  ") + Tr.t("Консоль (print, ошибки)") + (lines > 0 ? ": " + lines : "")
+                + (folded ? Tr.t(" — развернуть") : Tr.t(" — свернуть")));
     }
 
     private void tool(String text, Runnable r) {
@@ -752,9 +767,11 @@ final class ControlsEditor extends FrameLayout {
         draft = null;
     }
 
+    /** The help for writing a key's code (assets controls/help.txt): for people, and to paste into an AI chat. */
     private void help() {
+        final String text = CustomLayout.asset(a, "help.txt");
         TextView t = new TextView(a);
-        t.setText(CustomLayout.asset(a, "api.lua"));
+        t.setText(text);
         t.setTypeface(Typeface.MONOSPACE);
         t.setTextSize(11);
         t.setTextIsSelectable(true);
@@ -763,10 +780,25 @@ final class ControlsEditor extends FrameLayout {
         hs.addView(t);
         ScrollView sv = new ScrollView(a);
         sv.addView(hs);
-        new android.app.AlertDialog.Builder(a)
-                .setTitle(Tr.t("Справка: что можно звать из кода кнопки"))
+        android.app.AlertDialog d = new android.app.AlertDialog.Builder(a)
+                .setTitle(Tr.t("Справка: функции для кода кнопки"))
                 .setView(sv)
+                .setNeutralButton(Tr.t("Копировать"), null)
                 .setPositiveButton("OK", null)
                 .show();
+        // copying keeps the help open
+        d.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copy(text, Tr.t("Справка скопирована")));
+    }
+
+    private void copyCode() {
+        copy(code.getText().toString(), LIB.equals(codeFor) ? Tr.t("Библиотека скопирована") : Tr.t("Код скопирован"));
+    }
+
+    /** The text into the clipboard (the user's tap only), said on screen. */
+    private void copy(String text, String done) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        if (cm == null) return;
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("FNative", text));
+        toast(done);
     }
 }

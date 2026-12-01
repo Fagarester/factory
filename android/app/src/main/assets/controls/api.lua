@@ -4,7 +4,7 @@
 
 local host, load, setmetatable, type, error, tostring, select = host, load, setmetatable, type, error, tostring, select
 local concat = table.concat
-_G.host, _G.load = nil, nil  -- код кнопок не грузит чужой код и не зовёт приложение мимо API
+_G.host, _G.load = nil, nil  -- код кнопок не загружает чужой код и не обращается к приложению в обход API
 
 -- ---- клавиатура и мышь игры
 
@@ -135,7 +135,7 @@ function Key:wheel_show(on) host("k_wheel", self.id, on ~= false) end     -- к�
 function Key:wheel_scroll(dy) host("k_wheel_scroll", self.id, dy) end
 function Key:as_rmb() host("k_rmb", self.id) end                          -- это кнопка ПКМ (её вид в «Тач»)
 
--- ---- загрузка и события (зовёт приложение)
+-- ---- загрузка и события (их вызывает приложение)
 
 function __load(id)
   local k = setmetatable({id = id}, {__index = key_index})
