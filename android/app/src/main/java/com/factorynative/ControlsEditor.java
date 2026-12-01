@@ -117,7 +117,6 @@ final class ControlsEditor extends FrameLayout {
         tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
         tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
         tool(Tr.t("Проба"), () -> test(true));
-        tool(Tr.t("Сброс"), this::reset);
         tool("⇅", () -> {
             barBottom = !barBottom;
             placeBar();
@@ -390,19 +389,6 @@ final class ControlsEditor extends FrameLayout {
     private void cancel() {
         keys.apply(original.copy());
         close();
-    }
-
-    private void reset() {
-        new android.app.AlertDialog.Builder(a)
-                .setMessage(Tr.t("Вернуть наше управление по умолчанию? Свои кнопки и правки библиотеки пропадут (после «Готово»)."))
-                .setPositiveButton(Tr.t("Вернуть"), (d, w) -> {
-                    work = CustomLayout.defaults(a);
-                    selected = null;
-                    keys.apply(work.copy());
-                    rebuild();
-                })
-                .setNegativeButton(Tr.t("Отмена"), null)
-                .show();
     }
 
     /** Testing: the live keys get the touches (the working copy applied), the editor only shows "Правка". */
