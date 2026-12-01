@@ -14,7 +14,8 @@ GameActivity, unchanged. On: the keys of a layout, each run by its Lua code. Sin
 | Default keys | `assets/controls/keys/*.lua`: the standard column (Q, E, ПКМ, R, Alt, Shift, Ctrl) |
 | Layout | `CustomLayout.java`: `Download/FactorioNative/controls.json` (keys: id, label, x, y, w, h in dp, code; lib) |
 | Runtime | `CustomKeys.java`: the key views, touches → `__event`, `host` calls → the game, errors, console |
-| Editor | `ControlsEditor.java`: move, resize, add (templates), copy, delete, properties, code panel, library, test |
+| Editor | `ControlsEditor.java`: move, resize, add (templates), copy, delete, "Параметры" panel (label, ID, size and the code), library, test |
+| Code view | `CodeScroller.java`: scrolls both ways at once with a fling, two fingers zoom the text (7..28 sp, remembered) |
 
 ## Rules
 
@@ -23,7 +24,8 @@ GameActivity, unchanged. On: the keys of a layout, each run by its Lua code. Sin
 - Scripts have no files, no `os`, no `load`; one call from Java may run 20 M instructions, a state 32 MB.
 - An error lets go of everything the scripts hold (keys, mouse, stick, ring, card, timers), gives the key a red
   frame and stops that key until the code is applied again; the text goes to the editor's console.
-- "Применить" in the code panel rebuilds the live keys from the working copy; "Готово" writes controls.json,
+- The console under the code folds (folded by default; remembered).
+- "Применить" in the "Параметры" panel takes the fields and the code and rebuilds the live keys from the working copy; "Готово" writes controls.json,
   "Отмена" brings back the layout as it was when the editor opened.
 
 ## Tests

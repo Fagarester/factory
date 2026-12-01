@@ -685,3 +685,5 @@ ID: латиница, цифры и _, не с цифры	ID: Latin letters, dig
 Свои кнопки: ✎ — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. За основу взяты наши кнопки и их механики.	Your own keys: ✎ — move, resize, add and delete them; each key has its own Lua code. Our keys and their mechanics are the starting point.
 Недоступно: в этой сборке нет Lua (libfnlua.so).	Not available: this build has no Lua (libfnlua.so).
 Обучение показывает стандартные кнопки: выключи «Своё управление»	The tutorial shows the standard keys: turn “Own controls” off
+Параметры	Settings
+Параметры кнопки: 	Key settings: 

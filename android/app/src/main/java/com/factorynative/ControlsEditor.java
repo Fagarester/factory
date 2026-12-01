@@ -38,9 +38,13 @@ final class ControlsEditor extends FrameLayout {
     private boolean barBottom, testing;
     private final TextView editBtn;  // "Правка" while testing
     // the code panel
-    private final LinearLayout codePanel;
-    private final TextView codeTitle, codeStatus, consoleView;
+    private final LinearLayout codePanel;  // "Параметры кнопки": its fields, its code, the console
+    private final TextView codeTitle, codeStatus, consoleView, consoleLabel;
     private final EditText code;
+    private final CodeScroller codeScroll;
+    private final LinearLayout paramsBox;
+    private final EditText labelField, idField, widthField, heightField;
+    private final ScrollView consoleScroll;
     private String codeFor;  // a key's ID, LIB for the library, null: closed
 
     private static final String LIB = "\u0000lib";
@@ -119,8 +123,7 @@ final class ControlsEditor extends FrameLayout {
         info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
         top.addView(info);
         tool("＋ " + Tr.t("Кнопка"), this::addKey);
-        tool(Tr.t("Код"), () -> { if (needSelected()) openCode(selected); });
-        tool(Tr.t("Свойства"), () -> { if (needSelected()) properties(); });
+        tool(Tr.t("Параметры"), () -> { if (needSelected()) openCode(selected); });
         tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
         tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
         tool(Tr.t("Библиотека"), () -> openCode(LIB));
@@ -141,21 +144,22 @@ final class ControlsEditor extends FrameLayout {
         editBtn.setVisibility(GONE);
         addView(editBtn, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        // the code panel: the right part of the screen
+        // "Параметры кнопки": the right part of the screen — the key's fields on top, its code, the console
         codePanel = new LinearLayout(a);
         codePanel.setOrientation(LinearLayout.VERTICAL);
         codePanel.setBackgroundColor(0xF0202124);
         codePanel.setPadding(a.dp(8), a.dp(6), a.dp(8), a.dp(6));
         codePanel.setClickable(true);
         codePanel.setVisibility(GONE);
-        LinearLayout head = new LinearLayout(a);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
         codeTitle = new TextView(a);
         codeTitle.setTextColor(Color.WHITE);
         codeTitle.setTextSize(14);
         codeTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        head.addView(codeTitle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout titleRow = new LinearLayout(a);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        codeTitle.setMaxLines(2);
+        titleRow.addView(codeTitle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout codeBar = new LinearLayout(a);
         codeBar.setOrientation(LinearLayout.HORIZONTAL);
         HorizontalScrollView codeBarScroll = new HorizontalScrollView(a);
@@ -166,50 +170,62 @@ final class ControlsEditor extends FrameLayout {
         codeBar.addView(chip(Tr.t("Шаблон"), this::templateIntoCode));
         codeBar.addView(chip(Tr.t("Справка"), this::help));
         codeBar.addView(chip("✕", this::closeCode));
-        LinearLayout codeHead = new LinearLayout(a);
-        codeHead.setOrientation(LinearLayout.VERTICAL);
-        codeHead.addView(head);
-        codeHead.addView(codeBarScroll);
-        codePanel.addView(codeHead);
+        titleRow.addView(codeBarScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f));
+        codePanel.addView(titleRow);
+        // the key's fields in one row: label (\n = two lines), ID, width, height
+        paramsBox = new LinearLayout(a);
+        paramsBox.setOrientation(LinearLayout.HORIZONTAL);
+        labelField = param(paramsBox, Tr.t("Надпись") + " (\\n = ↵)", false, 1.5f);
+        idField = param(paramsBox, "ID", false, 1f);
+        widthField = param(paramsBox, Tr.t("Ширина, dp"), true, 0.8f);
+        heightField = param(paramsBox, Tr.t("Высота, dp"), true, 0.8f);
+        codePanel.addView(paramsBox);
         code = new EditText(a);
         code.setTypeface(Typeface.MONOSPACE);
-        code.setTextSize(12);
         code.setTextColor(0xFFE8E8E8);
         code.setBackgroundColor(0xFF111214);
         code.setGravity(Gravity.TOP | Gravity.START);
         code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         code.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
-        code.setHorizontallyScrolling(true);
         code.setPadding(a.dp(6), a.dp(6), a.dp(6), a.dp(6));
+        codeScroll = new CodeScroller(a, code, a.gamePrefs().getFloat("codeTextSize", 12f),
+                sp -> a.gamePrefs().edit().putFloat("codeTextSize", sp).apply());
+        codeScroll.setBackgroundColor(0xFF111214);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
         cl.topMargin = a.dp(4);
-        codePanel.addView(code, cl);
+        codePanel.addView(codeScroll, cl);
         codeStatus = new TextView(a);
         codeStatus.setTextSize(12);
+        codeStatus.setMaxLines(3);
         codeStatus.setPadding(0, a.dp(4), 0, a.dp(2));
         codePanel.addView(codeStatus);
+        // the console: folded by default (more room for the code), a tap on its title opens it
         LinearLayout consoleHead = new LinearLayout(a);
         consoleHead.setOrientation(LinearLayout.HORIZONTAL);
         consoleHead.setGravity(Gravity.CENTER_VERTICAL);
-        TextView consoleLabel = new TextView(a);
-        consoleLabel.setText(Tr.t("Консоль (print, ошибки)"));
-        consoleLabel.setTextColor(0xFF9E9E9E);
-        consoleLabel.setTextSize(11);
+        consoleLabel = new TextView(a);
+        consoleLabel.setTextColor(0xFFBDBDBD);
+        consoleLabel.setTextSize(12);
+        consoleLabel.setMinHeight(a.dp(32));
+        consoleLabel.setGravity(Gravity.CENTER_VERTICAL);
+        consoleLabel.setOnClickListener(v -> showConsole(consoleScrollHidden()));
         consoleHead.addView(consoleLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         consoleHead.addView(chip(Tr.t("Очистить"), keys::clearConsole));
         codePanel.addView(consoleHead);
-        ScrollView consoleScroll = new ScrollView(a);
+        consoleScroll = new ScrollView(a);
         consoleView = new TextView(a);
         consoleView.setTypeface(Typeface.MONOSPACE);
         consoleView.setTextSize(10);
         consoleView.setTextColor(0xFFB0BEC5);
         consoleView.setTextIsSelectable(true);
         consoleScroll.addView(consoleView);
-        codePanel.addView(consoleScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(64)));
+        codePanel.addView(consoleScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(90)));
         keys.onConsole = () -> {
             consoleView.setText(keys.consoleText());
             consoleScroll.post(() -> consoleScroll.fullScroll(View.FOCUS_DOWN));
+            consoleTitle();
         };
+        showConsole(a.gamePrefs().getBoolean("editorConsoleOpen", false));
         addView(codePanel, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, Gravity.END));
         addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol) post(this::placeCodePanel);
@@ -241,6 +257,45 @@ final class ControlsEditor extends FrameLayout {
         lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
         t.setLayoutParams(lp);
         return t;
+    }
+
+    /** A labelled field of the key in a row: small title above, the field below. */
+    private EditText param(LinearLayout row, String title, boolean number, float weight) {
+        LinearLayout cell = new LinearLayout(a);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        TextView t = new TextView(a);
+        t.setText(title);
+        t.setTextSize(11);
+        t.setTextColor(0xFF9E9E9E);
+        cell.addView(t);
+        EditText e = new EditText(a);
+        e.setTextSize(14);
+        e.setTextColor(Color.WHITE);
+        e.setSingleLine(true);
+        e.setInputType(number ? InputType.TYPE_CLASS_NUMBER : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        e.setPadding(a.dp(4), a.dp(2), a.dp(4), a.dp(6));
+        cell.addView(e);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight);
+        lp.setMargins(0, 0, a.dp(8), 0);
+        row.addView(cell, lp);
+        return e;
+    }
+
+    private boolean consoleScrollHidden() {
+        return consoleScroll.getVisibility() != VISIBLE;
+    }
+
+    private void showConsole(boolean on) {
+        consoleScroll.setVisibility(on ? VISIBLE : GONE);
+        a.gamePrefs().edit().putBoolean("editorConsoleOpen", on).apply();
+        consoleTitle();
+    }
+
+    private void consoleTitle() {
+        String t = keys.consoleText();
+        int lines = t.isEmpty() ? 0 : t.split("\n").length;
+        consoleLabel.setText((consoleScrollHidden() ? "▸ " : "▾ ") + Tr.t("Консоль (print, ошибки)") + (lines > 0 ? ": " + lines : ""));
     }
 
     private void tool(String text, Runnable r) {
@@ -491,7 +546,7 @@ final class ControlsEditor extends FrameLayout {
         return true;
     }
 
-    // ---- keys: add, copy, delete, properties
+    // ---- keys: add, copy, delete
 
     private void addKey() {
         String[] names = new String[TEMPLATES.length];
@@ -542,60 +597,6 @@ final class ControlsEditor extends FrameLayout {
                 .show();
     }
 
-    private EditText field(LinearLayout box, String label, String value, boolean number) {
-        TextView t = new TextView(a);
-        t.setText(label);
-        box.addView(t);
-        EditText e = new EditText(a);
-        e.setText(value);
-        e.setSingleLine(!label.startsWith(Tr.t("Надпись")));
-        e.setInputType(number ? InputType.TYPE_CLASS_NUMBER : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | (label.startsWith(Tr.t("Надпись")) ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
-        e.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        box.addView(e);
-        return e;
-    }
-
-    private void properties() {
-        CustomLayout.Spec s = work.find(selected);
-        LinearLayout box = new LinearLayout(a);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(a.dp(20), a.dp(8), a.dp(20), 0);
-        EditText label = field(box, Tr.t("Надпись (новая строка — две строки)"), s.label, false);
-        EditText id = field(box, Tr.t("ID (латиница и цифры; по нему кнопку находит код других: button(\"ctrl\"))"), s.id, false);
-        EditText w = field(box, Tr.t("Ширина, dp"), String.valueOf(Math.round(s.w)), true);
-        EditText h = field(box, Tr.t("Высота, dp"), String.valueOf(Math.round(s.h)), true);
-        ScrollView sv = new ScrollView(a);
-        sv.addView(box);
-        new android.app.AlertDialog.Builder(a)
-                .setTitle(Tr.t("Свойства кнопки"))
-                .setView(sv)
-                .setPositiveButton("OK", (d, which) -> {
-                    String newId = id.getText().toString().trim();
-                    if (!newId.matches("[A-Za-z_][A-Za-z0-9_]*")) {
-                        toast(Tr.t("ID: латиница, цифры и _, не с цифры"));
-                        return;
-                    }
-                    if (!newId.equals(s.id) && work.find(newId) != null) {
-                        toast(Tr.t("Такой ID уже есть"));
-                        return;
-                    }
-                    s.label = label.getText().toString().isEmpty() ? newId : label.getText().toString();
-                    s.id = newId;
-                    try {
-                        s.w = Math.max(32, Math.min(Integer.parseInt(w.getText().toString()), 240));
-                        s.h = Math.max(28, Math.min(Integer.parseInt(h.getText().toString()), 240));
-                    } catch (NumberFormatException ignored) {
-                        // the old size stays
-                    }
-                    selected = s.id;
-                    keys.apply(work.copy());
-                    rebuild();
-                })
-                .setNegativeButton(Tr.t("Отмена"), null)
-                .show();
-    }
-
     // ---- the code panel
 
     private void openCode(String id) {
@@ -603,11 +604,18 @@ final class ControlsEditor extends FrameLayout {
         if (LIB.equals(id)) {
             codeTitle.setText(Tr.t("Библиотека механик (mech.lua)"));
             code.setText(work.libCode(a));
+            paramsBox.setVisibility(GONE);
         } else {
             CustomLayout.Spec s = work.find(id);
-            codeTitle.setText(Tr.t("Код: ") + s.label.replace("\n", " ") + " (" + s.id + ")");
+            codeTitle.setText(Tr.t("Параметры кнопки: ") + s.label.replace("\n", " "));
             code.setText(s.code);
+            labelField.setText(s.label.replace("\n", "\\n"));
+            idField.setText(s.id);
+            widthField.setText(String.valueOf(Math.round(s.w)));
+            heightField.setText(String.valueOf(Math.round(s.h)));
+            paramsBox.setVisibility(VISIBLE);
         }
+        codeScroll.scrollTo(0, 0);
         showStatus();
         placeCodePanel();
         codePanel.setVisibility(VISIBLE);
@@ -640,9 +648,36 @@ final class ControlsEditor extends FrameLayout {
             codeStatus.setText("⚠ " + err);
             return;
         }
-        if (LIB.equals(codeFor)) work.lib = text.equals(CustomLayout.asset(a, "mech.lua")) ? null : text;
-        else work.find(codeFor).code = text;
+        if (LIB.equals(codeFor)) {
+            work.lib = text.equals(CustomLayout.asset(a, "mech.lua")) ? null : text;
+        } else {
+            CustomLayout.Spec s = work.find(codeFor);
+            String newId = idField.getText().toString().trim();
+            if (!newId.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+                toast(Tr.t("ID: латиница, цифры и _, не с цифры"));
+                return;
+            }
+            if (!newId.equals(s.id) && work.find(newId) != null) {
+                toast(Tr.t("Такой ID уже есть"));
+                return;
+            }
+            String label = labelField.getText().toString().replace("\\n", "\n");
+            s.label = label.trim().isEmpty() ? newId : label;
+            s.id = newId;
+            try {
+                s.w = Math.max(32, Math.min(Integer.parseInt(widthField.getText().toString().trim()), 240));
+                s.h = Math.max(28, Math.min(Integer.parseInt(heightField.getText().toString().trim()), 240));
+            } catch (NumberFormatException ignored) {
+                // the old size stays
+            }
+            widthField.setText(String.valueOf(Math.round(s.w)));
+            heightField.setText(String.valueOf(Math.round(s.h)));
+            s.code = text;
+            codeFor = selected = s.id;
+            codeTitle.setText(Tr.t("Параметры кнопки: ") + s.label.replace("\n", " "));
+        }
         keys.apply(work.copy());
+        rebuild();
         showStatus();
         for (Map.Entry<String, MarkedKey> e : previews.entrySet()) {  // marks and red frames from the new code
             MarkedKey live = keys.views.get(e.getKey());
@@ -675,7 +710,7 @@ final class ControlsEditor extends FrameLayout {
         code.post(() -> {
             code.setSelection(s);
             android.text.Layout l = code.getLayout();
-            if (l != null) code.scrollTo(0, Math.max(0, l.getLineTop(l.getLineForOffset(s)) - a.dp(8)));
+            if (l != null) codeScroll.scrollTo(0, Math.max(0, l.getLineTop(l.getLineForOffset(s)) - a.dp(8)));
         });
     }
 
