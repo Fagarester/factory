@@ -30,9 +30,10 @@ final class PadEditor extends FrameLayout {
     private PadProfile work, original;
     private PadView selected;
     private final LinearLayout bar;
+    private final FrameLayout barStrip;
     private final TextView info;
     private final ScrollView panelScroll;
-    private final LinearLayout panelBox, headBox, subHeadBox;  // subHeadBox: a second fixed row (the state tabs)  // the panel: its fixed head (name, Тест, ✕) over the scrolled rows
+    private final LinearLayout panelBox, headBox, subHeadBox, tabStrip, pageBox;  // subHeadBox: a second fixed row (the state tabs)  // the panel: its fixed head (name, Тест, ✕) over the scrolled rows
     private final LinearLayout panel;
     private boolean barBottom;
     // dragging
@@ -52,10 +53,15 @@ final class PadEditor extends FrameLayout {
         top.setOrientation(LinearLayout.VERTICAL);
         bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
         HorizontalScrollView barScroll = new HorizontalScrollView(a);
         barScroll.setHorizontalScrollBarEnabled(false);
         barScroll.addView(bar);
-        top.addView(barScroll);
+        barStrip = new FrameLayout(a);  // the task bar: the tools on a framed strip
+        barStrip.addView(barScroll);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sp.gravity = Gravity.END;
+        top.addView(barStrip, sp);
         info = new TextView(a);
         info.setTextSize(12);
         info.setTextColor(0xFFEEEEEE);
@@ -71,7 +77,7 @@ final class PadEditor extends FrameLayout {
             toast(Tr.t("Удалить"));
             return true;
         });
-        bar.addView(del);
+        bar.addView(del, toolSize());
         tool(Tr.t("Профиль ▾"), this::profileMenu);
         tool("⇅", () -> {
             barBottom = !barBottom;
@@ -97,12 +103,18 @@ final class PadEditor extends FrameLayout {
         headBox.setPadding(a.dp(10), a.dp(4), a.dp(4), a.dp(2));
         headBox.setBackgroundColor(0xFF2A2B2F);
         panelBox.addView(headBox);
+        tabStrip = new LinearLayout(a);  // "Общая / Слои": tabs on the page below, as the gear menu's
+        tabStrip.setGravity(Gravity.BOTTOM);
+        tabStrip.setVisibility(GONE);
+        panelBox.addView(tabStrip);
+        pageBox = new LinearLayout(a);
+        pageBox.setOrientation(LinearLayout.VERTICAL);
         subHeadBox = new LinearLayout(a);
-        subHeadBox.setPadding(a.dp(8), 0, a.dp(8), a.dp(4));
-        subHeadBox.setBackgroundColor(0xFF2A2B2F);
+        subHeadBox.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(2));
         subHeadBox.setVisibility(GONE);
-        panelBox.addView(subHeadBox);
-        panelBox.addView(panelScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        pageBox.addView(subHeadBox);
+        pageBox.addView(panelScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        panelBox.addView(pageBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         addView(panelBox, new LayoutParams(a.dp(330), LayoutParams.MATCH_PARENT, Gravity.END));
     }
 
@@ -118,6 +130,7 @@ final class PadEditor extends FrameLayout {
             buttonLook(t);
             t.setText(text);
         }
+        frameLook();
         original = pads.profile.copy();
         work = pads.profile.copy();
         pads.editing = true;
@@ -313,6 +326,8 @@ final class PadEditor extends FrameLayout {
         head.removeAllViews();
         subHeadBox.removeAllViews();
         subHeadBox.setVisibility(GONE);
+        tabStrip.removeAllViews();
+        tabStrip.setVisibility(GONE);
         frameLook();
         panel.post(() -> {  // once the rows are made (this panel's maker runs on): the gear menu's look
             themeRows(panel);
@@ -336,8 +351,11 @@ final class PadEditor extends FrameLayout {
                     openPanel();
                 });
                 tabLook(c, k == panelTab);
-                head.addView(c);
+                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, a.dp(k == panelTab ? 40 : 36), 1f);
+                tp.setMargins(k == 0 ? 0 : a.dp(2), 0, 0, 0);  // tabs side by side, a little gap; the chosen one taller
+                tabStrip.addView(c, tp);
             }
+            tabStrip.setVisibility(VISIBLE);
             TextView test = chip(Tr.t("Тест"), () -> { });
             test.setOnClickListener(null);
             final PadView tv = selected;
@@ -605,7 +623,7 @@ final class PadEditor extends FrameLayout {
                 layerTab = tab;
                 openPanel();
             });
-            tabLook(c, k == layerTab);
+            choiceLook(c, k == layerTab);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
             subHeadBox.addView(c, lp);
@@ -744,8 +762,10 @@ final class PadEditor extends FrameLayout {
                 got.got(v);
                 if (reopen != null) reopen.run();
             });
-            tabLook(c, v.equals(current));
-            row.addView(c, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            choiceLook(c, v.equals(current));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));  // apart: each a button of its own
+            row.addView(c, lp);
         }
         panel.addView(row);
     }
@@ -1151,7 +1171,14 @@ final class PadEditor extends FrameLayout {
     // ---- widgets of the panels
 
     private void tool(String text, Runnable r) {
-        bar.addView(chip(text, r));
+        bar.addView(chip(text, r), toolSize());
+    }
+
+    /** Every tool as high as the others (signs and words in one line). */
+    private LinearLayout.LayoutParams toolSize() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(40));
+        lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
+        return lp;
     }
 
     // ---- the look of the gear menu (GameActivity: the "Factorio" theme's game sprites, else the key theme's colours)
@@ -1176,6 +1203,24 @@ final class PadEditor extends FrameLayout {
         a.paintTab(t, on);
     }
 
+    /**
+     * One of a few choices inside a page: the game's button, the chosen one lit orange (as a highlighted button of the
+     * gear menu); in another theme a key, the chosen one pressed.
+     */
+    private void choiceLook(TextView t, boolean on) {
+        t.setTag("tab");
+        if (a.skinned()) {
+            t.setBackground(a.skin.button());
+            t.setSelected(on);
+            t.setTypeface(a.skin.semibold);
+            t.setTextColor(0xFF000000);
+            t.setShadowLayer(0, 0, 0, 0);
+        } else {
+            t.setBackground(a.background(a.style, on, false, false));
+            a.styleText(t, a.style, on ? a.style.pText : a.style.text, !on);
+        }
+    }
+
     /** The panel's widgets in the gear menu's look: texts, check boxes, sliders (buttons and tabs keep theirs). */
     private void themeRows(View root) {
         if (a.skinned()) a.skin.skin(root);
@@ -1193,6 +1238,35 @@ final class PadEditor extends FrameLayout {
         }
         headBox.setBackground(null);
         subHeadBox.setBackground(null);
+        // the page under the tabs: the game's tabbed pane, or the theme's panel a shade darker with an edge
+        if (a.skinned()) {
+            pageBox.setBackground(a.skin.tabbed());
+            pageBox.setPadding(a.skin.px(8), a.skin.px(8), a.skin.px(8), a.skin.px(8));
+        } else {
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(darker(a.style.panelBottom));
+            g.setCornerRadius(a.dp(4f));
+            g.setStroke(a.dp(1), a.style.stroke);
+            pageBox.setBackground(g);
+            pageBox.setPadding(a.dp(2), a.dp(2), a.dp(2), a.dp(2));
+        }
+        // the tool bar's strip: the game's window frame, or the theme's panel with an edge
+        if (a.skinned()) {
+            barStrip.setBackground(a.skin.frame());
+            barStrip.setPadding(a.skin.px(6), a.skin.px(6), a.skin.px(6), a.skin.px(6));
+        } else {
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {a.style.panelTop, a.style.panelBottom});
+            g.setCornerRadius(a.dp(6f));
+            g.setStroke(a.dp(1), a.style.stroke);
+            barStrip.setBackground(g);
+            barStrip.setPadding(a.dp(3), a.dp(2), a.dp(3), a.dp(2));
+        }
+    }
+
+    private static int darker(int c) {
+        int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+        return (c & 0xFF000000) | ((r * 4 / 5) << 16) | ((g * 4 / 5) << 8) | (b * 4 / 5);
     }
 
     /** A white bin (the colour of the button's text), drawn: the emoji bin is coloured. */
@@ -1246,7 +1320,7 @@ final class PadEditor extends FrameLayout {
             toast(name);
             return true;
         });
-        bar.addView(t);
+        bar.addView(t, toolSize());
     }
 
     private TextView chip(String text, Runnable r) {
