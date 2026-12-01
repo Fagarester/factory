@@ -147,7 +147,8 @@ final class PadView extends View {
     /** One drawn state of a layer: what a press and an animation make of it, or a mix of two layers (a morph). */
     private static final class V {
         float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fx2A, fx2Strength, wave, waveA;
-        int color, lineColor, neonColor, fxColor, fx2Color, pressColor;
+        int color, lineColor, lineColor2, neonColor, fxColor, fx2Color, pressColor;
+        float lineA2;
         float pressA;
         boolean line, neonOver;
         String fx = "NONE", fx2 = "NONE";
@@ -165,6 +166,9 @@ final class PadView extends View {
         v.line = y.line && (st.showOutline || y.lineColor >= 0);
         v.lineColor = y.lineColor >= 0 ? y.lineColor : st.outlineColor;
         v.lineA = y.lineColor >= 0 ? y.lineAlpha : st.outlineAlpha;
+        // a plain line is a gradient of one colour: so a plain and a gradient state flow into each other
+        v.lineColor2 = y.lineGrad ? y.lineColor2 : v.lineColor;
+        v.lineA2 = y.lineGrad ? y.lineAlpha2 : v.lineA;
         v.neonA = y.neon ? 1f : 0f;
         v.neonColor = y.neonColor;
         v.neonSize = y.neonSize;
@@ -201,10 +205,13 @@ final class PadView extends View {
         v.scale = mix(a.scale, b.scale, k);
         v.color = seen(a.alpha, b.alpha) ? mixColor(a.color, b.color, k) : a.alpha > 0 ? a.color : b.color;
         v.alpha = mix(a.alpha, b.alpha, k);
-        float la = a.line ? a.lineA : 0, lb = b.line ? b.lineA : 0;
+        float la = a.line ? a.lineA : 0, lb = b.line ? b.lineA : 0, la2 = a.line ? a.lineA2 : 0, lb2 = b.line ? b.lineA2 : 0;
         v.line = a.line || b.line;
-        v.lineColor = seen(la, lb) ? mixColor(a.lineColor, b.lineColor, k) : la > 0 ? a.lineColor : b.lineColor;
+        boolean lineA = la > 0.001f || la2 > 0.001f, lineB = lb > 0.001f || lb2 > 0.001f;
+        v.lineColor = lineA && lineB ? mixColor(a.lineColor, b.lineColor, k) : lineA ? a.lineColor : b.lineColor;
+        v.lineColor2 = lineA && lineB ? mixColor(a.lineColor2, b.lineColor2, k) : lineA ? a.lineColor2 : b.lineColor2;
         v.lineA = mix(la, lb, k);
+        v.lineA2 = mix(la2, lb2, k);
         boolean both = seen(a.neonA, b.neonA);
         v.neonColor = both ? mixColor(a.neonColor, b.neonColor, k) : a.neonA > 0 ? a.neonColor : b.neonColor;
         v.neonSize = both ? mix(a.neonSize, b.neonSize, k) : a.neonA > 0 ? a.neonSize : b.neonSize;
@@ -376,10 +383,20 @@ final class PadView extends View {
         }
         if (v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
         if (v.fx2.equals("BLOOM")) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
-        if (v.line && v.lineA > 0.01f) {
+        if (v.line && (v.lineA > 0.01f || v.lineA2 > 0.01f)) {
             stroke(argb(v.lineColor, v.lineA));
             p.setStrokeWidth(u * 0.25f);
+            int c1 = argb(v.lineColor, v.lineA), c2 = argb(v.lineColor2, v.lineA2);
+            if (c1 != c2) {  // round the shape: colour 1 at the top, colour 2 at the bottom, and back (no seam)
+                android.graphics.SweepGradient g = new android.graphics.SweepGradient(getWidth() / 2f, getHeight() / 2f,
+                        new int[] {c1, c2, c1}, null);
+                turn.setRotate(v.rot - 90, getWidth() / 2f, getHeight() / 2f);
+                g.setLocalMatrix(turn);
+                p.setColor(0xFFFFFFFF);
+                p.setShader(g);
+            }
             cv.drawPath(fp, p);
+            p.setShader(null);
         }
         if (v.wave >= 0 && v.wave <= 1 && v.waveA > 0) {  // a band of light across the shape, moving
             RectF b = new RectF();

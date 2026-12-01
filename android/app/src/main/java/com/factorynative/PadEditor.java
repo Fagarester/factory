@@ -625,7 +625,22 @@ final class PadEditor extends FrameLayout {
             PadProfile.Style ps = PadProfile.Style.resolve(work.style, e.style);
             int lc = y.lineColor >= 0 ? y.lineColor : ps.outlineColor;
             float la = y.lineColor >= 0 ? y.lineAlpha : ps.outlineAlpha;
-            colorRowA(Tr.t("Цвет контура"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
+            segment(new String[] {"SOLID", "GRAD"}, new String[] {Tr.t("Цвет"), Tr.t("Градиент")}, y.lineGrad ? "GRAD" : "SOLID", v -> {
+                if (v.equals("GRAD") && !y.lineGrad) {  // the first time: from the line's colour to its clear self
+                    if (y.lineColor < 0) {
+                        y.lineColor = lc;
+                        y.lineAlpha = la;
+                    }
+                    y.lineColor2 = y.lineColor;
+                    y.lineAlpha2 = 0;
+                }
+                y.lineGrad = v.equals("GRAD");
+                changed(e);
+            });
+            if (y.lineGrad) {
+                colorRowA(Tr.t("Цвет 1"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
+                colorRowA(Tr.t("Цвет 2"), y.lineColor2, y.lineAlpha2, c -> y.lineColor2 = c, v -> y.lineAlpha2 = v);
+            } else colorRowA(Tr.t("Цвет контура"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
         }
 
         header(Tr.t("Неон и эффект"));

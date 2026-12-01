@@ -185,6 +185,10 @@ final class PadProfile {
         boolean line = true;
         int lineColor = -1;  // -1: the profile style's outline colour and alpha
         float lineAlpha = 1f;
+        // the line as a gradient round the shape: lineColor (with lineAlpha) to lineColor2 (with lineAlpha2) and back
+        boolean lineGrad;
+        int lineColor2 = 0xFFFFFF;
+        float lineAlpha2;
         // pressed: size times (1 + press), -1..1 (below 0 shrinks, above grows); or a morph into layer morph (-1: none)
         float press;
         // pressed (no morph): the shape filled with this colour as the press goes (alpha 0: no fill)
@@ -224,6 +228,9 @@ final class PadProfile {
             line = o.optBoolean("line", line);
             lineColor = o.has("lineColor") ? o.optInt("lineColor", -1) : lineColor;
             lineAlpha = (float) o.optDouble("lineAlpha", lineAlpha);
+            lineGrad = o.optBoolean("lineGrad", lineGrad);
+            lineColor2 = o.optInt("lineColor2", lineColor2) & 0xFFFFFF;
+            lineAlpha2 = (float) o.optDouble("lineAlpha2", lineAlpha2);
             press = Math.max(-1f, Math.min(1f, (float) o.optDouble("press", press)));
             morph = o.optInt("morph", -1);
             pressColor = o.optInt("pressColor", pressColor) & 0xFFFFFF;
@@ -253,6 +260,9 @@ final class PadProfile {
             o.put("line", line);
             o.put("lineColor", lineColor);
             o.put("lineAlpha", (double) lineAlpha);
+            o.put("lineGrad", lineGrad);
+            o.put("lineColor2", lineColor2);
+            o.put("lineAlpha2", (double) lineAlpha2);
             o.put("press", (double) press);
             o.put("morph", morph);
             o.put("pressColor", pressColor);

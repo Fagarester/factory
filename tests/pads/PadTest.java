@@ -114,6 +114,14 @@ public class PadTest {
         check(v232.look.bgRest.alpha == 0 && v232.look.pressed.alpha == 1, "0.232 look without a background reads");
         PadProfile.Element v219u = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"under\":true,\"underScale\":1.3}}"));
         check(v219u.look.bgRest.scale == 1.3f && v219u.look.bgRest.alpha == 0.5f, "0.219 under-copy → the background shape");
+        PadProfile.Element gl = PadProfile.Element.of("BUTTON");
+        gl.look.rest.lineGrad = true;
+        gl.look.rest.lineColor = 0xFF0000;
+        gl.look.rest.lineColor2 = 0x0000FF;
+        gl.look.rest.lineAlpha2 = 0.25f;
+        PadProfile.Element gl2 = PadProfile.Element.read(gl.json());
+        check(gl2.look.rest.lineGrad && gl2.look.rest.lineColor2 == 0x0000FF && gl2.look.rest.lineAlpha2 == 0.25f
+                && !gl2.look.pressed.lineGrad, "gradient line round trip");
         // a morph into layer 2 → that layer is the pressed state
         PadProfile.Element mo = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"morph\":2},"
                 + "{\"scale\":1.2},{\"corner\":0,\"rotation\":45}]}}"));
