@@ -209,6 +209,24 @@ final class PadControls {
         tap(b);
     }
 
+    private float c(float dp) {
+        return a.dp(dp);
+    }
+
+    /** A left click at a point of the keys' overlay (the game's place there), or at the cursor in cursor mode. */
+    void clickAt(float x, float y) {
+        if (a.cursorMode) {
+            a.mouseButton(MotionEvent.BUTTON_PRIMARY, true);
+            a.mouseButton(0, false);
+            return;
+        }
+        org.libsdl.app.SDLSurface sf = a.surface();
+        float bx = sf != null ? sf.toBufferX(x) : x, by = sf != null ? sf.toBufferY(a.surfaceY(y)) : y;
+        SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, bx, by, false);
+        SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, MotionEvent.ACTION_DOWN, bx, by, false);
+        SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, bx, by, false);
+    }
+
     void moveMouse(float dx, float dy) {
         a.moveCursorBy(dx, dy);
     }
@@ -219,7 +237,7 @@ final class PadControls {
         if (open) {
             if (openMenu != null && openMenu != v) openMenu.closeMenu();
             openMenu = v;
-            v.bringToFront();
+            v.setTranslationZ(c(8));  // over the other elements while open (no reordering of the views mid-touch)
             if (catcher == null) {
                 catcher = new View(a);
                 catcher.setOnTouchListener((cv, ev) -> {
@@ -249,6 +267,7 @@ final class PadControls {
                     new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         } else if (openMenu == v) {
             openMenu = null;
+            v.setTranslationZ(0);
             // a finger the catcher holds keeps it until that finger is up (its up lets the menu's key go)
             if (catcher != null && catcher.getParent() != null && catcherMenu == null) parent.removeView(catcher);
             else if (catcher != null) catcher.post(() -> {

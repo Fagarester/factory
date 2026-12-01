@@ -36,6 +36,15 @@ light inside from the centre; linear or radial gradient = the fill). A press flo
 colours, glow mix; a part unseen in one state takes its colour from the other; two different effects cross-fade); the
 text and icon follow the size. The touch follows the rest state (Region of the path, 8 % bigger).
 
+## Kinds (0.253)
+
+New elements: button, stick, wheel, radial menu, drawer, own menu (PadProfile.NEW_TYPES); a d-pad, a trackpad, a row of
+keys of older files still work. The stick is FNative's own stick in a zone (zoneW, zoneH of the screen): the touch puts
+it under the finger, on a leash, 8 ways, a tap clicks there; its knob is the look's form, its ring the background; the
+pressed state is the look when pushed all the way. The wheel is a strip in its look (high: up and down). The drawer's
+buttons are the form, its panel the background. A button of an own menu has a face (an Element of type BUTTON: keys,
+label, look) and is chosen and moved in the editor by touch.
+
 ## Rules
 
 - Each element is its own view in the overlay: a full-screen layer that holds a finger gets every further finger

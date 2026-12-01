@@ -1,8 +1,10 @@
 package com.factorynative;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -116,7 +118,23 @@ final class PadFormat {
         if (!e.type.equals("RANGE_BUTTON")) o.put("keys", keys);
         if (e.toggle) o.put("toggle", true);
         if (e.mouseMoveMode) o.put("mouseMove", true);
-        // the label: text, icon and their colour (the element's own text colour)
+        JSONObject label = label(e);
+        if (label.length() > 0) o.put("label", label);
+        PadProfile.Style rest = e.style.copy();  // the element's other style fields (from Factory)
+        rest.contentColor = null;
+        rest.contentAlpha = null;
+        rest.iconFilter = null;
+        if (!rest.empty()) o.put("style", rest.json());
+        if (LOOKED.contains(e.type)) o.put("look", look(e.look));
+        if (e.type.equals("STICK")) o.put("zone", new JSONArray().put(r4(e.zoneW)).put(r4(e.zoneH)));
+        return typeGroups(e, o);
+    }
+
+    /** The kinds whose look (two states and the background) is set as a button's. */
+    static final Set<String> LOOKED = new HashSet<>(Arrays.asList("BUTTON", "CUSTOM_MENU", "STICK", "SCROLL_WHEEL", "SIDE_DRAWER"));
+
+    /** The label: text, icon and their colour (the element's own text colour). */
+    private static JSONObject label(PadProfile.Element e) throws JSONException {
         JSONObject label = new JSONObject();
         if (!e.text.isEmpty()) label.put("text", e.text);
         if (e.iconId != 0) label.put("icon", e.iconId);
@@ -127,16 +145,12 @@ final class PadFormat {
             label.put("color", argb(e.style.contentColor != null ? e.style.contentColor : 0xFFFFFF,
                     e.style.contentAlpha != null ? e.style.contentAlpha : 1f));
         }
-        if (label.length() > 0) o.put("label", label);
-        PadProfile.Style rest = e.style.copy();  // the element's other style fields (from Factory)
-        rest.contentColor = null;
-        rest.contentAlpha = null;
-        rest.iconFilter = null;
-        if (!rest.empty()) o.put("style", rest.json());
+        return label;
+    }
+
+    /** Each kind's own group of settings. */
+    private static JSONObject typeGroups(PadProfile.Element e, JSONObject o) throws JSONException {
         switch (e.type) {
-            case "BUTTON":
-                o.put("look", look(e.look));
-                break;
             case "RANGE_BUTTON":
                 o.put("row", new JSONObject().put("keys", map(RANGES, e.range, 0)).put("count", e.bindings.length)
                         .put("vertical", e.orientation == 1));
@@ -158,7 +172,6 @@ final class PadFormat {
                         .put("byRows", e.gridByRows).put("autoClose", e.autoClose));
                 break;
             case "CUSTOM_MENU":
-                o.put("look", look(e.look));
                 o.put("menu", new JSONObject().put("open", e.trigger.toLowerCase(Locale.ROOT)).put("autoClose", e.autoClose)
                         .put("rootKey", e.rootAsButton).put("buttons", nodes(e.nodes)));
                 break;
@@ -172,12 +185,14 @@ final class PadFormat {
         JSONArray a = new JSONArray();
         for (PadProfile.Node n : l) {
             JSONObject o = new JSONObject();
-            if (!n.binding.equals(PadBinding.NONE)) o.put("key", n.binding);
             o.put("at", new JSONArray().put(r4(n.dx)).put(r4(n.dy)));
             o.put("size", r3(n.size));
-            o.put("shape", n.shape.toLowerCase(Locale.ROOT));
-            if (!n.text.isEmpty()) o.put("text", n.text);
-            if (n.iconId != 0) o.put("icon", n.iconId);
+            JSONArray keys = new JSONArray();
+            for (String b : n.face.bindings) if (!b.equals(PadBinding.NONE)) keys.put(b);
+            o.put("keys", keys);
+            JSONObject label = label(n.face);
+            if (label.length() > 0) o.put("label", label);
+            o.put("look", look(n.face.look));
             if (n.hideOnPath) o.put("hideOnPath", true);
             if (!n.children.isEmpty()) o.put("buttons", nodes(n.children));
             a.put(o);
@@ -249,7 +264,16 @@ final class PadFormat {
         e.toggle = o.optBoolean("toggle", false);
         e.mouseMoveMode = o.optBoolean("mouseMove", false);
         e.style = PadProfile.Style.read(o.optJSONObject("style"));
-        JSONObject label = o.optJSONObject("label");
+        readLabel(o.optJSONObject("label"), e);
+        JSONArray zone = o.optJSONArray("zone");
+        if (zone != null) {
+            e.zoneW = (float) Math.max(0.05, Math.min(1, zone.optDouble(0, 0.4)));
+            e.zoneH = (float) Math.max(0.05, Math.min(1, zone.optDouble(1, 0.7)));
+        }
+        return readGroups(o, e);
+    }
+
+    private static void readLabel(JSONObject label, PadProfile.Element e) {
         e.text = "";
         e.iconId = 0;
         if (label != null) {
@@ -264,6 +288,9 @@ final class PadFormat {
                 e.style.contentAlpha = alphaOf(c);
             }
         }
+    }
+
+    private static PadProfile.Element readGroups(JSONObject o, PadProfile.Element e) {
         JSONObject r = o.optJSONObject("row");
         if (r != null) {
             String range = map(RANGES, r.optString("keys", "0-9"), 1);
@@ -324,16 +351,31 @@ final class PadFormat {
             if (o == null) continue;
             PadProfile.Node n = new PadProfile.Node();
             n.parent = parent;
-            n.binding = o.optString("key", PadBinding.NONE);
+            n.face = PadProfile.Element.menuButton(PadBinding.NONE);
+            JSONArray keys = o.optJSONArray("keys");
+            if (keys != null) {  // 0.253 on: keys, label and look as a button's
+                String[] b = new String[Math.max(4, keys.length())];
+                Arrays.fill(b, PadBinding.NONE);
+                for (int k = 0; k < keys.length(); k++) b[k] = keys.optString(k, PadBinding.NONE);
+                n.face.bindings = b;
+            } else n.face.bindings[0] = o.optString("key", PadBinding.NONE);  // 0.249-0.252: one key, its text and icon
+            readLabel(o.optJSONObject("label"), n.face);
+            if (o.has("text")) n.face.text = o.optString("text", "");
+            if (o.has("icon")) n.face.iconId = o.optInt("icon", 0);
+            JSONObject lk = o.optJSONObject("look");
+            if (lk != null) n.face.look = look(lk);
+            else switch (o.optString("shape", "circle")) {  // 0.249-0.252: a shape of four
+                case "square": n.face.look.rest.corner = n.face.look.pressed.corner = 0.3f; break;
+                case "rect": n.face.look.rest.corner = n.face.look.pressed.corner = 0; n.face.look.rest.aspect = n.face.look.pressed.aspect = 1.556f; break;
+                case "round_rect": n.face.look.rest.aspect = n.face.look.pressed.aspect = 1.556f; break;
+                default: break;
+            }
             JSONArray at = o.optJSONArray("at");
             if (at != null) {
                 n.dx = (float) at.optDouble(0, 0);
                 n.dy = (float) at.optDouble(1, 0);
             }
             n.size = Math.max(1f, Math.min(8f, (float) o.optDouble("size", 2.5)));
-            n.shape = o.optString("shape", "circle").toUpperCase(Locale.ROOT);
-            n.text = o.optString("text", "");
-            n.iconId = o.optInt("icon", 0);
             n.hideOnPath = o.optBoolean("hideOnPath", false);
             n.children.addAll(nodes(o.optJSONArray("buttons"), n));
             l.add(n);

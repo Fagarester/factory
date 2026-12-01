@@ -56,7 +56,7 @@ public class PadTest {
         for (Path f : files) if (f.getFileName().toString().equals("controls-5.fnp")) five = PadProfile.parse(new String(Files.readAllBytes(f), "UTF-8"));
         check(five != null, "test profile controls-5.fnp");
         if (five != null) for (PadProfile.Element e : five.elements) {
-            if (e.type.equals("CUSTOM_MENU")) check(e.nodes.size() == 4 && e.nodes.get(0).binding.equals("KEY_T") && e.nodes.get(0).dx == -9,
+            if (e.type.equals("CUSTOM_MENU")) check(e.nodes.size() == 4 && e.nodes.get(0).binding().equals("KEY_T") && e.nodes.get(0).dx == -9,
                     "own menu: 4 buttons, the first T at dx -9");
             if (e.type.equals("SIDE_DRAWER")) check(e.drawerSide == PadProfile.SIDE_TOP && Arrays.equals(e.grid(), new int[] {4, 1})
                     && e.autoClose, "drawer: top edge, a row of 4, closes after a press");
@@ -70,13 +70,41 @@ public class PadTest {
         check(Arrays.equals(g.grid(), new int[] {3, 3}), "drawer grid of 7 in 3 columns: 3 x 3");
         PadProfile.Element m = PadProfile.Element.of("CUSTOM_MENU");
         PadProfile.Node sub = new PadProfile.Node();
-        sub.binding = "KEY_X";
+        sub.face = PadProfile.Element.menuButton("KEY_X");
         sub.parent = m.nodes.get(0);
         m.nodes.get(0).children.add(sub);
         PadProfile.Element m2 = trip(m);
-        check(m2.nodes.get(0).children.size() == 1 && m2.nodes.get(0).children.get(0).binding.equals("KEY_X")
+        check(m2.nodes.get(0).children.size() == 1 && m2.nodes.get(0).children.get(0).binding().equals("KEY_X")
                 && m2.nodes.get(0).children.get(0).parent == m2.nodes.get(0), "own menu: a nested button round trip");
 
+        // a button of an own menu is set as a button: its keys, label and look
+        PadProfile.Node face = m.nodes.get(1);
+        face.face.bindings = new String[] {"KEY_CTRL_L", "KEY_C", PadBinding.NONE, PadBinding.NONE};
+        face.face.text = "⧉";
+        face.face.iconId = 67;
+        face.face.look.pressed.neon = true;
+        face.face.look.rest.corner = 0.2f;
+        PadProfile.Node f2 = trip(m).nodes.get(1);
+        check(f2.face.bindings[1].equals("KEY_C") && f2.face.text.equals("⧉") && f2.face.iconId == 67 && f2.face.look.pressed.neon
+                && f2.face.look.rest.corner == 0.2f, "own menu button: keys, label, look round trip");
+        PadProfile.Element oldNode = PadFormat.readElement(new JSONObject("{\"type\":\"menu\",\"menu\":{\"buttons\":[{\"key\":\"KEY_T\","
+                + "\"text\":\"T!\",\"icon\":5,\"shape\":\"square\",\"at\":[1,2],\"size\":3}]}}"));
+        PadProfile.Node on = oldNode.nodes.get(0);
+        check(on.binding().equals("KEY_T") && on.face.text.equals("T!") && on.face.iconId == 5 && on.face.look.rest.corner == 0.3f
+                && on.dx == 1 && on.size == 3, "0.249-0.252 own menu button (key, text, icon, shape) reads");
+        // the stick: its zone and its look (knob, ring)
+        PadProfile.Element st = PadProfile.Element.of("STICK");
+        check(st.look.bgRest.scale > 2 && st.look.rest.corner == 1 && st.zoneW == 0.4f, "stick: a round knob in a bigger ring, a zone");
+        st.zoneW = 0.3f;
+        st.zoneH = 0.55f;
+        PadProfile.Element st2 = trip(st);
+        check(st2.zoneW == 0.3f && st2.zoneH == 0.55f && st2.look.bgRest.scale == st.look.bgRest.scale, "stick zone and look round trip");
+        check(PadFormat.writeElement(PadProfile.Element.of("SCROLL_WHEEL")).has("look") && PadProfile.Element.of("SCROLL_WHEEL").look.rest.aspect < 1,
+                "wheel: a high strip, its look written");
+        PadProfile.Element dr = PadProfile.Element.of("SIDE_DRAWER");
+        check(dr.look.bgRest.alpha == 0 && !dr.look.bgRest.line && trip(dr).look.bgRest.alpha == 0, "drawer: no dark panel at first");
+        check(!Arrays.asList(PadProfile.NEW_TYPES).contains("D_PAD") && !Arrays.asList(PadProfile.NEW_TYPES).contains("TRACKPAD")
+                && !Arrays.asList(PadProfile.NEW_TYPES).contains("RANGE_BUTTON"), "new elements: no d-pad, trackpad, row of keys");
         // a button's look: two states and the background, every part
         PadProfile.Element lk = PadProfile.Element.of("BUTTON");
         check(lk.look.pressed.alpha == 1f && lk.look.pressed.color == 0xFFFFFF && lk.look.rest.alpha == 0 && lk.look.bgRest.alpha == 0,

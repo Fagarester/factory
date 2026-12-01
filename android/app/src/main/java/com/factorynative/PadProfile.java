@@ -17,6 +17,11 @@ import org.json.JSONObject;
 final class PadProfile {
     static final String[] TYPES = {"BUTTON", "D_PAD", "STICK", "TRACKPAD", "RANGE_BUTTON", "SCROLL_WHEEL", "RADIAL_MENU",
         "SIDE_DRAWER", "CUSTOM_MENU"};
+    /** The kinds a new element can be (the d-pad, the trackpad and the row of keys of older files still work). */
+    static final String[] NEW_TYPES = {"BUTTON", "STICK", "SCROLL_WHEEL", "RADIAL_MENU", "SIDE_DRAWER", "CUSTOM_MENU"};
+    /** The kinds with a look set as a button's ("Слои"). */
+    static final java.util.Set<String> LOOKS = new java.util.HashSet<>(java.util.Arrays.asList("BUTTON", "CUSTOM_MENU", "STICK",
+        "SCROLL_WHEEL", "SIDE_DRAWER"));
     static final String[] SHAPES = {"CIRCLE", "RECT", "ROUND_RECT", "SQUARE"};
     static final String[] RANGES = {"FROM_A_TO_Z", "FROM_0_TO_9", "FROM_F1_TO_F12", "FROM_NP0_TO_NP9"};
     static final String[] SCROLL_STYLES = {"STRIP", "DIAL", "BUTTONS"};
@@ -30,12 +35,16 @@ final class PadProfile {
      * steps from the parent's centre; size = half size in steps; its own buttons fly out of it in the same way.
      */
     static final class Node {
-        String binding = PadBinding.NONE, shape = "CIRCLE", text = "";
-        float dx, dy, size = 2.5f;
-        int iconId;
+        float dx, dy, size = 2.5f;  // size: half size in steps (the base of its look)
         boolean hideOnPath;
+        /** What it does and how it looks: a button's keys, label and look (its type is BUTTON). */
+        Element face = Element.menuButton(PadBinding.NONE);
         final List<Node> children = new ArrayList<>();
         Node parent;
+
+        String binding() {
+            return face.binding(0);
+        }
     }
 
     /** The look: null fields come from the profile's style, then from the defaults (as Factory's ControlStyle). */
@@ -329,6 +338,8 @@ final class PadProfile {
         boolean gridByRows, autoClose;
         /** The look of a button and of an own menu's root (null until read or made). */
         Look look = new Look();
+        // the stick: its zone (a touch there puts the stick under the finger), parts of the screen
+        float zoneW = 0.4f, zoneH = 0.7f;
         // the own menu: the root's buttons (a tree)
         final List<Node> nodes = new ArrayList<>();
         boolean rootAsButton;
@@ -339,16 +350,41 @@ final class PadProfile {
             e.type = type;
             switch (type) {
                 case "D_PAD":
-                case "STICK":
                     e.bindings = new String[] {"KEY_W", "KEY_D", "KEY_S", "KEY_A"};
                     break;
+                case "STICK": {
+                    e.bindings = new String[] {"KEY_W", "KEY_D", "KEY_S", "KEY_A"};
+                    e.x = 0.2f;
+                    e.y = 0.62f;
+                    // the knob ("Форма") and the ring ("Фон формы"); "При нажатии" = pushed all the way
+                    Look l = e.look;
+                    l.rest.corner = l.pressed.corner = 1f;
+                    l.rest.alpha = 0.55f;
+                    l.pressed.alpha = 0.85f;
+                    l.pressed.color = l.rest.color = 0xFFFFFF;
+                    l.bgRest.corner = l.bgPressed.corner = 1f;
+                    l.bgRest.scale = l.bgPressed.scale = 2.4f;
+                    l.bgRest.line = l.bgPressed.line = true;
+                    l.bgRest.lineColor = l.bgPressed.lineColor = 0xFFFFFF;
+                    l.bgRest.lineAlpha = 0.6f;
+                    l.bgPressed.lineAlpha = 0.9f;
+                    l.bgRest.alpha = l.bgPressed.alpha = 0.08f;
+                    break;
+                }
                 case "TRACKPAD":
                     e.bindings = new String[] {"MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"};
                     break;
-                case "SCROLL_WHEEL":
+                case "SCROLL_WHEEL": {
                     e.bindings = new String[] {"MOUSE_SCROLL_UP", "MOUSE_SCROLL_DOWN"};
                     e.orientation = 1;
+                    // a strip 5 x 16 steps, round ends; lit a little while the finger is on it
+                    Look l = e.look;
+                    l.base = (float) Math.sqrt(2.5 * 8);
+                    l.rest.aspect = l.pressed.aspect = 2.5f / 8f;
+                    l.rest.corner = l.pressed.corner = 1f;
+                    l.pressed.alpha = 0.2f;
                     break;
+                }
                 case "RADIAL_MENU":
                     e.bindings = new String[] {"KEY_1", "KEY_2", "KEY_3"};
                     break;
@@ -356,6 +392,7 @@ final class PadProfile {
                     e.bindings[0] = "KEY_G";
                     break;
                 case "SIDE_DRAWER":
+                    // its buttons look as a button ("Форма"), its panel is the background ("Фон формы", none at first)
                     e.bindings = new String[] {"KEY_1", "KEY_2", "KEY_3", "KEY_4"};
                     e.shape = "SQUARE";
                     e.x = 0;
@@ -367,7 +404,7 @@ final class PadProfile {
                     String[] keys = {"KEY_T", "KEY_P", "KEY_L"};
                     for (int i = 0; i < keys.length; i++) {
                         Node n = new Node();
-                        n.binding = keys[i];
+                        n.face = menuButton(keys[i]);
                         n.dx = (i - 1) * 6;
                         n.dy = 7;
                         e.nodes.add(n);
@@ -382,6 +419,14 @@ final class PadProfile {
 
         String binding(int i) {
             return i < bindings.length ? bindings[i] : PadBinding.NONE;
+        }
+
+        /** A button of an own menu: round, its key, as a button otherwise. */
+        static Element menuButton(String key) {
+            Element f = of("BUTTON");
+            f.bindings = new String[] {key, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
+            f.look.rest.corner = f.look.pressed.corner = 1f;
+            return f;
         }
 
         Element copy() {

@@ -252,6 +252,8 @@ final class PadEditor extends FrameLayout {
     public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                nodeDrag = null;
+                if (nodeAt(e.getRawX(), e.getRawY())) return true;  // a button of an own menu: chosen, moved after
                 dragged = at(e.getRawX(), e.getRawY());
                 select(dragged);
                 if (dragged != null) {
@@ -264,6 +266,16 @@ final class PadEditor extends FrameLayout {
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
+                if (nodeDrag != null) {  // a button of an own menu moves on half steps from its parent
+                    float k = Math.max(1e-3f, selected.unit());
+                    float ddx = (e.getRawX() - downX) / k, ddy = (e.getRawY() - downY) / k;
+                    if (!moved && Math.abs(ddx) + Math.abs(ddy) < 0.5f) return true;
+                    moved = true;
+                    nodeDrag.dx = Math.round((startX + ddx) * 2) / 2f;
+                    nodeDrag.dy = Math.round((startY + ddy) * 2) / 2f;
+                    selected.invalidate();
+                    return true;
+                }
                 if (dragged == null) return true;
                 View parent = (View) dragged.getParent();
                 float w = parent.getWidth(), h = parent.getHeight(), step = gridStep(w);
@@ -300,12 +312,43 @@ final class PadEditor extends FrameLayout {
         return null;
     }
 
+    // the chosen button of an own menu (its panel is a button's), and the one the finger moves
+    private PadProfile.Node selNode, nodeDrag;
+
+    /** A button of an own menu under the raw point: chosen (its own menu chosen too), true; else false. */
+    private boolean nodeAt(float rx, float ry) {
+        int[] loc = new int[2];
+        for (int i = pads.views.size() - 1; i >= 0; i--) {
+            PadView v = pads.views.get(i);
+            if (!v.e.type.equals("CUSTOM_MENU")) continue;
+            v.getLocationOnScreen(loc);
+            PadProfile.Node n = v.nodeAt(rx - loc[0], ry - loc[1]);
+            if (n == null) continue;
+            select(v);
+            selNode = n;
+            v.markedNode = n;
+            nodeDrag = n;
+            downX = rx;
+            downY = ry;
+            startX = n.dx;
+            startY = n.dy;
+            moved = false;
+            v.invalidate();
+            showInfo();
+            if (panelBox.getVisibility() == VISIBLE) openPanel();
+            return true;
+        }
+        return false;
+    }
+
     private void select(PadView v) {
         if (selected != null && selected != v) selected.setTest(false);
         if (selected != null) {
             selected.marked = false;
+            selected.markedNode = null;
             selected.invalidate();
         }
+        selNode = null;
         selected = v;
         if (v != null) {
             v.marked = true;
@@ -342,10 +385,10 @@ final class PadEditor extends FrameLayout {
     }
 
     private void add() {
-        String[] names = new String[PadProfile.TYPES.length];
-        for (int i = 0; i < names.length; i++) names[i] = typeName(PadProfile.TYPES[i]);
+        String[] names = new String[PadProfile.NEW_TYPES.length];
+        for (int i = 0; i < names.length; i++) names[i] = typeName(PadProfile.NEW_TYPES[i]);
         PadDialog.list(a, Tr.t("Новый элемент"), names, -1, i -> {
-            PadProfile.Element e = PadProfile.Element.of(PadProfile.TYPES[i]);
+            PadProfile.Element e = PadProfile.Element.of(PadProfile.NEW_TYPES[i]);
             work.elements.add(e);
             rebuild(e);
             openPanel();
@@ -413,7 +456,8 @@ final class PadEditor extends FrameLayout {
         t.setTextColor(Color.WHITE);
         if (a.skinned()) t.setTypeface(a.skin.bold);
         head.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        if (element && selected != null && (selected.e.type.equals("BUTTON") || selected.e.type.equals("CUSTOM_MENU"))) {
+        boolean looks = element && selected != null && (PadProfile.LOOKS.contains(selected.e.type) || selNode != null);
+        if (looks) {
             // the panel's tabs: "Общая" (what the button does, its text, icon, size) and "Слои" (its look)
             String[] tabNames = {Tr.t("Общая"), Tr.t("Слои")};
             for (int k = 0; k < 2; k++) {
@@ -479,14 +523,18 @@ final class PadEditor extends FrameLayout {
         if (selected == null) return;
         reopen = this::openPanel;
         PadProfile.Element e = selected.e;
+        if (selNode != null) {
+            nodePanel(e, selNode);
+            return;
+        }
         startPanel(typeName(e.type), true);
-        boolean looks = e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU");
-        if (looks) selected.setTest(tabPressed());  // "При нажатии" shows the button pressed
+        boolean looks = PadProfile.LOOKS.contains(e.type);
+        selected.setTest(looks && tabPressed());  // "При нажатии" shows it pressed
         if (looks && panelTab == 1) {
             lookSection(e);
             return;
         }
-        choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.TYPES, this::typeName, t -> {
+        choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.NEW_TYPES, this::typeName, t -> {
             if (t.equals(e.type)) return;
             PadProfile.Element n = PadProfile.Element.of(t);
             n.x = e.x;
@@ -519,6 +567,18 @@ final class PadEditor extends FrameLayout {
                             openPanel();
                         }));
                 if (e.type.equals("TRACKPAD")) note(Tr.t("С движением мыши: палец водит курсор, короткое касание — клик."));
+                if (e.type.equals("STICK")) {
+                    header(Tr.t("Зона стика"));
+                    note(Tr.t("Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте."));
+                    slider(Tr.t("Ширина зоны, % экрана"), 5, 100, Math.round(e.zoneW * 100), v -> {
+                        e.zoneW = v / 100f;
+                        changed(e);
+                    });
+                    slider(Tr.t("Высота зоны, % экрана"), 5, 100, Math.round(e.zoneH * 100), v -> {
+                        e.zoneH = v / 100f;
+                        changed(e);
+                    });
+                }
                 break;
             }
             case "RANGE_BUTTON":
@@ -535,12 +595,7 @@ final class PadEditor extends FrameLayout {
                 note(Tr.t("Веди по ряду — листать; касание — клавиша; удержание — держать клавишу."));
                 break;
             case "SCROLL_WHEEL":
-                choice(Tr.t("Вид колеса"), scrollName(e.scrollStyle), () -> pick(Tr.t("Вид колеса"), PadProfile.SCROLL_STYLES,
-                        this::scrollName, sStyle -> {
-                            e.scrollStyle = sStyle;
-                            changed(e);
-                        }));
-                check(Tr.t("Вертикально"), e.orientation == 1, v -> e.orientation = v ? 1 : 0);
+                note(Tr.t("Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»)."));
                 bindingRow(e, 0, Tr.t("Шаг вверх"));
                 bindingRow(e, 1, Tr.t("Шаг вниз"));
                 break;
@@ -623,34 +678,10 @@ final class PadEditor extends FrameLayout {
             default:
                 break;
         }
-        if (e.type.equals("BUTTON") || e.type.equals("RADIAL_MENU") || e.type.equals("TRACKPAD") || e.type.equals("CUSTOM_MENU")) {
-            text(Tr.t("Надпись (пусто — по клавишам)"), e.text, v -> {
-                e.text = v;
-                changed(e);
-            });
-            choice(Tr.t("Значок"), e.iconId == 0 ? Tr.t("нет") : "№ " + e.iconId, () -> pickIcon(e.iconId, id -> {
-                e.iconId = id;
-                changed(e);
-                openPanel();
-            }));
-            if (e.iconId > 0 && !PadIcons.isSign(e.iconId)) {
-                // shown as it draws now: the own choice, else the old rule (coloured items as they are, the rest tinted)
-                boolean f = e.style.iconFilter != null ? e.style.iconFilter : !pads.icons.keepsColors(e.iconId);
-                check(Tr.t("Фильтр значка (в цвет надписи)"), f, v -> e.style.iconFilter = v);
-                if (f) slider(Tr.t("Сила фильтра, % (0 — оригинал, 100 — цвет надписи)"), 0, 100, Math.round(e.iconTint * 100), v -> {
-                    e.iconTint = v / 100f;
-                    changed(e);
-                });
-            }
-            slider(Tr.t("Размер значка, %"), 30, 200, Math.round(e.iconScale * 100), v -> {
-                e.iconScale = v / 100f;
-                changed(e);
-            });
-        }
+        if (e.type.equals("BUTTON") || e.type.equals("RADIAL_MENU") || e.type.equals("TRACKPAD") || e.type.equals("CUSTOM_MENU"))
+            faceLabel(e);
         if (e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) {
-            PadProfile.Style ps = PadProfile.Style.resolve(work.style, e.style);
-            colorRowA(Tr.t("Цвет надписи и значка"), ps.contentColor, ps.contentAlpha, c -> e.style.contentColor = c,
-                    v -> e.style.contentAlpha = v);
+            textColour(e);
             header(Tr.t("Размер и видимость"));
             slider(Tr.t("Общий размер, %"), 25, 300, Math.round(e.scale * 100), v -> {
                 e.scale = v / 100f;
@@ -664,6 +695,38 @@ final class PadEditor extends FrameLayout {
             return;  // size and visibility are in the form section
         }
         sizeAndVisibility(e);
+    }
+
+    /** A face's text and icon: an element's, or a button's of an own menu. */
+    private void faceLabel(PadProfile.Element f) {
+        text(Tr.t("Надпись (пусто — по клавишам)"), f.text, v -> {
+            f.text = v;
+            changed(f);
+        });
+        choice(Tr.t("Значок"), f.iconId == 0 ? Tr.t("нет") : "№ " + f.iconId, () -> pickIcon(f.iconId, id -> {
+            f.iconId = id;
+            changed(f);
+            openPanel();
+        }));
+        if (f.iconId > 0 && !PadIcons.isSign(f.iconId)) {
+            // shown as it draws now: the own choice, else the old rule (coloured items as they are, the rest tinted)
+            boolean on = f.style.iconFilter != null ? f.style.iconFilter : !pads.icons.keepsColors(f.iconId);
+            check(Tr.t("Фильтр значка (в цвет надписи)"), on, v -> f.style.iconFilter = v);
+            if (on) slider(Tr.t("Сила фильтра, % (0 — оригинал, 100 — цвет надписи)"), 0, 100, Math.round(f.iconTint * 100), v -> {
+                f.iconTint = v / 100f;
+                changed(f);
+            });
+        }
+        slider(Tr.t("Размер значка, %"), 30, 200, Math.round(f.iconScale * 100), v -> {
+            f.iconScale = v / 100f;
+            changed(f);
+        });
+    }
+
+    private void textColour(PadProfile.Element f) {
+        PadProfile.Style ps = PadProfile.Style.resolve(work.style, f.style);
+        colorRowA(Tr.t("Цвет надписи и значка"), ps.contentColor, ps.contentAlpha, c -> f.style.contentColor = c,
+                v -> f.style.contentAlpha = v);
     }
 
     private void sizeAndVisibility(PadProfile.Element e) {
@@ -686,7 +749,7 @@ final class PadEditor extends FrameLayout {
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
         // the state tabs, fixed under the head (as "Общая / Слои"); the rows below scroll
-        String[] names = {Tr.t("До нажатия"), Tr.t("При нажатии")};
+        String[] names = stateNames(e.type), parts = partNames(e.type);
         for (int k = 0; k < 2; k++) {
             final int tab = k;
             TextView c = chip(names[k], () -> {
@@ -701,11 +764,11 @@ final class PadEditor extends FrameLayout {
         subHeadBox.setVisibility(VISIBLE);
         slider(Tr.t("Время перехода, мс"), 30, 1000, l.morphMs, v -> l.morphMs = v);
         // the parts of the state: the button's shape and the background shape behind it (they scroll with the rows)
-        segment(new String[] {"0", "1"}, new String[] {Tr.t("Форма"), Tr.t("Фон формы")}, String.valueOf(partTab),
+        segment(new String[] {"0", "1"}, parts, String.valueOf(partTab),
                 v -> partTab = Integer.parseInt(v));
         boolean bgPart = partTab == 1;
         PadProfile.Layer y = bgPart ? (layerTab == 0 ? l.bgRest : l.bgPressed) : (layerTab == 0 ? l.rest : l.pressed);
-        if (bgPart) panel.addView(chip("⧉ " + Tr.t("Взять форму кнопки"), () -> {  // the button's corners, turn and aspect
+        if (bgPart) panel.addView(chip("⧉ " + Tr.t("Взять форму") + " «" + parts[0] + "»", () -> {  // the button's corners, turn and aspect
             PadProfile.Layer f = layerTab == 0 ? l.rest : l.pressed;
             y.corner = f.corner;
             y.rotation = f.rotation;
@@ -810,6 +873,25 @@ final class PadEditor extends FrameLayout {
                 y.fxColor = c;
                 changed(e);
             });
+        }
+    }
+
+    /** The two states of a kind's look, as its tabs say them. */
+    private static String[] stateNames(String type) {
+        switch (type) {
+            case "STICK": return new String[] {Tr.t("В центре"), Tr.t("Отклонён")};
+            case "SCROLL_WHEEL": return new String[] {Tr.t("Без касания"), Tr.t("При касании")};
+            default: return new String[] {Tr.t("До нажатия"), Tr.t("При нажатии")};
+        }
+    }
+
+    /** The two parts of a kind's look: its form and the background. */
+    private static String[] partNames(String type) {
+        switch (type) {
+            case "STICK": return new String[] {Tr.t("Ручка"), Tr.t("Окружность")};
+            case "SCROLL_WHEEL": return new String[] {Tr.t("Лента"), Tr.t("Фон")};
+            case "SIDE_DRAWER": return new String[] {Tr.t("Кнопки"), Tr.t("Панель")};
+            default: return new String[] {Tr.t("Форма"), Tr.t("Фон формы")};
         }
     }
 
@@ -1041,7 +1123,7 @@ final class PadEditor extends FrameLayout {
     private void nodeList(PadProfile.Element e, PadProfile.Node parent, List<PadProfile.Node> list) {
         note(parent == null ? Tr.t("Кнопки меню (вылетают из корня):") : Tr.t("Вложенные кнопки (вылетают из этой):"));
         for (PadProfile.Node n : list) {
-            String t = !n.text.isEmpty() ? n.text : n.binding.equals(PadBinding.NONE) ? Tr.t("(пусто)") : PadBinding.label(n.binding);
+            String t = !n.face.text.isEmpty() ? n.face.text : n.binding().equals(PadBinding.NONE) ? Tr.t("(пусто)") : PadBinding.label(n.binding());
             TextView row = chip(t + (n.children.isEmpty() ? "" : "  (" + n.children.size() + ")") + "  ▸", () -> openNode(e, n));
             row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             panel.addView(row);
@@ -1055,59 +1137,52 @@ final class PadEditor extends FrameLayout {
             n.dx = Math.round(Math.cos(ang) * dist * 2) / 2f;
             n.dy = Math.round(Math.sin(ang) * dist * 2) / 2f;
             n.size = parent == null ? 2.5f : 2.2f;
+            n.face = PadProfile.Element.menuButton(PadBinding.NONE);
             list.add(n);
             changed(e);
             openNode(e, n);
         }));
     }
 
+    /** A button of an own menu chosen in the panel (as a tap on it would). */
     private void openNode(PadProfile.Element e, PadProfile.Node n) {
-        reopen = () -> openNode(e, n);
+        if (selected == null) return;
+        selected.markedNode = n;
+        selNode = n;
+        selected.invalidate();
+        openPanel();
+    }
+
+    /** A button of an own menu: "Общая" (its keys, label, size, its own buttons) and "Слои" (its look), as a button. */
+    private void nodePanel(PadProfile.Element e, PadProfile.Node n) {
+        PadProfile.Element f = n.face;
         startPanel(Tr.t("Кнопка меню"), true);
+        selected.setTest(tabPressed());
+        if (panelTab == 1) {
+            lookSection(f);
+            return;
+        }
         panel.addView(chip("← " + (n.parent == null ? Tr.t("К меню") : Tr.t("К родительской кнопке")), () -> {
-            if (n.parent == null) openPanel();
-            else openNode(e, n.parent);
+            selNode = n.parent;
+            selected.markedNode = n.parent;
+            selected.invalidate();
+            openPanel();
         }));
-        String b = n.binding;
-        choice(Tr.t("Клавиша"), b.equals(PadBinding.NONE) ? Tr.t("нет") : PadBinding.label(b) + "  (" + b + ")", () -> {
-            String[] vals = PadBinding.all().toArray(new String[0]);
-            pick(Tr.t("Клавиша"), vals, v -> v.equals(PadBinding.NONE) ? Tr.t("— нет —") : PadBinding.label(v) + "   " + v, v -> {
-                n.binding = v;
-                changed(e);
-                openNode(e, n);
-            });
-        });
-        text(Tr.t("Надпись (пусто — по клавише)"), n.text, v -> {
-            n.text = v;
-            changed(e);
-        });
-        choice(Tr.t("Значок"), n.iconId == 0 ? Tr.t("нет") : "№ " + n.iconId, () -> pickIcon(n.iconId, id -> {
-            n.iconId = id;
-            changed(e);
-            openNode(e, n);
-        }));
-        choice(Tr.t("Форма"), shapeName(n.shape), () -> pick(Tr.t("Форма"), PadProfile.SHAPES, this::shapeName, v -> {
-            n.shape = v;
-            changed(e);
-        }));
-        slider(Tr.t("Размер"), 10, 80, Math.round(n.size * 10), v -> {
+        note(Tr.t("Кнопку меню можно двигать пальцем прямо на экране."));
+        hotkeys(f);
+        faceLabel(f);
+        textColour(f);
+        slider(Tr.t("Размер кнопки"), 10, 80, Math.round(n.size * 10), v -> {
             n.size = v / 10f;
-            changed(e);
-        });
-        slider(Tr.t("Сдвиг вбок (−20…20)"), -40, 40, Math.round(n.dx * 2), v -> {
-            n.dx = v / 2f;
-            changed(e);
-        });
-        slider(Tr.t("Сдвиг вниз (−20…20)"), -40, 40, Math.round(n.dy * 2), v -> {
-            n.dy = v / 2f;
             changed(e);
         });
         nodeList(e, n, n.children);
         panel.addView(chip(Tr.t("Удалить кнопку"), () -> {
             (n.parent == null ? e.nodes : n.parent.children).remove(n);
+            selNode = n.parent;
+            selected.markedNode = n.parent;
             changed(e);
-            if (n.parent == null) openPanel();
-            else openNode(e, n.parent);
+            openPanel();
         }));
     }
 

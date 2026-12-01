@@ -99,27 +99,24 @@ final class PadView extends View {
             measureDrawer(sw, sh);
             return;
         }
+        if (e.type.equals("STICK")) {  // the view is the stick's zone: a touch there puts the stick under the finger
+            halfW = Math.max(u, e.zoneW * sw / 2f);
+            halfH = Math.max(u, e.zoneH * sh / 2f);
+            return;
+        }
         float w, h;
         switch (e.type) {
             case "D_PAD": w = h = 7; break;
-            case "STICK":
             case "TRACKPAD": w = h = 6; break;
             case "RANGE_BUTTON":
                 w = Math.max(2, e.bindings.length) * 2f;
                 h = 2;
                 if (e.orientation == 1) { float t = w; w = h; h = t; }
                 break;
-            case "SCROLL_WHEEL":
-                switch (e.scrollStyle) {
-                    case "DIAL": w = h = 5.5f; break;
-                    case "BUTTONS": w = 3; h = 6; break;
-                    default: w = 2.5f; h = 8; break;
-                }
-                if (!e.scrollStyle.equals("DIAL") && e.orientation != 1) { float t = w; w = h; h = t; }
-                break;
             case "RADIAL_MENU": w = h = 3; break;
-            default: {  // BUTTON, CUSTOM_MENU: the button's layer at rest, turned; the view holds it
+            default: {  // BUTTON, CUSTOM_MENU, SCROLL_WHEEL: the look's form at rest, turned; the view holds it
                 PadProfile.Layer t = e.look.rest;
+                if (e.type.equals("SCROLL_WHEEL")) e.orientation = t.aspect <= 1 ? 1 : 0;  // a high strip runs up and down
                 float sq = (float) Math.sqrt(Math.max(0.25f, Math.min(4f, t.aspect)));
                 float hw = e.look.base * u * e.scale * sq * t.scale, hh = e.look.base * u * e.scale / sq * t.scale;
                 double ang = Math.toRadians(t.rotation);
@@ -141,7 +138,7 @@ final class PadView extends View {
     private final android.graphics.Matrix turn = new android.graphics.Matrix();
 
     private boolean looked() {
-        return e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU");
+        return e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU") || e.type.equals("SCROLL_WHEEL");
     }
 
     /** One drawn state of a layer: what a press and an animation make of it, or a mix of two layers (a morph). */
@@ -251,10 +248,34 @@ final class PadView extends View {
         return a > 0.001f && b > 0.001f;
     }
 
-    /** The form of a state around the view's centre. */
+    // where a state is drawn: its centre, its base half size, an aspect of the place (a drawer's panel) or NaN: its own
+    private float ox, oy, ob, oAspect = Float.NaN;
+
+    private void at(float cx, float cy, float base) {
+        ox = cx;
+        oy = cy;
+        ob = base;
+        oAspect = Float.NaN;
+    }
+
+    /** The element's own place: the view's centre, its look's size. */
+    private void atHome() {
+        at(getWidth() / 2f, getHeight() / 2f, e.look.base * u * e.scale);
+    }
+
+    private float halfW(V v) {
+        float a = Float.isNaN(oAspect) ? v.aspect : oAspect;
+        return ob * (float) Math.sqrt(a) * v.scale;
+    }
+
+    private float halfH(V v) {
+        float a = Float.isNaN(oAspect) ? v.aspect : oAspect;
+        return ob / (float) Math.sqrt(a) * v.scale;
+    }
+
+    /** The form of a state around the place set by at(). */
     private Path form(V v, Path out) {
-        float cx = getWidth() / 2f, cy = getHeight() / 2f, sq = (float) Math.sqrt(v.aspect);
-        float hw = e.look.base * u * e.scale * sq * v.scale, hh = e.look.base * u * e.scale / sq * v.scale;
+        float cx = ox, cy = oy, hw = halfW(v), hh = halfH(v);
         float rad = v.corner * Math.min(hw, hh);
         out.reset();
         out.addRoundRect(cx - hw, cy - hh, cx + hw, cy + hh, rad, rad, Path.Direction.CW);
@@ -266,6 +287,7 @@ final class PadView extends View {
     }
 
     private boolean onForm(float x, float y) {
+        atHome();
         V v = state(e.look.rest);
         v.scale *= 1.08f;  // a little bigger: edges are easy to touch
         android.graphics.Region rg = new android.graphics.Region(), clip = new android.graphics.Region(0, 0,
@@ -386,8 +408,7 @@ final class PadView extends View {
             fill(argb(v.color, v.alpha));
             int c1 = argb(v.color, v.alpha), c2 = argb(v.color2, v.alpha2);
             if (c1 != c2) {  // from the centre (colour 1) out to the edge (colour 2): rings stretched to the form
-                float sq = (float) Math.sqrt(v.aspect), hw = e.look.base * u * e.scale * sq * v.scale,
-                        hh = e.look.base * u * e.scale / sq * v.scale;
+                float hw = halfW(v), hh = halfH(v);
                 // the centre colour solid out to gradIn, the edge colour solid in from 1 - gradOut, a blend between
                 float in = Math.max(0, Math.min(1, v.gradIn)), out = Math.max(in, Math.min(1, 1 - v.gradOut));
                 android.graphics.RadialGradient g = new android.graphics.RadialGradient(0, 0, 1, new int[] {c1, c1, c2, c2},
@@ -395,7 +416,7 @@ final class PadView extends View {
                 android.graphics.Matrix m = new android.graphics.Matrix();
                 m.setScale(Math.max(1, hw), Math.max(1, hh));
                 m.postRotate(v.rot);
-                m.postTranslate(getWidth() / 2f, getHeight() / 2f);
+                m.postTranslate(ox, oy);
                 g.setLocalMatrix(m);
                 p.setColor(0xFFFFFFFF);
                 p.setShader(g);
@@ -410,9 +431,8 @@ final class PadView extends View {
             p.setStrokeWidth(u * 0.25f);
             int c1 = argb(v.lineColor, v.lineA), c2 = argb(v.lineColor2, v.lineA2);
             if (c1 != c2) {  // round the shape: colour 1 at the top, colour 2 at the bottom, and back (no seam)
-                android.graphics.SweepGradient g = new android.graphics.SweepGradient(getWidth() / 2f, getHeight() / 2f,
-                        new int[] {c1, c2, c1}, null);
-                turn.setRotate(v.rot - 90, getWidth() / 2f, getHeight() / 2f);
+                android.graphics.SweepGradient g = new android.graphics.SweepGradient(ox, oy, new int[] {c1, c2, c1}, null);
+                turn.setRotate(v.rot - 90, ox, oy);
                 g.setLocalMatrix(turn);
                 p.setColor(0xFFFFFFFF);
                 p.setShader(g);
@@ -438,17 +458,28 @@ final class PadView extends View {
         if (v.neonOver) neon(cv, fp, v);
     }
 
-    /** A button in its look: the rest state flowing into the pressed one as the press goes (k). */
+    /** The element as a button: its look at its place, its label. */
     private void drawLooked(Canvas cv, float sw, boolean down) {
-        PadProfile.Look l = e.look;
-        float k = pressK;
-        V bg = k <= 0 ? state(l.bgRest) : morph(state(l.bgRest), state(l.bgPressed), k);
-        drawState(cv, bg, k);  // the background shape behind the button
-        V rest = state(l.rest), v = k <= 0 ? rest : morph(rest, state(l.pressed), k);
+        drawFace(cv, e, getWidth() / 2f, getHeight() / 2f, e.look.base * u * e.scale, pressK, sw);
+    }
+
+    /** The two states of a part (rest into pressed by k) drawn at (cx, cy) with base half size b. */
+    private V drawPart(Canvas cv, PadProfile.Layer rest, PadProfile.Layer pressed, float k, float cx, float cy, float b) {
+        at(cx, cy, b);
+        V r = state(rest), v = k <= 0 ? r : morph(r, state(pressed), k);
         drawState(cv, v, k);
-        float cx = getWidth() / 2f, cy = getHeight() / 2f;
-        float sq = (float) Math.sqrt(rest.aspect), hw = l.base * u * e.scale * sq * rest.scale, hh = l.base * u * e.scale / sq * rest.scale;
-        glow(cv, cx, cy, Math.min(hw, hh));
+        return v;
+    }
+
+    /** A button face (an element, or a button of an own menu): background, form, its label, at (cx, cy), base b. */
+    private void drawFace(Canvas cv, PadProfile.Element f, float cx, float cy, float b, float k, float sw) {
+        PadProfile.Look l = f.look;
+        drawPart(cv, l.bgRest, l.bgPressed, k, cx, cy, b);  // the background shape behind the button
+        V v = drawPart(cv, l.rest, l.pressed, k, cx, cy, b);
+        at(cx, cy, b);
+        V rest = state(l.rest);
+        float hw = halfW(rest), hh = halfH(rest);
+        if (f == e) glow(cv, cx, cy, Math.min(hw, hh));
         // on a light fill the text and icon go dark (as a pressed key always did)
         int fill = mixColor(v.color, v.color2, 0.5f);
         boolean dark = (v.alpha + v.alpha2) / 2 > 0.5f && !v.fx.startsWith("GRADIENT")
@@ -456,15 +487,29 @@ final class PadView extends View {
         float grow = rest.scale > 0 ? v.scale / rest.scale : 1f;
         cv.save();
         cv.scale(grow, grow, cx, cy);  // the text and icon change size with the button
-        drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : content(), label(), e.iconId,
-                Math.abs(rest.aspect - 1) < 0.2f, e.scale, e.iconScale);
+        PadProfile.Element was = face;
+        face = f;
+        drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : contentOf(f), labelOf(f), f.iconId,
+                Math.abs(rest.aspect - 1) < 0.2f, f == e ? e.scale : b / (3 * u), f.iconScale);
+        face = was;
         cv.restore();
+    }
+
+    /** The face whose label drawContent draws now (its icon filter and strength). */
+    private PadProfile.Element face;
+
+    /** A face's text colour: its own, else the element's. */
+    private int contentOf(PadProfile.Element f) {
+        if (f == e || (f.style.contentColor == null && f.style.contentAlpha == null)) return content();
+        PadProfile.Style s = PadProfile.Style.resolve(c.profile.style, f.style);
+        return argb(s.contentColor, s.contentAlpha);
     }
 
     /** Whether the point (view coordinates) is on the element's shape (a round one is round to touch). */
     boolean hit(float x, float y) {
         if (x < 0 || y < 0 || x > getWidth() || y > getHeight()) return false;
         if (e.type.equals("SIDE_DRAWER")) return handleR.contains(x, y) || (drawerOpen && panelR.contains(x, y));
+        if (e.type.equals("STICK")) return true;  // all its zone
         if (looked()) return onForm(x, y);
         boolean round = ((e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) && e.shape.equals("CIRCLE")) || e.type.equals("STICK") || e.type.equals("RADIAL_MENU")
                 || (e.type.equals("SCROLL_WHEEL") && e.scrollStyle.equals("DIAL"));
@@ -478,6 +523,9 @@ final class PadView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         if (c.editing) return false;
+        // the stick lets the next touch go while a right click is armed (as FNative's own stick): it is for the game
+        if (e.type.equals("STICK") && pointer < 0 && c.a.rightClickArmed
+                && (ev.getActionMasked() == MotionEvent.ACTION_DOWN || ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)) return false;
         int i = ev.getActionIndex();
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -516,10 +564,16 @@ final class PadView extends View {
                 pressed = true;
                 break;
             case "D_PAD":
-            case "STICK":
                 knobX = x;
                 knobY = y;
                 steer(x, y);
+                break;
+            case "STICK":
+                scx = skx = x;
+                scy = sky = y;
+                sMoved = false;
+                sK = 0;
+                postInvalidateDelayed(100);  // shown after 100 ms: a quick tap does not flash it
                 break;
             case "TRACKPAD":
                 pressed = true;
@@ -535,15 +589,7 @@ final class PadView extends View {
                 removeCallbacks(fling);
                 flingV = 0;
                 pressed = true;
-                wheelAcc = 0;
-                if (e.scrollStyle.equals("BUTTONS")) {
-                    half = (e.orientation == 1 ? y < getHeight() / 2f : x < getWidth() / 2f) ? 0 : 1;
-                    tick(half, 1);
-                    postDelayed(repeat, 350);
-                } else if (e.scrollStyle.equals("DIAL")) {
-                    dialTracking = false;
-                    dial(x, y);
-                }
+                wheelAcc = 0;  // a strip: the finger drags it
                 break;
             case "RADIAL_MENU": {
                 boolean center = Math.hypot(x - getWidth() / 2f, y - getHeight() / 2f) < getWidth() / 2f;
@@ -587,8 +633,10 @@ final class PadView extends View {
                 if (e.mouseMoveMode) c.moveMouse(dx * 1.5f * c.profile.cursorSpeed, dy * 1.5f * c.profile.cursorSpeed);
                 break;
             case "D_PAD":
-            case "STICK":
                 steer(x, y);
+                break;
+            case "STICK":
+                stickSteer(x, y);
                 break;
             case "TRACKPAD":
                 trackpad(dx, dy);
@@ -603,14 +651,12 @@ final class PadView extends View {
                 break;
             }
             case "SCROLL_WHEEL":
-                if (e.scrollStyle.equals("STRIP")) {
+                {
                     float d = -(e.orientation == 1 ? dy : -dx);  // finger up (or right) = up
                     long dt = Math.max(1, t - lastMoveTime);
                     flingV = d * 16f / dt;
                     lastMoveTime = t;
                     wheelMove(d);
-                } else if (e.scrollStyle.equals("DIAL")) {
-                    dial(x, y);
                 }
                 break;
             case "CUSTOM_MENU":
@@ -648,8 +694,13 @@ final class PadView extends View {
                 pressed = false;
                 break;
             case "D_PAD":
+                letGo();
+                break;
             case "STICK":
                 letGo();
+                if (ok && !sMoved && t - downTime < 300)  // a tap: a left click there (cursor mode: at the cursor)
+                    c.clickAt(getLeft() + x, getTop() + y);
+                sK = 0;
                 break;
             case "TRACKPAD":
                 // a short tap without travel: a left click where the cursor is
@@ -668,7 +719,7 @@ final class PadView extends View {
                 removeCallbacks(repeat);
                 half = -1;
                 pressed = false;
-                if (ok && e.scrollStyle.equals("STRIP") && t - lastMoveTime < 60) postOnAnimation(fling);
+                if (ok && t - lastMoveTime < 60) postOnAnimation(fling);
                 break;
             case "RADIAL_MENU":
                 if (ok) radialUp(x, y, t);
@@ -704,7 +755,7 @@ final class PadView extends View {
         if (e.type.equals("SIDE_DRAWER")) setDrawerOpen(false, false);
         if (e.type.equals("CUSTOM_MENU")) {
             removeCallbacks(holdOpen);
-            if (outsideNode != null && !outsideNode.binding.equals(PadBinding.NONE)) c.bind(outsideNode.binding, false);
+            if (outsideNode != null) c.binds(outsideNode.face.bindings, false);
             outsideNode = null;
             closeAll(false);
         }
@@ -727,7 +778,81 @@ final class PadView extends View {
         removeCallbacks(mouseLoop);
     }
 
-    // ---- the stick and the d-pad: four directions (0 up, 1 right, 2 down, 3 left)
+    // ---- the stick: in its zone, where the finger lands; on a leash; 8 ways (0 up, 1 right, 2 down, 3 left)
+
+    private float scx, scy, skx, sky, sK;  // its centre, its knob, how far it is pushed (0..1)
+    private boolean sMoved;
+
+    /** The ring's radius: the look's background ("Окружность") at rest. */
+    private float stickRadius() {
+        return e.look.base * u * e.scale * e.look.bgRest.scale;
+    }
+
+    private void stickSteer(float x, float y) {
+        float dx = x - scx, dy = y - scy, r = Math.max(u, stickRadius()), dead = c.a.dp(14f);
+        float len = (float) Math.hypot(dx, dy);
+        if (len > r) {  // on a leash: the centre follows, one radius behind the finger
+            scx += dx / len * (len - r);
+            scy += dy / len * (len - r);
+            dx = x - scx;
+            dy = y - scy;
+            len = r;
+        }
+        if (len > dead) sMoved = true;
+        skx = scx + dx;
+        sky = scy + dy;
+        sK = Math.min(1f, len / r);
+        boolean[] want = new boolean[4];
+        if (len >= dead) {
+            double ang = Math.atan2(dy, dx), cos = Math.cos(ang), sin = Math.sin(ang);
+            want[0] = sin < -0.38;  // up: within 67.5 degrees of its axis, so diagonals hold two
+            want[2] = sin > 0.38;
+            want[3] = cos < -0.38;
+            want[1] = cos > 0.38;
+        }
+        boolean moves = false;
+        for (int i = 0; i < 4; i++) {
+            String b = e.binding(i);
+            if (PadBinding.isMouseMove(b)) {
+                moves = true;
+                continue;
+            }
+            if (want[i] != states[i]) c.bind(b, want[i]);
+            states[i] = want[i];
+        }
+        if (moves) {
+            boolean was = valX != 0 || valY != 0;
+            valX = len >= dead ? moveSign(dx > 0 ? 1 : 3) * Math.abs(dx / r) : 0;
+            valY = len >= dead ? moveSign(dy > 0 ? 2 : 0) * Math.abs(dy / r) : 0;
+            if (!was && (valX != 0 || valY != 0)) postOnAnimation(mouseLoop);
+        }
+        invalidate();
+    }
+
+    /** The stick: in the editor its zone and a stick in the middle; in the game the stick under the finger. */
+    private void drawStickZone(Canvas cv, float sw) {
+        float b = e.look.base * u * e.scale;
+        if (c.editing) {
+            stroke(0x99FFFFFF);
+            p.setStrokeWidth(Math.max(2, u * 0.15f));
+            p.setPathEffect(new android.graphics.DashPathEffect(new float[] {u, u * 0.6f}, 0));
+            cv.drawRect(sw, sw, getWidth() - sw, getHeight() - sw, p);
+            p.setPathEffect(null);
+            fill(0xCCFFFFFF);
+            p.setTextSize(u * 1.6f);
+            cv.drawText(Tr.t("Зона стика"), getWidth() / 2f, u * 2.4f, p);
+            float k = testDown ? 1f : 0f, cx = getWidth() / 2f, cy = getHeight() / 2f;
+            drawPart(cv, e.look.bgRest, e.look.bgPressed, k, cx, cy, b);  // the ring
+            float push = testDown ? stickRadius() * 0.7f : 0;  // "Тест": the knob pushed up and right
+            drawPart(cv, e.look.rest, e.look.pressed, k, cx + push * 0.7f, cy - push * 0.7f, b);  // the knob
+            return;
+        }
+        if (pointer < 0 || (!sMoved && android.os.SystemClock.uptimeMillis() - downTime < 100)) return;
+        drawPart(cv, e.look.bgRest, e.look.bgPressed, sK, scx, scy, b);
+        drawPart(cv, e.look.rest, e.look.pressed, sK, skx, sky, b);
+    }
+
+    // ---- the d-pad: four directions (0 up, 1 right, 2 down, 3 left)
 
     private void steer(float x, float y) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f, rad = getWidth() / 2f;
@@ -925,7 +1050,7 @@ final class PadView extends View {
             }
             outsideNode = n;
             pressedNode = n;
-            if (!n.binding.equals(PadBinding.NONE)) c.bind(n.binding, true);
+            c.binds(n.face.bindings, true);  // all its keys, as a button
             if (!n.children.isEmpty()) setNodeOpen(n, !openNodes.contains(n));
             invalidate();
             return true;
@@ -944,7 +1069,7 @@ final class PadView extends View {
         outsideNode = null;
         pressedNode = null;
         if (n == null) return;
-        if (!n.binding.equals(PadBinding.NONE)) c.bind(n.binding, false);
+        c.binds(n.face.bindings, false);
         if (e.autoClose && n.children.isEmpty()) closeAll(true);
         invalidate();
     }
@@ -1025,6 +1150,8 @@ final class PadView extends View {
     /** The drawer's top-left in the parent: at its edge, along it at the element's x (top, bottom) or y (sides). */
     float[] origin(int sw, int sh) {
         float vw = halfW * 2, vh = halfH * 2;
+        if (e.type.equals("STICK"))  // the zone stays on the screen
+            return new float[] {clamp(e.x * sw - halfW, 0, sw - vw), clamp(e.y * sh - halfH, 0, sh - vh)};
         if (!e.type.equals("SIDE_DRAWER")) return new float[] {e.x * sw - halfW, e.y * sh - halfH};
         switch (e.drawerSide) {
             case PadProfile.SIDE_RIGHT: return new float[] {sw - vw, clamp(e.y * sh - halfH, u, sh - vh - u)};
@@ -1076,37 +1203,40 @@ final class PadView extends View {
         out.set(l, t, l + dCell, t + dCell);
     }
 
+    /**
+     * The drawer in its look: the panel is the background ("Фон формы", none at first) stretched to the panel; each
+     * button and the handle are the form ("Форма"), a held button pressed; the labels are the keys.
+     */
     private void drawDrawer(Canvas cv, float sw) {
-        float rad = u * 0.9f * e.scale;
-        RectF pr = new RectF(panelR);
-        pr.inset(sw / 2, sw / 2);
-        fill(0xB0141414);
-        cv.drawRoundRect(pr, rad, rad, p);
-        stroke(outline());
-        cv.drawRoundRect(pr, rad, rad, p);
+        PadProfile.Look l = e.look;
+        // the panel: the background's state at the panel's own proportions
+        at(panelR.centerX(), panelR.centerY(), (float) Math.sqrt(panelR.width() * panelR.height()) / 2f);
+        oAspect = panelR.width() / Math.max(1, panelR.height());
+        drawState(cv, state(l.bgRest), 0);
+        oAspect = Float.NaN;
         RectF cell = new RectF();
         for (int i = 0; i < e.bindings.length; i++) {
             cellRect(i, cell);
             boolean down = i == drawerCell;
-            if (down) {
-                fill(outline());
-                cv.drawRoundRect(cell, rad * 0.7f, rad * 0.7f, p);
-            }
-            stroke(argb(st.outlineColor, st.outlineAlpha * 0.8f));
-            cv.drawRoundRect(cell, rad * 0.7f, rad * 0.7f, p);
+            V v = drawPart(cv, l.rest, l.pressed, down ? 1f : 0f, cell.centerX(), cell.centerY(), dCell / 2f);
             String t = PadBinding.label(e.binding(i));
             if (t.isEmpty()) continue;
-            fill(down ? DARK : content());
+            int fillc = mixColor(v.color, v.color2, 0.5f);
+            boolean dark = (v.alpha + v.alpha2) / 2 > 0.5f
+                    && (((fillc >> 16) & 0xFF) * 299 + ((fillc >> 8) & 0xFF) * 587 + (fillc & 0xFF) * 114) / 1000 > 140;
+            fill(dark ? DARK : content());
             p.setTextSize(48);
             p.setTextSize(Math.min(48 * (cell.width() - sw * 3) / Math.max(1, p.measureText(t)), dCell * 0.42f));
             cv.drawText(t, cell.centerX(), cell.centerY() - (p.descent() + p.ascent()) / 2f, p);
         }
-        // the handle, with a chevron to where the panel goes
-        float hr = Math.min(rad * 1.5f, Math.min(handleR.width(), handleR.height()) / 2);
-        fill(0xC0141414);
-        cv.drawRoundRect(handleR, hr, hr, p);
-        stroke(outline());
-        cv.drawRoundRect(handleR, hr, hr, p);
+        // the handle: the form at its rest, stretched to the handle, with a chevron to where the panel goes
+        at(handleR.centerX(), handleR.centerY(), (float) Math.sqrt(handleR.width() * handleR.height()) / 2f);
+        oAspect = handleR.width() / Math.max(1, handleR.height());
+        V hv = state(l.rest);
+        hv.rot = 0;
+        hv.scale = 1;
+        drawState(cv, hv, 0);
+        oAspect = Float.NaN;
         float cx = handleR.centerX(), cy = handleR.centerY(), a = Math.min(handleR.width(), handleR.height()) * 0.22f;
         int dir;  // where the chevron points: 0 up 1 right 2 down 3 left
         switch (e.drawerSide) {
@@ -1123,9 +1253,11 @@ final class PadView extends View {
         path.lineTo(cx + q[2], cy + q[3]);
         path.lineTo(cx + q[4], cy + q[5]);
         stroke(content());
+        p.setStrokeWidth(Math.max(2, u * 0.3f));
         p.setStrokeCap(Paint.Cap.ROUND);
         cv.drawPath(path, p);
         p.setStrokeCap(Paint.Cap.BUTT);
+        p.setStrokeWidth(sw);
     }
 
     // ---- the own menu: the root button; its buttons fly out to where the editor put them, each may have its own
@@ -1161,7 +1293,7 @@ final class PadView extends View {
         }
     };
 
-    private float unit() {
+    float unit() {
         return u * e.scale;
     }
 
@@ -1226,12 +1358,29 @@ final class PadView extends View {
         return 1 + c3 * (float) Math.pow(t - 1, 3) + c1 * (float) Math.pow(t - 1, 2);
     }
 
+    /** A node's base half size now (it grows as it flies out). */
+    private float nodeBase(PadProfile.Node n) {
+        return n.size * unit() * Math.min(1, prog(n));
+    }
+
     private float nodeHalfW(PadProfile.Node n) {
-        return n.size * unit() * (n.shape.equals("RECT") || n.shape.equals("ROUND_RECT") ? 1.4f : 1f) * Math.min(1, prog(n));
+        PadProfile.Layer r = n.face.look.rest;
+        return nodeBase(n) * (float) Math.sqrt(Math.max(0.25f, Math.min(4f, r.aspect))) * r.scale;
     }
 
     private float nodeHalfH(PadProfile.Node n) {
-        return n.size * unit() * (n.shape.equals("RECT") || n.shape.equals("ROUND_RECT") ? 0.9f : 1f) * Math.min(1, prog(n));
+        PadProfile.Layer r = n.face.look.rest;
+        return nodeBase(n) / (float) Math.sqrt(Math.max(0.25f, Math.min(4f, r.aspect))) * r.scale;
+    }
+
+    /** The editor's chosen button of this own menu (its frame, its "Тест"), or null. */
+    PadProfile.Node markedNode;
+
+    /** A node's centre in view coordinates (the editor moves it). */
+    float[] nodeCentre(PadProfile.Node n) {
+        float[] out = new float[2];
+        centre(n, out);
+        return out;
     }
 
     /** The topmost shown node under the point (view coordinates), or null. */
@@ -1290,7 +1439,7 @@ final class PadView extends View {
             PadProfile.Node chosen = hoverNode;
             hoverNode = null;
             if (ok && chosen != null) {
-                c.tap(chosen.binding);
+                for (String b : chosen.face.bindings) c.tap(b);
                 closeAll(true);
             } else if (!(e.trigger.equals("HYBRID") && t - downTime < HYBRID_TAP_MS)) closeAll(true);
         }
@@ -1315,26 +1464,24 @@ final class PadView extends View {
             float pr = prog(n);
             if (pr <= 0.01f) continue;
             centre(n, a0);
-            float hw = nodeHalfW(n), hh = nodeHalfH(n);
-            boolean down = n == pressedNode || n == hoverNode || openNodes.contains(n);
-            r.set(a0[0] - hw, a0[1] - hh, a0[0] + hw, a0[1] + hh);
+            boolean down = n == pressedNode || n == hoverNode || openNodes.contains(n)
+                    || (c.editing && n == markedNode && testDown);
             int alpha = Math.round(Math.min(1, pr) * 255);
-            for (int pass = 0; pass < 2; pass++) {
-                if (pass == 0) {
-                    if (down) fill(outline());
-                    else fill(0x80141414);
-                } else stroke(outline());
-                p.setAlpha(Math.min(p.getAlpha(), alpha));
-                switch (n.shape) {
-                    case "CIRCLE": cv.drawCircle(a0[0], a0[1], Math.min(hw, hh), p); break;
-                    case "RECT": cv.drawRect(r, p); break;
-                    case "ROUND_RECT": cv.drawRoundRect(r, hh, hh, p); break;
-                    default: cv.drawRoundRect(r, u * 0.75f * e.scale, u * 0.75f * e.scale, p); break;
-                }
+            if (alpha < 255) cv.saveLayerAlpha(null, alpha);
+            drawFace(cv, n.face, a0[0], a0[1], nodeBase(n), down ? 1f : 0f, sw);  // as a button: its own look and label
+            if (alpha < 255) cv.restore();
+            if (c.editing && n == markedNode) {  // the editor's choice: the running dashed frame round it
+                float hw = nodeHalfW(n), hh = nodeHalfH(n);
+                stroke(0xFFFF9F1C);
+                p.setStrokeWidth(Math.max(2, u * 0.18f));
+                float dash = u * 0.8f, gap = u * 0.5f;
+                p.setPathEffect(new android.graphics.DashPathEffect(new float[] {dash, gap},
+                        -((android.os.SystemClock.uptimeMillis() % 1000) / 1000f) * (dash + gap) * 2));
+                cv.drawRect(a0[0] - hw - u * 0.4f, a0[1] - hh - u * 0.4f, a0[0] + hw + u * 0.4f, a0[1] + hh + u * 0.4f, p);
+                p.setPathEffect(null);
+                p.setStrokeWidth(sw);
+                postInvalidateOnAnimation();
             }
-            String t = !n.text.isEmpty() ? n.text : PadBinding.label(n.binding);
-            drawContent(cv, a0[0], a0[1], hw * 2 - sw * 2, hh * 2 - sw * 2, down ? DARK : content(), t, n.iconId,
-                    true, Math.max(0.3f, n.size / 3f) * e.scale, 1f);
         }
     }
 
@@ -1364,7 +1511,7 @@ final class PadView extends View {
         float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
         switch (e.type) {
             case "D_PAD": drawDpad(cv, sw); break;
-            case "STICK": drawStick(cv, sw); break;
+            case "STICK": drawStickZone(cv, sw); break;
             case "TRACKPAD":
                 r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
                 if (pressed) {
@@ -1376,11 +1523,14 @@ final class PadView extends View {
                 drawContent(cv, cx, cy, w * 0.5f, h * 0.5f, content(), label());
                 break;
             case "RANGE_BUTTON": drawRange(cv, sw); break;
-            case "SCROLL_WHEEL": drawWheel(cv, sw); break;
-            case "RADIAL_MENU":
-                if (open) drawRadial(cv, sw);
-                drawButton(cv, sw, "CIRCLE", open || pressed);
+            case "SCROLL_WHEEL": drawStrip(cv, sw); break;
+            case "RADIAL_MENU": {
+                // the editor shows the chosen one open (its sectors to see and set), "Тест" too
+                boolean show = open || (c.editing && marked);
+                if (show) drawRadial(cv, sw);
+                drawButton(cv, sw, "CIRCLE", open || pressed || (c.editing && testDown));
                 break;
+            }
             case "SIDE_DRAWER": drawDrawer(cv, sw); break;
             case "CUSTOM_MENU":
                 drawMenu(cv, sw);
@@ -1413,16 +1563,20 @@ final class PadView extends View {
 
     /** What a button shows without an icon: its text, else its bindings joined by "+". */
     private String label() {
-        if (e.text != null && !e.text.isEmpty()) return e.text;
+        return labelOf(e);
+    }
+
+    private static String labelOf(PadProfile.Element f) {
+        if (f.text != null && !f.text.isEmpty()) return f.text;
         StringBuilder sb = new StringBuilder();
-        if (e.type.equals("BUTTON")) {
-            for (String b : e.bindings) {
+        if (f.type.equals("BUTTON")) {
+            for (String b : f.bindings) {
                 if (b.equals(PadBinding.NONE)) continue;
                 if (sb.length() > 0) sb.append('+');
                 sb.append(PadBinding.label(b));
             }
         }
-        return e.type.equals("BUTTON") ? sb.toString() : e.type.equals("RADIAL_MENU") ? "◎" : e.type.equals("CUSTOM_MENU") ? "☰" : "";
+        return f.type.equals("BUTTON") ? sb.toString() : f.type.equals("RADIAL_MENU") ? "◎" : f.type.equals("CUSTOM_MENU") ? "☰" : "";
     }
 
     private void drawButton(Canvas cv, float sw, String shape, boolean down) {
@@ -1476,7 +1630,8 @@ final class PadView extends View {
         }
         // the filter: the element's own choice (the icon in the text colour, or as the game has it), else as before
         // 0.242 (a one-colour interface icon tinted, a coloured item icon as it is)
-        Boolean own = e.style.iconFilter;
+        PadProfile.Element fc = face != null ? face : e;
+        Boolean own = fc.style.iconFilter;
         boolean tintIt = own != null ? own : st.iconFilter && !c.icons.keepsColors(id);
         Bitmap b = id <= 0 ? null : own != null && !own ? c.icons.raw(id) : c.icons.get(id);
         if (b != null) {
@@ -1489,7 +1644,7 @@ final class PadView extends View {
             else if (own == null && st.iconGray) p.setColorFilter(gray());
             else if (tintIt) p.setColorFilter(tint(ink));
             r.set(cx - hw, cy - hh, cx + hw, cy + hh);
-            float mixK = Math.max(0, Math.min(1, e.iconTint));
+            float mixK = Math.max(0, Math.min(1, fc.iconTint));
             if (tintIt && mixK < 1f) {  // part way: the original picture under, the tinted one over it at the strength
                 android.graphics.ColorFilter f = p.getColorFilter();
                 Bitmap orig = c.icons.raw(id);
@@ -1648,6 +1803,32 @@ final class PadView extends View {
         cv.restore();
     }
 
+    /** The wheel: its look (lit while the finger is on it), notches that run with the finger, clipped to its form. */
+    private void drawStrip(Canvas cv, float sw) {
+        PadProfile.Look l = e.look;
+        float b = l.base * u * e.scale, cx = getWidth() / 2f, cy = getHeight() / 2f;
+        drawPart(cv, l.bgRest, l.bgPressed, pressK, cx, cy, b);
+        V v = drawPart(cv, l.rest, l.pressed, pressK, cx, cy, b);
+        Path fp = form(v, new Path());
+        RectF bd = new RectF();
+        fp.computeBounds(bd, true);
+        boolean vert = e.orientation == 1;
+        int ink = v.line && v.lineA > 0.01f ? v.lineColor : st.contentColor;
+        float inkA = v.line && v.lineA > 0.01f ? v.lineA : st.contentAlpha;
+        cv.save();
+        cv.clipPath(fp);
+        p.setStrokeWidth(Math.max(1, u * 0.2f));
+        float step = u * 2f, len = vert ? bd.height() : bd.width(), across = vert ? bd.width() : bd.height();
+        float shift = ((vert ? -wheelShift : wheelShift) % step + step) % step;
+        for (float at2 = shift - step; at2 < len + step; at2 += step) {
+            float edge = Math.abs(at2 - len / 2f) / (len / 2f);  // fainter to the ends: a drum
+            stroke(argb(ink, inkA * Math.max(0.15f, 1f - edge)));
+            if (vert) cv.drawLine(bd.left + across * 0.25f, bd.top + at2, bd.left + across * 0.75f, bd.top + at2, p);
+            else cv.drawLine(bd.left + at2, bd.top + across * 0.25f, bd.left + at2, bd.top + across * 0.75f, p);
+        }
+        cv.restore();
+    }
+
     private void drawWheel(Canvas cv, float sw) {
         float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
         boolean vert = e.orientation == 1;
@@ -1744,7 +1925,7 @@ final class PadView extends View {
                 room = Math.min(out - in, (float) (ring * Math.toRadians(s[1]))) * 0.85f;
             }
             String t = PadBinding.label(e.binding(idx));
-            if (t.isEmpty()) continue;
+            if (t.isEmpty()) t = "—";  // an empty sector shows it is there
             fill(hov ? DARK : content());
             p.setTextSize(48);
             p.setTextSize(Math.min(48 * room / Math.max(1, p.measureText(t)), u * 2f * e.scale));
