@@ -22,6 +22,7 @@ the id → game file table of the game icons. Factory's own file format (.icp) i
 | Look and windows | `PadLook.java` (the gear menu's look: Factorio theme sprites or the key theme), `PadDialog.java` (lists, a text, a question, any view in that look) |
 | Colour picker | `PadColor.java`: hue ring, saturation, lightness, transparency, #RRGGBB; applied live, "Отмена" restores |
 | Editor | `PadEditor.java`: a button's panel has two tabs in its fixed head, "Общая" and "Слои"; move (1 % grid), add, copy, delete, element panel, style panel, own-menu buttons, profiles (choose, new, copy, rename, delete) |
+| Export / import | profiles window: ⤴ writes Download/FNative-profiles/<name>.fnp; "Импорт" lists .fnp in Download and Download/FNative-profiles, adds the chosen one as a new profile |
 | Bundled profile | `assets/pads/profiles/controls-1.fnp` ("control"; made with `tests/pads/run.sh --to-fnp IN OUT`) → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update; controls-2…5 of 0.216–0.220 are removed unless saved) |
 
 ## Look of a button (0.219–0.232)

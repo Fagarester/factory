@@ -852,8 +852,8 @@ final class PadEditor extends FrameLayout {
     // ---- profiles
 
     /**
-     * The profiles: a row each — its name (a tap: this profile; a long press: a new name), ⧉ a copy, the bin; "＋" at
-     * the bottom right makes a new empty one. The one in the editor is lit.
+     * The profiles: a row each — its name (a tap: this profile; a long press: a new name), ⤴ export, ⧉ a copy, the bin;
+     * at the bottom right "Импорт" and "＋" (a new empty one). The one in the editor is lit.
      */
     private void profileMenu() {
         PadDialog w = new PadDialog(a, Tr.t("Профили"));
@@ -907,6 +907,13 @@ final class PadEditor extends FrameLayout {
                     fill[0].run();
                 });
                 copy.setContentDescription(Tr.t("Копия"));
+                TextView out = chip("⤴", () -> exportProfile(current ? work : p));
+                out.setContentDescription(Tr.t("Экспорт"));
+                out.setOnLongClickListener(v -> {
+                    toast(Tr.t("Экспорт в Download/FNative-profiles"));
+                    return true;
+                });
+                row.addView(out, square());
                 row.addView(copy, square());
                 TextView bin = binChip(() -> PadDialog.confirm(a, Tr.t("Удалить профиль «") + p.name + "»?", Tr.t("Удалить"), () -> {
                     if (!new java.io.File(PadProfile.dir(), p.file).delete()) toast(Tr.t("Не удалён"));
@@ -925,6 +932,7 @@ final class PadEditor extends FrameLayout {
             PadLook.rows(a, list);
         };
         fill[0].run();
+        w.button(Tr.t("Импорт"), this::importProfile);
         w.button("＋", () -> {  // a new empty profile, open in the editor
             PadProfile n = new PadProfile();
             n.name = Tr.t("Новый профиль");
@@ -932,6 +940,73 @@ final class PadEditor extends FrameLayout {
             saveNew(n);
         });
         w.show();
+    }
+
+    // ---- export and import: .fnp files in Download (FNative-profiles, or Download itself for files from elsewhere)
+
+    private static java.io.File shareDir() {
+        return new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                "FNative-profiles");
+    }
+
+    /** A profile (the one in the editor: with its unsaved changes) as Download/FNative-profiles/<name>.fnp. */
+    private void exportProfile(PadProfile which) {
+        java.io.File d = shareDir();
+        if (!d.isDirectory() && !d.mkdirs()) {
+            toast(Tr.t("Нет папки ") + d);
+            return;
+        }
+        String base = which.name.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        if (base.isEmpty()) base = "profile";
+        java.io.File f = new java.io.File(d, base + PadProfile.EXT);
+        for (int i = 2; f.exists(); i++) f = new java.io.File(d, base + " (" + i + ")" + PadProfile.EXT);
+        try {
+            PadProfile c = which.copy();
+            c.userModified = false;
+            java.nio.file.Files.write(f.toPath(), c.json().getBytes("UTF-8"));
+            android.widget.Toast.makeText(a, Tr.t("Сохранено: ") + "Download/FNative-profiles/" + f.getName(),
+                    android.widget.Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            toast(Tr.t("Не записано: ") + e.getMessage());
+        }
+    }
+
+    /** A .fnp from Download (or its FNative-profiles) added as a new profile; the ones there are not touched. */
+    private void importProfile() {
+        List<java.io.File> files = new java.util.ArrayList<>();
+        java.io.File dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+        for (java.io.File d : new java.io.File[] {shareDir(), dl}) {
+            java.io.File[] fs = d.listFiles((dd, n) -> n.endsWith(PadProfile.EXT));
+            if (fs != null) files.addAll(java.util.Arrays.asList(fs));
+        }
+        files.sort((x, y) -> Long.compare(y.lastModified(), x.lastModified()));  // the newest first
+        if (files.isEmpty()) {
+            android.widget.Toast.makeText(a, Tr.t("Нет файлов .fnp: положи профиль в Download или Download/FNative-profiles"),
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        String[] names = new String[files.size()];
+        for (int i = 0; i < names.length; i++) {
+            String n = files.get(i).getName();
+            try {
+                n = PadProfile.parse(PadProfile.read(files.get(i))).name + "   (" + n + ")";
+            } catch (Exception broken) {
+                n = n + "   — " + Tr.t("не профиль FNative");
+            }
+            names[i] = n;
+        }
+        PadDialog.list(a, Tr.t("Импорт профиля"), names, -1, i -> {
+            try {
+                PadProfile p = PadProfile.parse(PadProfile.read(files.get(i)));
+                p.file = PadProfile.freeFile();
+                p.userModified = true;
+                p.save();
+                toast(Tr.t("Добавлен профиль ") + p.name);
+            } catch (Exception e) {
+                toast(Tr.t("Не профиль FNative: ") + files.get(i).getName());
+            }
+            profileMenu();
+        });
     }
 
     /** A square tool beside a row (copy, bin). */
