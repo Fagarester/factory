@@ -23,6 +23,61 @@ final class PadProfile {
     static final String[] SCROLL_STYLES = {"STRIP", "DIAL", "BUTTONS"};
     static final String[] RADIAL_STYLES = {"PIE", "BUBBLES"};
     static final String[] TRIGGERS = {"TAP", "HOLD", "HYBRID"};
+    static final String[] DRAWER_LAYOUTS = {"VERTICAL", "HORIZONTAL", "GRID"};
+    static final int SIDE_LEFT = 0, SIDE_RIGHT = 1, SIDE_TOP = 2, SIDE_BOTTOM = 3;
+
+    /**
+     * A button of an own menu (CUSTOM_MENU): it flies out of its parent (the root button or another node) to dx, dy
+     * steps from the parent's centre; size = half size in steps; its own buttons fly out of it in the same way.
+     */
+    static final class Node {
+        String binding = PadBinding.NONE, shape = "CIRCLE", text = "";
+        float dx, dy, size = 2.5f;
+        int iconId;
+        boolean hideOnPath;
+        final List<Node> children = new ArrayList<>();
+        Node parent;
+
+        static List<Node> readAll(JSONArray a, Node parent) {
+            List<Node> l = new ArrayList<>();
+            if (a == null) return l;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                Node n = new Node();
+                n.parent = parent;
+                n.binding = o.optString("binding", PadBinding.NONE);
+                n.dx = (float) o.optDouble("dx", 0);
+                n.dy = (float) o.optDouble("dy", 0);
+                n.size = Math.max(1f, Math.min(8f, (float) o.optDouble("size", 2.5)));
+                n.shape = o.optString("shape", "CIRCLE");
+                n.text = o.optString("text", "");
+                n.iconId = o.optInt("iconId", 0);
+                n.hideOnPath = o.optBoolean("hideOnPath", false);
+                n.children.addAll(readAll(o.optJSONArray("nodes"), n));
+                l.add(n);
+            }
+            return l;
+        }
+
+        static JSONArray jsonAll(List<Node> l) throws org.json.JSONException {
+            JSONArray a = new JSONArray();
+            for (Node n : l) {
+                JSONObject o = new JSONObject();
+                o.put("binding", n.binding);
+                o.put("dx", (double) n.dx);
+                o.put("dy", (double) n.dy);
+                o.put("size", (double) n.size);
+                o.put("shape", n.shape);
+                if (!n.text.isEmpty()) o.put("text", n.text);
+                if (n.iconId != 0) o.put("iconId", n.iconId);
+                if (n.hideOnPath) o.put("hideOnPath", true);
+                if (!n.children.isEmpty()) o.put("nodes", jsonAll(n.children));
+                a.put(o);
+            }
+            return a;
+        }
+    }
 
     /** The look: null fields come from the profile's style, then from the defaults (as Factory's ControlStyle). */
     static final class Style {
@@ -129,6 +184,13 @@ final class PadProfile {
         int radialParts = 1, radialPartMask = 1;
         int[] radialPartCounts = {3};
         float radialAngle, radialDistance = 1f;
+        // the side drawer
+        int drawerSide = SIDE_LEFT, gridColumns = 3, gridRows = 3;
+        String drawerLayout = "VERTICAL";
+        boolean gridByRows, autoClose;
+        // the own menu: the root's buttons (a tree)
+        final List<Node> nodes = new ArrayList<>();
+        boolean rootAsButton;
         /** The element's whole JSON as read: the fields this app does not use stay in the file. */
         JSONObject extra = new JSONObject();
 
@@ -154,6 +216,25 @@ final class PadProfile {
                 case "BUTTON":
                     e.bindings[0] = "KEY_G";
                     break;
+                case "SIDE_DRAWER":
+                    e.bindings = new String[] {"KEY_1", "KEY_2", "KEY_3", "KEY_4"};
+                    e.shape = "SQUARE";
+                    e.x = 0;
+                    break;
+                case "CUSTOM_MENU": {
+                    e.bindings = new String[] {PadBinding.NONE};
+                    e.text = "☰";
+                    e.autoClose = true;
+                    String[] keys = {"KEY_T", "KEY_P", "KEY_L"};
+                    for (int i = 0; i < keys.length; i++) {
+                        Node n = new Node();
+                        n.binding = keys[i];
+                        n.dx = (i - 1) * 6;
+                        n.dy = 7;
+                        e.nodes.add(n);
+                    }
+                    break;
+                }
                 default:
                     break;
             }
@@ -208,6 +289,14 @@ final class PadProfile {
             }
             e.radialAngle = (float) o.optDouble("radialAngle", 0);
             e.radialDistance = (float) o.optDouble("radialDistance", 1);
+            e.drawerSide = o.optInt("drawerSide", SIDE_LEFT);
+            e.drawerLayout = o.optString("drawerLayout", "VERTICAL");
+            e.gridColumns = Math.max(1, o.optInt("gridColumns", 3));
+            e.gridRows = Math.max(1, o.optInt("gridRows", 3));
+            e.gridByRows = o.optBoolean("gridByRows", false);
+            e.autoClose = o.optBoolean("drawerAutoClose", e.type.equals("CUSTOM_MENU"));
+            e.nodes.addAll(Node.readAll(o.optJSONArray("nodes"), null));
+            e.rootAsButton = o.optBoolean("rootAsButton", false);
             return e;
         }
 
@@ -251,7 +340,36 @@ final class PadProfile {
                 o.put("radialDistance", (double) radialDistance);
             }
             if (type.equals("RADIAL_MENU") || type.equals("CUSTOM_MENU")) o.put("radialTrigger", trigger);
+            if (type.equals("SIDE_DRAWER")) {
+                o.put("drawerSide", drawerSide);
+                o.put("drawerLayout", drawerLayout);
+                o.put("gridColumns", gridColumns);
+                o.put("gridRows", gridRows);
+                o.put("gridByRows", gridByRows);
+            }
+            if (type.equals("SIDE_DRAWER") || type.equals("CUSTOM_MENU")) o.put("drawerAutoClose", autoClose);
+            if (type.equals("CUSTOM_MENU")) {
+                o.put("nodes", Node.jsonAll(nodes));
+                o.put("rootAsButton", rootAsButton);
+            }
             return o;
+        }
+
+        /** The drawer's {columns, rows}: one is the setting, the other follows from the button count. */
+        int[] grid() {
+            int n = Math.max(1, bindings.length);
+            switch (drawerLayout) {
+                case "HORIZONTAL": return new int[] {n, 1};
+                case "GRID":
+                    if (gridByRows) {
+                        int r = Math.max(1, Math.min(gridRows, n)), c = (n + r - 1) / r;
+                        return new int[] {c, (n + c - 1) / c};
+                    } else {
+                        int c = Math.max(1, Math.min(gridColumns, n));
+                        return new int[] {c, (n + c - 1) / c};
+                    }
+                default: return new int[] {1, n};
+            }
         }
 
         /** The radial menu's binding count: the sum of its parts' counts (the bindings array follows it). */

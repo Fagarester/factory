@@ -121,6 +121,8 @@ final class PadEditor extends FrameLayout {
     }
 
     private void cancel() {
+        select(null);
+        pads.editing = false;
         pads.apply(original);
         close();
     }
@@ -130,6 +132,8 @@ final class PadEditor extends FrameLayout {
         try {
             work.save();
             PadControls.choose(a, work.file);
+            select(null);
+            pads.editing = false;
             pads.apply(work);
             close();
         } catch (Exception e) {
@@ -383,16 +387,69 @@ final class PadEditor extends FrameLayout {
                 });
                 for (int i = 0; i < e.bindings.length; i++) bindingRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
                 break;
+            case "SIDE_DRAWER": {
+                String[] sides = {"0", "1", "2", "3"};
+                choice(Tr.t("Край экрана"), sideName(String.valueOf(e.drawerSide)), () -> pick(Tr.t("Край экрана"), sides, this::sideName, v -> {
+                    e.drawerSide = Integer.parseInt(v);
+                    changed(e);
+                    openPanel();
+                }));
+                choice(Tr.t("Раскладка"), layoutName(e.drawerLayout), () -> pick(Tr.t("Раскладка"), PadProfile.DRAWER_LAYOUTS,
+                        this::layoutName, v -> {
+                            e.drawerLayout = v;
+                            changed(e);
+                            openPanel();
+                        }));
+                if (e.drawerLayout.equals("GRID")) slider(Tr.t("Столбцов"), 1, 6, e.gridColumns, v -> {
+                    e.gridColumns = v;
+                    e.gridByRows = false;
+                    changed(e);
+                });
+                String[] counts = new String[12];
+                for (int k = 0; k < counts.length; k++) counts[k] = String.valueOf(k + 1);
+                choice(Tr.t("Кнопок"), String.valueOf(e.bindings.length), () -> pick(Tr.t("Кнопок"), counts, n -> n, n -> {
+                    int k = Integer.parseInt(n);
+                    String[] nb = java.util.Arrays.copyOf(e.bindings, k);
+                    for (int j = e.bindings.length; j < k; j++) nb[j] = PadBinding.NONE;
+                    e.bindings = nb;
+                    changed(e);
+                    openPanel();
+                }));
+                check(Tr.t("Закрывать после нажатия"), e.autoClose, v -> e.autoClose = v);
+                note(Tr.t("Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края."));
+                for (int i = 0; i < e.bindings.length; i++) bindingRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
+                break;
+            }
+            case "CUSTOM_MENU":
+                choice(Tr.t("Форма"), shapeName(e.shape), () -> pick(Tr.t("Форма"), PadProfile.SHAPES, this::shapeName, v -> {
+                    e.shape = v;
+                    changed(e);
+                }));
+                choice(Tr.t("Открытие"), triggerName(e.trigger), () -> pick(Tr.t("Открытие"), PadProfile.TRIGGERS, this::triggerName, t -> {
+                    e.trigger = t;
+                    changed(e);
+                    openPanel();
+                }));
+                check(Tr.t("Закрывать после нажатия"), e.autoClose, v -> e.autoClose = v);
+                if (e.trigger.equals("HOLD")) {
+                    check(Tr.t("Корень — тоже кнопка (касание — клавиша, удержание — меню)"), e.rootAsButton, v -> e.rootAsButton = v);
+                    if (e.rootAsButton) bindingRow(e, 0, Tr.t("Клавиша корня"));
+                }
+                nodeList(e, null, e.nodes);
+                break;
             default:
-                note(Tr.t("Этот вид элемента из Factory пока не работает в FNative: он сохраняется в профиле и виден в редакторе."));
                 break;
         }
-        if (e.type.equals("BUTTON") || e.type.equals("RADIAL_MENU") || e.type.equals("TRACKPAD")) {
+        if (e.type.equals("BUTTON") || e.type.equals("RADIAL_MENU") || e.type.equals("TRACKPAD") || e.type.equals("CUSTOM_MENU")) {
             text(Tr.t("Надпись (пусто — по клавишам)"), e.text, v -> {
                 e.text = v;
                 changed(e);
             });
-            choice(Tr.t("Значок"), e.iconId == 0 ? Tr.t("нет") : "№ " + e.iconId, () -> pickIcon(e));
+            choice(Tr.t("Значок"), e.iconId == 0 ? Tr.t("нет") : "№ " + e.iconId, () -> pickIcon(e.iconId, id -> {
+                e.iconId = id;
+                changed(e);
+                openPanel();
+            }));
             slider(Tr.t("Размер значка, %"), 30, 200, Math.round(e.iconScale * 100), v -> {
                 e.iconScale = v / 100f;
                 changed(e);
@@ -516,6 +573,97 @@ final class PadEditor extends FrameLayout {
         }
     }
 
+    // ---- the own menu's buttons: a list per level, a panel per button
+
+    private void nodeList(PadProfile.Element e, PadProfile.Node parent, List<PadProfile.Node> list) {
+        note(parent == null ? Tr.t("Кнопки меню (вылетают из корня):") : Tr.t("Вложенные кнопки (вылетают из этой):"));
+        for (PadProfile.Node n : list) {
+            String t = !n.text.isEmpty() ? n.text : n.binding.equals(PadBinding.NONE) ? Tr.t("(пусто)") : PadBinding.label(n.binding);
+            TextView row = chip(t + (n.children.isEmpty() ? "" : "  (" + n.children.size() + ")") + "  ▸", () -> openNode(e, n));
+            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            panel.addView(row);
+        }
+        panel.addView(chip("＋ " + Tr.t("Кнопка"), () -> {
+            PadProfile.Node n = new PadProfile.Node();
+            n.parent = parent;
+            int k = list.size();
+            double ang = Math.toRadians(-90 + (parent == null ? 90 : 0) + (k - 1) * 40);
+            float dist = parent == null ? 7 : 6;
+            n.dx = Math.round(Math.cos(ang) * dist * 2) / 2f;
+            n.dy = Math.round(Math.sin(ang) * dist * 2) / 2f;
+            n.size = parent == null ? 2.5f : 2.2f;
+            list.add(n);
+            changed(e);
+            openNode(e, n);
+        }));
+    }
+
+    private void openNode(PadProfile.Element e, PadProfile.Node n) {
+        startPanel(Tr.t("Кнопка меню"), true);
+        panel.addView(chip("← " + (n.parent == null ? Tr.t("К меню") : Tr.t("К родительской кнопке")), () -> {
+            if (n.parent == null) openPanel();
+            else openNode(e, n.parent);
+        }));
+        String b = n.binding;
+        choice(Tr.t("Клавиша"), b.equals(PadBinding.NONE) ? Tr.t("нет") : PadBinding.label(b) + "  (" + b + ")", () -> {
+            String[] vals = PadBinding.all().toArray(new String[0]);
+            pick(Tr.t("Клавиша"), vals, v -> v.equals(PadBinding.NONE) ? Tr.t("— нет —") : PadBinding.label(v) + "   " + v, v -> {
+                n.binding = v;
+                changed(e);
+                openNode(e, n);
+            });
+        });
+        text(Tr.t("Надпись (пусто — по клавише)"), n.text, v -> {
+            n.text = v;
+            changed(e);
+        });
+        choice(Tr.t("Значок"), n.iconId == 0 ? Tr.t("нет") : "№ " + n.iconId, () -> pickIcon(n.iconId, id -> {
+            n.iconId = id;
+            changed(e);
+            openNode(e, n);
+        }));
+        choice(Tr.t("Форма"), shapeName(n.shape), () -> pick(Tr.t("Форма"), PadProfile.SHAPES, this::shapeName, v -> {
+            n.shape = v;
+            changed(e);
+        }));
+        slider(Tr.t("Размер"), 10, 80, Math.round(n.size * 10), v -> {
+            n.size = v / 10f;
+            changed(e);
+        });
+        slider(Tr.t("Сдвиг вбок (−20…20)"), -40, 40, Math.round(n.dx * 2), v -> {
+            n.dx = v / 2f;
+            changed(e);
+        });
+        slider(Tr.t("Сдвиг вниз (−20…20)"), -40, 40, Math.round(n.dy * 2), v -> {
+            n.dy = v / 2f;
+            changed(e);
+        });
+        nodeList(e, n, n.children);
+        panel.addView(chip(Tr.t("Удалить кнопку"), () -> {
+            (n.parent == null ? e.nodes : n.parent.children).remove(n);
+            changed(e);
+            if (n.parent == null) openPanel();
+            else openNode(e, n.parent);
+        }));
+    }
+
+    private String sideName(String v) {
+        switch (v) {
+            case "1": return Tr.t("Справа");
+            case "2": return Tr.t("Сверху");
+            case "3": return Tr.t("Снизу");
+            default: return Tr.t("Слева");
+        }
+    }
+
+    private String layoutName(String v) {
+        switch (v) {
+            case "HORIZONTAL": return Tr.t("Строка");
+            case "GRID": return Tr.t("Сетка");
+            default: return Tr.t("Столбец");
+        }
+    }
+
     // ---- pickers
 
     private interface Got<T> {
@@ -546,15 +694,13 @@ final class PadEditor extends FrameLayout {
         });
     }
 
-    private void pickIcon(PadProfile.Element e) {
+    private void pickIcon(int current, Got<Integer> got) {
         String[] rows = new String[PadIcons.ROW_NAMES.length + 1];
         rows[0] = Tr.t("— без значка —");
         for (int i = 0; i < PadIcons.ROW_NAMES.length; i++) rows[i + 1] = Tr.t(PadIcons.ROW_NAMES[i]);
         new AlertDialog.Builder(a).setTitle(Tr.t("Значок")).setItems(rows, (d, i) -> {
             if (i == 0) {
-                e.iconId = 0;
-                changed(e);
-                openPanel();
+                got.got(0);
                 return;
             }
             List<Integer> ids = pads.icons.row(i - 1);
@@ -584,12 +730,10 @@ final class PadEditor extends FrameLayout {
                     cell = tv;
                 }
                 cell.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
-                cell.setBackgroundColor(id == e.iconId ? 0x66FF9F1C : 0x22000000);
+                cell.setBackgroundColor(id == current ? 0x66FF9F1C : 0x22000000);
                 cell.setOnClickListener(v -> {
-                    e.iconId = id;
-                    changed(e);
                     dlg.dismiss();
-                    openPanel();
+                    got.got(id);
                 });
                 android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
                 lp.width = PadIcons.isWide(id) ? size * 2 : size;
@@ -624,8 +768,8 @@ final class PadEditor extends FrameLayout {
             case "RANGE_BUTTON": return Tr.t("Ряд клавиш");
             case "SCROLL_WHEEL": return Tr.t("Колесо прокрутки");
             case "RADIAL_MENU": return Tr.t("Радиальное меню");
-            case "SIDE_DRAWER": return Tr.t("Боковая шторка (скоро)");
-            case "CUSTOM_MENU": return Tr.t("Своё меню (скоро)");
+            case "SIDE_DRAWER": return Tr.t("Шторка у края");
+            case "CUSTOM_MENU": return Tr.t("Своё меню");
             default: return t;
         }
     }

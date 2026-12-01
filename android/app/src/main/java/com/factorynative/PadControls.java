@@ -27,9 +27,8 @@ final class PadControls {
     private final Map<Integer, Integer> keys = new HashMap<>();
     private final Map<Integer, Integer> buttons = new HashMap<>();
     private View catcher;  // over everything while a radial menu is open: taps beside its view
-    private PadView openMenu;
+    private PadView openMenu, catcherMenu;  // the open menu; the one that took the catcher's finger
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
-    private long lastNote;
 
     PadControls(GameActivity a, FrameLayout parent, View anchor) {
         this.a = a;
@@ -72,12 +71,13 @@ final class PadControls {
         if (w == 0 || hh == 0) return;
         float u = Math.max(1, w / 100);
         for (PadView v : views) {
-            v.measure(u);
+            v.measure(u, w, hh);
+            float[] at = v.origin(w, hh);
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
             lp.width = Math.max(1, Math.round(v.halfW * 2));
             lp.height = Math.max(1, Math.round(v.halfH * 2));
-            lp.leftMargin = Math.round(v.e.x * w - v.halfW);
-            lp.topMargin = Math.round(v.e.y * hh - v.halfH);
+            lp.leftMargin = Math.round(at[0]);
+            lp.topMargin = Math.round(at[1]);
             lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
             v.setLayoutParams(lp);
             v.invalidate();
@@ -213,38 +213,47 @@ final class PadControls {
         a.moveCursorBy(dx, dy);
     }
 
-    void unsupported(PadProfile.Element e) {
-        long now = android.os.SystemClock.uptimeMillis();
-        if (now - lastNote < 3000) return;
-        lastNote = now;
-        android.widget.Toast.makeText(a, Tr.t("Этот элемент пока не работает в FNative: ") + e.type, android.widget.Toast.LENGTH_SHORT).show();
-    }
-
     // ---- a radial menu open: taps beside its view go to it (a tap on a button fires it, elsewhere closes it)
 
     void menuOpened(PadView v, boolean open) {
         if (open) {
-            if (openMenu != null && openMenu != v) openMenu.setOpen(false);
+            if (openMenu != null && openMenu != v) openMenu.closeMenu();
             openMenu = v;
             v.bringToFront();
             if (catcher == null) {
                 catcher = new View(a);
                 catcher.setOnTouchListener((cv, ev) -> {
-                    if (ev.getActionMasked() != MotionEvent.ACTION_DOWN || openMenu == null) return false;
+                    PadView m = catcherMenu != null ? catcherMenu : openMenu;
+                    if (m == null) return false;
                     int[] at = new int[2];
-                    openMenu.getLocationOnScreen(at);
+                    m.getLocationOnScreen(at);
                     float x = ev.getRawX() - at[0], y = ev.getRawY() - at[1];
-                    if (openMenu.hit(x, y)) return false;  // the menu's own button takes it
-                    boolean onButton = openMenu.sectorAt(x, y) >= 0;
-                    openMenu.outsideTap(x, y);
-                    return onButton;  // beside the menu: closed, and the touch goes on to what is under it
+                    switch (ev.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            if (m.hit(x, y)) return false;  // the menu's own button takes it
+                            // a button of the menu: taken; beside it: the menu closes, the touch goes on to what is under
+                            if (!m.outsideDown(x, y)) return false;
+                            catcherMenu = m;
+                            return true;
+                        case MotionEvent.ACTION_UP:
+                        case MotionEvent.ACTION_CANCEL:
+                            catcherMenu = null;
+                            m.outsideUp(x, y);
+                            return true;
+                        default:
+                            return true;
+                    }
                 });
             }
             if (catcher.getParent() == null) parent.addView(catcher, parent.indexOfChild(v),
                     new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         } else if (openMenu == v) {
             openMenu = null;
-            if (catcher != null && catcher.getParent() != null) parent.removeView(catcher);
+            // a finger the catcher holds keeps it until that finger is up (its up lets the menu's key go)
+            if (catcher != null && catcher.getParent() != null && catcherMenu == null) parent.removeView(catcher);
+            else if (catcher != null) catcher.post(() -> {
+                if (openMenu == null && catcherMenu == null && catcher.getParent() != null) parent.removeView(catcher);
+            });
         }
     }
 }

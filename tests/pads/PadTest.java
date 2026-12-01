@@ -48,6 +48,27 @@ public class PadTest {
                 if (src.has("style")) check(new JSONObject(q.json()).getJSONObject("style").similar(src.getJSONObject("style")) || styleSame(src.getJSONObject("style"), new JSONObject(q.json()).getJSONObject("style")), f.getFileName() + ": style kept");
             }
         }
+        // Factory's own menu and drawer (controls-5): their buttons and the drawer's grid
+        PadProfile five = PadProfile.parse(new String(Files.readAllBytes(dir.resolve("controls-5.icp")), "UTF-8"));
+        for (PadProfile.Element e : five.elements) {
+            if (e.type.equals("CUSTOM_MENU")) check(e.nodes.size() == 4 && e.nodes.get(0).binding.equals("KEY_T") && e.nodes.get(0).dx == -9,
+                    "own menu: 4 buttons, the first T at dx -9");
+            if (e.type.equals("SIDE_DRAWER")) check(e.drawerSide == PadProfile.SIDE_TOP && Arrays.equals(e.grid(), new int[] {4, 1}),
+                    "drawer: top edge, a row of 4");
+        }
+        PadProfile.Element g = PadProfile.Element.of("SIDE_DRAWER");
+        g.drawerLayout = "GRID";
+        g.gridColumns = 3;
+        g.bindings = new String[7];
+        check(Arrays.equals(g.grid(), new int[] {3, 3}), "drawer grid of 7 in 3 columns: 3 x 3");
+        PadProfile.Element m = PadProfile.Element.of("CUSTOM_MENU");
+        PadProfile.Node sub = new PadProfile.Node();
+        sub.binding = "KEY_X";
+        sub.parent = m.nodes.get(0);
+        m.nodes.get(0).children.add(sub);
+        PadProfile.Element m2 = PadProfile.Element.read(m.json());
+        check(m2.nodes.get(0).children.size() == 1 && m2.nodes.get(0).children.get(0).binding.equals("KEY_X")
+                && m2.nodes.get(0).children.get(0).parent == m2.nodes.get(0), "own menu: a nested button round trip");
         // a new element per type, its JSON round trip
         for (String t : PadProfile.TYPES) {
             PadProfile.Element e = PadProfile.Element.of(t);

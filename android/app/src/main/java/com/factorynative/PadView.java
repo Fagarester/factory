@@ -92,9 +92,13 @@ final class PadView extends View {
 
     // ---- size and place
 
-    /** The half sizes in pixels for the step u (as Factory's elements, times the scale). */
-    void measure(float u) {
+    /** The half sizes in pixels for the step u (as Factory's elements, times the scale); sw, sh: the screen. */
+    void measure(float u, int sw, int sh) {
         this.u = u;
+        if (e.type.equals("SIDE_DRAWER")) {
+            measureDrawer(sw, sh);
+            return;
+        }
         float w, h;
         switch (e.type) {
             case "D_PAD": w = h = 7; break;
@@ -113,8 +117,7 @@ final class PadView extends View {
                 }
                 if (!e.scrollStyle.equals("DIAL") && e.orientation != 1) { float t = w; w = h; h = t; }
                 break;
-            case "RADIAL_MENU":
-            case "SIDE_DRAWER": w = h = 3; break;
+            case "RADIAL_MENU": w = h = 3; break;
             default:  // BUTTON, CUSTOM_MENU
                 switch (e.shape) {
                     case "RECT":
@@ -130,7 +133,8 @@ final class PadView extends View {
     /** Whether the point (view coordinates) is on the element's shape (a round one is round to touch). */
     boolean hit(float x, float y) {
         if (x < 0 || y < 0 || x > getWidth() || y > getHeight()) return false;
-        boolean round = (e.type.equals("BUTTON") && e.shape.equals("CIRCLE")) || e.type.equals("STICK") || e.type.equals("RADIAL_MENU")
+        if (e.type.equals("SIDE_DRAWER")) return handleR.contains(x, y) || (drawerOpen && panelR.contains(x, y));
+        boolean round = ((e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) && e.shape.equals("CIRCLE")) || e.type.equals("STICK") || e.type.equals("RADIAL_MENU")
                 || (e.type.equals("SCROLL_WHEEL") && e.scrollStyle.equals("DIAL"));
         if (!round) return true;
         float dx = x - getWidth() / 2f, dy = y - getHeight() / 2f, rr = Math.min(getWidth(), getHeight()) / 2f;
@@ -224,9 +228,19 @@ final class PadView extends View {
                 }
                 break;
             }
-            default:  // a kind this app does not have yet: a tap shows it in the console
+            case "SIDE_DRAWER":
+                drawerCell = -1;
+                if (handleR.contains(x, y)) setDrawerOpen(!drawerOpen, true);
+                else if (drawerOpen) {
+                    drawerCell = cellAt(x, y);
+                    if (drawerCell >= 0) c.bind(e.binding(drawerCell), true);
+                }
+                break;
+            case "CUSTOM_MENU":
+                rootDown(t);
+                break;
+            default:
                 pressed = true;
-                c.unsupported(e);
                 break;
         }
         invalidate();
@@ -264,6 +278,15 @@ final class PadView extends View {
                     wheelMove(d);
                 } else if (e.scrollStyle.equals("DIAL")) {
                     dial(x, y);
+                }
+                break;
+            case "CUSTOM_MENU":
+                if (menuHoldOpened && !e.trigger.equals("TAP")) {
+                    PadProfile.Node n = nodeAt(x, y);
+                    if (n != hoverNode) {
+                        hoverNode = n;
+                        invalidate();
+                    }
                 }
                 break;
             case "RADIAL_MENU":
@@ -317,6 +340,16 @@ final class PadView extends View {
             case "RADIAL_MENU":
                 if (ok) radialUp(x, y, t);
                 break;
+            case "SIDE_DRAWER":
+                if (drawerCell >= 0) {
+                    c.bind(e.binding(drawerCell), false);
+                    if (e.autoClose) setDrawerOpen(false, true);
+                }
+                drawerCell = -1;
+                break;
+            case "CUSTOM_MENU":
+                rootUp(ok, t);
+                break;
             default:
                 pressed = false;
                 break;
@@ -332,6 +365,15 @@ final class PadView extends View {
         removeCallbacks(mouseLoop);
         if (e.type.equals("BUTTON") && (pressed || on)) c.binds(e.bindings, false);
         if (rangeDown) c.bind(rangeBinding, false);
+        if (drawerCell >= 0) c.bind(e.binding(drawerCell), false);
+        drawerCell = -1;
+        if (e.type.equals("SIDE_DRAWER")) setDrawerOpen(false, false);
+        if (e.type.equals("CUSTOM_MENU")) {
+            removeCallbacks(holdOpen);
+            if (outsideNode != null && !outsideNode.binding.equals(PadBinding.NONE)) c.bind(outsideNode.binding, false);
+            outsideNode = null;
+            closeAll(false);
+        }
         letGo();
         pressed = on = rangeDown = false;
         half = -1;
@@ -534,11 +576,41 @@ final class PadView extends View {
         return -1;
     }
 
-    /** A tap on the open menu outside the view (PadControls' catcher): fires the sector or closes. */
-    void outsideTap(float x, float y) {
+    /**
+     * A finger down beside the view while the menu is open (PadControls' catcher), view coordinates: true when the
+     * menu takes it (its move and up come to outsideUp), false: the menu closes and the touch goes on to the game.
+     */
+    boolean outsideDown(float x, float y) {
+        if (e.type.equals("CUSTOM_MENU")) {
+            PadProfile.Node n = nodeAt(x, y);
+            if (n == null) {
+                closeAll(true);
+                return false;
+            }
+            outsideNode = n;
+            pressedNode = n;
+            if (!n.binding.equals(PadBinding.NONE)) c.bind(n.binding, true);
+            if (!n.children.isEmpty()) setNodeOpen(n, !openNodes.contains(n));
+            invalidate();
+            return true;
+        }
         int s = sectorAt(x, y);
-        if (s >= 0 && !e.binding(s).equals(PadBinding.NONE)) fire(s);
-        else setOpen(false);
+        if (s >= 0 && !e.binding(s).equals(PadBinding.NONE)) {
+            fire(s);
+            return true;
+        }
+        setOpen(false);
+        return false;
+    }
+
+    void outsideUp(float x, float y) {
+        PadProfile.Node n = outsideNode;
+        outsideNode = null;
+        pressedNode = null;
+        if (n == null) return;
+        if (!n.binding.equals(PadBinding.NONE)) c.bind(n.binding, false);
+        if (e.autoClose && n.children.isEmpty()) closeAll(true);
+        invalidate();
     }
 
     private void fire(int s) {
@@ -560,6 +632,374 @@ final class PadView extends View {
         else if (e.trigger.equals("HYBRID")) {
             if (openedOnTouch && t - downTime >= HYBRID_TAP_MS) setOpen(false);  // a quick tap leaves it open
         } else setOpen(false);
+    }
+
+    // ---- the side drawer: a panel of buttons at a screen edge; closed, only its handle is on the screen
+
+    private final RectF panelR = new RectF(), handleR = new RectF();
+    private float dCell, dGap, dPad;
+    private int dCols = 1;
+    boolean drawerOpen;
+    private int drawerCell = -1;
+
+    private boolean edgeTopBottom() {
+        return e.drawerSide == PadProfile.SIDE_TOP || e.drawerSide == PadProfile.SIDE_BOTTOM;
+    }
+
+    private void measureDrawer(int sw, int sh) {
+        float s = e.scale;
+        int[] g = e.grid();
+        dCols = g[0];
+        int rows = g[1];
+        dGap = u * 0.5f * s;
+        dPad = u * 0.75f * s;
+        dCell = u * 5f * s;
+        boolean tb = edgeTopBottom();
+        float maxH = tb ? sh * 0.7f : sh - u * 2, maxW = tb ? sw - u * 2 : sw * 0.7f;  // the panel always fits
+        dCell = Math.min(dCell, (maxH - dPad * 2 - dGap * (rows - 1)) / rows);
+        dCell = Math.min(dCell, (maxW - dPad * 2 - dGap * (dCols - 1)) / dCols);
+        dCell = Math.max(dCell, u * 2);
+        float pw = dCols * dCell + (dCols - 1) * dGap + dPad * 2, ph = rows * dCell + (rows - 1) * dGap + dPad * 2;
+        float ht = u * 2.4f * s, hl = Math.max(u * 7 * s, u * 4);
+        float vw, vh;
+        if (tb) {
+            vw = Math.max(pw, hl);
+            vh = ph + ht;
+            boolean top = e.drawerSide == PadProfile.SIDE_TOP;
+            panelR.set((vw - pw) / 2, top ? 0 : ht, (vw + pw) / 2, top ? ph : ht + ph);
+            handleR.set((vw - hl) / 2, top ? ph : 0, (vw + hl) / 2, top ? ph + ht : ht);
+        } else {
+            vw = pw + ht;
+            vh = Math.max(ph, hl);
+            boolean left = e.drawerSide == PadProfile.SIDE_LEFT;
+            panelR.set(left ? 0 : ht, (vh - ph) / 2, left ? pw : ht + pw, (vh + ph) / 2);
+            handleR.set(left ? pw : 0, (vh - hl) / 2, left ? pw + ht : ht, (vh + hl) / 2);
+        }
+        halfW = vw / 2;
+        halfH = vh / 2;
+        setDrawerOpen(drawerOpen || c.editing, false);  // the editor shows the panel
+    }
+
+    /** Closes this view's open menu, radial or own (another menu opened). */
+    void closeMenu() {
+        if (e.type.equals("RADIAL_MENU")) setOpen(false);
+        else closeAll(true);
+    }
+
+    /** The drawer's top-left in the parent: at its edge, along it at the element's x (top, bottom) or y (sides). */
+    float[] origin(int sw, int sh) {
+        float vw = halfW * 2, vh = halfH * 2;
+        if (!e.type.equals("SIDE_DRAWER")) return new float[] {e.x * sw - halfW, e.y * sh - halfH};
+        switch (e.drawerSide) {
+            case PadProfile.SIDE_RIGHT: return new float[] {sw - vw, clamp(e.y * sh - halfH, u, sh - vh - u)};
+            case PadProfile.SIDE_TOP: return new float[] {clamp(e.x * sw - halfW, u, sw - vw - u), 0};
+            case PadProfile.SIDE_BOTTOM: return new float[] {clamp(e.x * sw - halfW, u, sw - vw - u), sh - vh};
+            default: return new float[] {0, clamp(e.y * sh - halfH, u, sh - vh - u)};
+        }
+    }
+
+    private static float clamp(float v, float lo, float hi) {
+        return Math.max(lo, Math.min(Math.max(lo, hi), v));
+    }
+
+    /** Opens (slides out) or closes (slides back past the edge) the drawer. */
+    void setDrawerOpen(boolean o, boolean animate) {
+        drawerOpen = o;
+        float pw = panelR.width(), ph = panelR.height(), tx = 0, ty = 0;
+        if (!o) switch (e.drawerSide) {
+            case PadProfile.SIDE_RIGHT: tx = pw; break;
+            case PadProfile.SIDE_TOP: ty = -ph; break;
+            case PadProfile.SIDE_BOTTOM: ty = ph; break;
+            default: tx = -pw; break;
+        }
+        animate().cancel();
+        if (animate) {
+            animate().translationX(tx).translationY(ty).setDuration(o ? 260 : 200)
+                    .setInterpolator(o ? new android.view.animation.DecelerateInterpolator(1.8f)
+                            : new android.view.animation.AccelerateInterpolator(1.4f)).start();
+        } else {
+            setTranslationX(tx);
+            setTranslationY(ty);
+        }
+    }
+
+    private int cellAt(float x, float y) {
+        float slop = dGap / 2;
+        for (int i = 0; i < e.bindings.length; i++) {
+            cellRect(i, r);
+            r.inset(-slop, -slop);
+            if (r.contains(x, y)) return i;
+        }
+        return -1;
+    }
+
+    private void cellRect(int i, RectF out) {
+        int col = e.drawerLayout.equals("HORIZONTAL") ? i : e.drawerLayout.equals("GRID") ? i % dCols : 0;
+        int row = e.drawerLayout.equals("HORIZONTAL") ? 0 : e.drawerLayout.equals("GRID") ? i / dCols : i;
+        float l = panelR.left + dPad + col * (dCell + dGap), t = panelR.top + dPad + row * (dCell + dGap);
+        out.set(l, t, l + dCell, t + dCell);
+    }
+
+    private void drawDrawer(Canvas cv, float sw) {
+        float rad = u * 0.9f * e.scale;
+        RectF pr = new RectF(panelR);
+        pr.inset(sw / 2, sw / 2);
+        fill(0xB0141414);
+        cv.drawRoundRect(pr, rad, rad, p);
+        stroke(outline());
+        cv.drawRoundRect(pr, rad, rad, p);
+        RectF cell = new RectF();
+        for (int i = 0; i < e.bindings.length; i++) {
+            cellRect(i, cell);
+            boolean down = i == drawerCell;
+            if (down) {
+                fill(outline());
+                cv.drawRoundRect(cell, rad * 0.7f, rad * 0.7f, p);
+            }
+            stroke(argb(st.outlineColor, st.outlineAlpha * 0.8f));
+            cv.drawRoundRect(cell, rad * 0.7f, rad * 0.7f, p);
+            String t = PadBinding.label(e.binding(i));
+            if (t.isEmpty()) continue;
+            fill(down ? DARK : content());
+            p.setTextSize(48);
+            p.setTextSize(Math.min(48 * (cell.width() - sw * 3) / Math.max(1, p.measureText(t)), dCell * 0.42f));
+            cv.drawText(t, cell.centerX(), cell.centerY() - (p.descent() + p.ascent()) / 2f, p);
+        }
+        // the handle, with a chevron to where the panel goes
+        float hr = Math.min(rad * 1.5f, Math.min(handleR.width(), handleR.height()) / 2);
+        fill(0xC0141414);
+        cv.drawRoundRect(handleR, hr, hr, p);
+        stroke(outline());
+        cv.drawRoundRect(handleR, hr, hr, p);
+        float cx = handleR.centerX(), cy = handleR.centerY(), a = Math.min(handleR.width(), handleR.height()) * 0.22f;
+        int dir;  // where the chevron points: 0 up 1 right 2 down 3 left
+        switch (e.drawerSide) {
+            case PadProfile.SIDE_RIGHT: dir = drawerOpen ? 1 : 3; break;
+            case PadProfile.SIDE_TOP: dir = drawerOpen ? 0 : 2; break;
+            case PadProfile.SIDE_BOTTOM: dir = drawerOpen ? 2 : 0; break;
+            default: dir = drawerOpen ? 3 : 1; break;
+        }
+        path.reset();
+        float[][] pts = {{-a, a / 2, 0, -a / 2, a, a / 2}, {-a / 2, -a, a / 2, 0, -a / 2, a}, {-a, -a / 2, 0, a / 2, a, -a / 2},
+            {a / 2, -a, -a / 2, 0, a / 2, a}};
+        float[] q = pts[dir];
+        path.moveTo(cx + q[0], cy + q[1]);
+        path.lineTo(cx + q[2], cy + q[3]);
+        path.lineTo(cx + q[4], cy + q[5]);
+        stroke(content());
+        p.setStrokeCap(Paint.Cap.ROUND);
+        cv.drawPath(path, p);
+        p.setStrokeCap(Paint.Cap.BUTT);
+    }
+
+    // ---- the own menu: the root button; its buttons fly out to where the editor put them, each may have its own
+
+    private final java.util.Set<PadProfile.Node> openNodes = new java.util.HashSet<>();
+    private final java.util.Map<PadProfile.Node, Float> progress = new java.util.HashMap<>();
+    private boolean rootOpen, menuHoldOpened, menuClosedNow, holdPending;
+    private PadProfile.Node hoverNode, pressedNode, outsideNode;
+    private long animAt;
+    private final Runnable holdOpen = new Runnable() {
+        @Override public void run() {
+            if (!holdPending) return;
+            holdPending = false;
+            setNodeOpen(null, true);
+            menuHoldOpened = true;
+        }
+    };
+    private final Runnable animate = new Runnable() {
+        @Override public void run() {
+            long now = android.os.SystemClock.uptimeMillis();
+            float step = Math.min(1f, (now - animAt) / 220f);
+            animAt = now;
+            boolean busy = false;
+            for (java.util.Map.Entry<PadProfile.Node, Float> en : progress.entrySet()) {
+                float target = shownNode(en.getKey()) ? 1f : 0f, v = en.getValue();
+                if (v == target) continue;
+                v = target > v ? Math.min(target, v + step) : Math.max(target, v - step);
+                en.setValue(v);
+                busy = true;
+            }
+            invalidate();
+            if (busy) postOnAnimation(this);
+        }
+    };
+
+    private float unit() {
+        return u * e.scale;
+    }
+
+    /** Whether the node is out: its parent (the root: null) is open. */
+    private boolean shownNode(PadProfile.Node n) {
+        return n.parent == null ? rootOpen : openNodes.contains(n.parent) && shownNode(n.parent);
+    }
+
+    private float prog(PadProfile.Node n) {
+        if (c.editing) return 1f;
+        Float v = progress.get(n);
+        return v != null ? v : 0f;
+    }
+
+    /** Opens or closes the node's buttons (null: the root's). */
+    void setNodeOpen(PadProfile.Node n, boolean o) {
+        if (n == null) {
+            rootOpen = o;
+            if (!o) openNodes.clear();
+        } else if (o) openNodes.add(n);
+        else openNodes.remove(n);
+        collect(e.nodes);
+        boolean any = rootOpen;
+        c.menuOpened(this, any);
+        animAt = android.os.SystemClock.uptimeMillis();
+        removeCallbacks(animate);
+        postOnAnimation(animate);
+    }
+
+    private void collect(java.util.List<PadProfile.Node> l) {
+        for (PadProfile.Node n : l) {
+            if (!progress.containsKey(n)) progress.put(n, 0f);
+            collect(n.children);
+        }
+    }
+
+    void closeAll(boolean animated) {
+        hoverNode = null;
+        if (!rootOpen && openNodes.isEmpty()) return;
+        setNodeOpen(null, false);
+        if (!animated) {
+            for (java.util.Map.Entry<PadProfile.Node, Float> en : progress.entrySet()) en.setValue(0f);
+            invalidate();
+        }
+    }
+
+    /** Where the node's centre is now (view coordinates): its parent's plus its place times the fly-out. */
+    private void centre(PadProfile.Node n, float[] out) {
+        if (n == null) {
+            out[0] = getWidth() / 2f;
+            out[1] = getHeight() / 2f;
+            return;
+        }
+        centre(n.parent, out);
+        float k = easeOutBack(prog(n));
+        out[0] += n.dx * unit() * k;
+        out[1] += n.dy * unit() * k;
+    }
+
+    private static float easeOutBack(float t) {
+        float c1 = 1.70158f, c3 = c1 + 1;
+        return 1 + c3 * (float) Math.pow(t - 1, 3) + c1 * (float) Math.pow(t - 1, 2);
+    }
+
+    private float nodeHalfW(PadProfile.Node n) {
+        return n.size * unit() * (n.shape.equals("RECT") || n.shape.equals("ROUND_RECT") ? 1.4f : 1f) * Math.min(1, prog(n));
+    }
+
+    private float nodeHalfH(PadProfile.Node n) {
+        return n.size * unit() * (n.shape.equals("RECT") || n.shape.equals("ROUND_RECT") ? 0.9f : 1f) * Math.min(1, prog(n));
+    }
+
+    /** The topmost shown node under the point (view coordinates), or null. */
+    PadProfile.Node nodeAt(float x, float y) {
+        java.util.List<PadProfile.Node> all = new java.util.ArrayList<>();
+        flat(e.nodes, all);
+        float[] cpt = new float[2];
+        for (int i = all.size() - 1; i >= 0; i--) {
+            PadProfile.Node n = all.get(i);
+            if (!c.editing && (!shownNode(n) || prog(n) < 0.5f)) continue;
+            centre(n, cpt);
+            float slop = u * 0.3f;
+            if (Math.abs(x - cpt[0]) <= nodeHalfW(n) + slop && Math.abs(y - cpt[1]) <= nodeHalfH(n) + slop) return n;
+        }
+        return null;
+    }
+
+    static void flat(java.util.List<PadProfile.Node> l, java.util.List<PadProfile.Node> out) {
+        for (PadProfile.Node n : l) {
+            out.add(n);
+            flat(n.children, out);
+        }
+    }
+
+    private void rootDown(long t) {
+        pressed = true;
+        menuHoldOpened = menuClosedNow = false;
+        hoverNode = null;
+        boolean rootKey = e.rootAsButton && e.trigger.equals("HOLD") && !e.binding(0).equals(PadBinding.NONE);
+        if (e.trigger.equals("TAP")) {
+            if (rootOpen) {
+                closeAll(true);
+                menuClosedNow = true;
+            } else setNodeOpen(null, true);
+        } else if (rootKey && !rootOpen) {
+            holdPending = true;  // a tap = the root's own key, a hold = the menu
+            postDelayed(holdOpen, 200);
+        } else if (rootOpen) {
+            closeAll(true);
+            menuClosedNow = true;
+        } else {
+            setNodeOpen(null, true);
+            menuHoldOpened = true;
+        }
+    }
+
+    private void rootUp(boolean ok, long t) {
+        pressed = false;
+        if (holdPending) {
+            holdPending = false;
+            removeCallbacks(holdOpen);
+            if (ok) c.tap(e.binding(0));
+            return;
+        }
+        if (!e.trigger.equals("TAP") && menuHoldOpened && !menuClosedNow) {
+            PadProfile.Node chosen = hoverNode;
+            hoverNode = null;
+            if (ok && chosen != null) {
+                c.tap(chosen.binding);
+                closeAll(true);
+            } else if (!(e.trigger.equals("HYBRID") && t - downTime < HYBRID_TAP_MS)) closeAll(true);
+        }
+        menuHoldOpened = false;
+    }
+
+    private void drawMenu(Canvas cv, float sw) {
+        java.util.List<PadProfile.Node> all = new java.util.ArrayList<>();
+        flat(e.nodes, all);
+        float[] a0 = new float[2], b0 = new float[2];
+        if (c.editing) {  // the threads between a button and its parent
+            stroke(argb(st.outlineColor, st.outlineAlpha * 0.6f));
+            p.setStrokeWidth(Math.max(2, u * 0.12f));
+            for (PadProfile.Node n : all) {
+                centre(n.parent, a0);
+                centre(n, b0);
+                cv.drawLine(a0[0], a0[1], b0[0], b0[1], p);
+            }
+            p.setStrokeWidth(sw);
+        }
+        for (PadProfile.Node n : all) {
+            float pr = prog(n);
+            if (pr <= 0.01f) continue;
+            centre(n, a0);
+            float hw = nodeHalfW(n), hh = nodeHalfH(n);
+            boolean down = n == pressedNode || n == hoverNode || openNodes.contains(n);
+            r.set(a0[0] - hw, a0[1] - hh, a0[0] + hw, a0[1] + hh);
+            int alpha = Math.round(Math.min(1, pr) * 255);
+            for (int pass = 0; pass < 2; pass++) {
+                if (pass == 0) {
+                    if (down) fill(outline());
+                    else fill(0x80141414);
+                } else stroke(outline());
+                p.setAlpha(Math.min(p.getAlpha(), alpha));
+                switch (n.shape) {
+                    case "CIRCLE": cv.drawCircle(a0[0], a0[1], Math.min(hw, hh), p); break;
+                    case "RECT": cv.drawRect(r, p); break;
+                    case "ROUND_RECT": cv.drawRoundRect(r, hh, hh, p); break;
+                    default: cv.drawRoundRect(r, u * 0.75f * e.scale, u * 0.75f * e.scale, p); break;
+                }
+            }
+            String t = !n.text.isEmpty() ? n.text : PadBinding.label(n.binding);
+            drawContent(cv, a0[0], a0[1], hw * 2 - sw * 2, hh * 2 - sw * 2, down ? DARK : content(), t, n.iconId,
+                    true, Math.max(0.3f, n.size / 3f) * e.scale, 1f);
+        }
     }
 
     // ---- drawing
@@ -605,12 +1045,12 @@ final class PadView extends View {
                 if (open) drawRadial(cv, sw);
                 drawButton(cv, sw, "CIRCLE", open || pressed);
                 break;
+            case "SIDE_DRAWER": drawDrawer(cv, sw); break;
+            case "CUSTOM_MENU":
+                drawMenu(cv, sw);
+                drawButton(cv, sw, e.shape, rootOpen || pressed);
+                break;
             default: drawButton(cv, sw, e.shape, pressed || on); break;
-        }
-        if (c.editing && !"BUTTON D_PAD STICK TRACKPAD RANGE_BUTTON SCROLL_WHEEL RADIAL_MENU".contains(e.type)) {
-            fill(0xFFFF5050);
-            p.setTextSize(u * 1.6f);
-            cv.drawText(Tr.t("скоро"), cx, h + u * 1.8f, p);
         }
     }
 
@@ -635,7 +1075,7 @@ final class PadView extends View {
                 sb.append(PadBinding.label(b));
             }
         }
-        return e.type.equals("BUTTON") ? sb.toString() : e.type.equals("RADIAL_MENU") ? "◎" : "";
+        return e.type.equals("BUTTON") ? sb.toString() : e.type.equals("RADIAL_MENU") ? "◎" : e.type.equals("CUSTOM_MENU") ? "☰" : "";
     }
 
     private void drawButton(Canvas cv, float sw, String shape, boolean down) {
@@ -675,10 +1115,14 @@ final class PadView extends View {
 
     /** The icon (a picture or a drawn sign) or the text, in a box w x h around (cx, cy). */
     private void drawContent(Canvas cv, float cx, float cy, float w, float h, int ink, String text) {
-        int id = e.iconId;
         boolean square = e.shape.equals("CIRCLE") || e.shape.equals("SQUARE") || !e.type.equals("BUTTON");
-        float margin = u * (square ? 1.3f : 0.7f) * e.scale;
-        float half = Math.max(1, (Math.min(w, h) - margin) * 0.5f * e.iconScale);
+        drawContent(cv, cx, cy, w, h, ink, text, e.iconId, square, e.scale, e.iconScale);
+    }
+
+    private void drawContent(Canvas cv, float cx, float cy, float w, float h, int ink, String text, int id, boolean square,
+            float scale, float iconScale) {
+        float margin = u * (square ? 1.3f : 0.7f) * scale;
+        float half = Math.max(1, (Math.min(w, h) - margin) * 0.5f * iconScale);
         if (id > 0 && PadIcons.isSign(id)) {
             drawSign(cv, id, cx, cy, half, ink);
             return;
@@ -704,7 +1148,7 @@ final class PadView extends View {
         fill(ink);
         p.setTextSize(48);
         float fit = 48 * Math.max(1, w - u * 0.6f) / Math.max(1, p.measureText(text));
-        p.setTextSize(Math.min(fit, u * 2f * e.scale));
+        p.setTextSize(Math.min(fit, u * 2f * scale));
         cv.drawText(text, cx, cy - (p.descent() + p.ascent()) / 2f, p);
     }
 
