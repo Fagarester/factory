@@ -66,7 +66,6 @@ final class PadEditor extends FrameLayout {
         tool(Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
         tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
         tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
-        tool(Tr.t("Стиль"), this::stylePanel);
         tool(Tr.t("Профиль ▾"), this::profileMenu);
         tool("⇅", () -> {
             barBottom = !barBottom;
@@ -515,6 +514,9 @@ final class PadEditor extends FrameLayout {
             });
         }
         if (e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) {
+            PadProfile.Style ps = PadProfile.Style.resolve(work.style, e.style);
+            colorRowA(Tr.t("Цвет надписи и значка"), ps.contentColor, ps.contentAlpha, c -> e.style.contentColor = c,
+                    v -> e.style.contentAlpha = v);
             header(Tr.t("Размер и видимость"));
             slider(Tr.t("Общий размер, %"), 25, 300, Math.round(e.scale * 100), v -> {
                 e.scale = v / 100f;
@@ -637,14 +639,11 @@ final class PadEditor extends FrameLayout {
         colorRowA(Tr.t("Заливка (прозрачная — нет заливки)"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
         check(Tr.t("Контур"), y.line, v -> y.line = v);
         if (y.line) {
-            segment(new String[] {"STYLE", "OWN"}, new String[] {Tr.t("Как в стиле профиля"), Tr.t("Свой цвет")},
-                    y.lineColor < 0 ? "STYLE" : "OWN", v -> {
-                        y.lineColor = v.equals("STYLE") ? -1 : 0xFFFFFF;
-                        changed(e);
-                    });
-            if (y.lineColor >= 0) {
-                colorRowA(Tr.t("Цвет контура"), y.lineColor, y.lineAlpha, c -> y.lineColor = c, v -> y.lineAlpha = v);
-            }
+            // a line of the profile's colour (lineColor -1, files before 0.228) shows that colour; a pick makes it its own
+            PadProfile.Style ps = PadProfile.Style.resolve(work.style, e.style);
+            int lc = y.lineColor >= 0 ? y.lineColor : ps.outlineColor;
+            float la = y.lineColor >= 0 ? y.lineAlpha : ps.outlineAlpha;
+            colorRowA(Tr.t("Цвет контура"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
         }
 
         header(Tr.t("При нажатии"));
@@ -823,33 +822,6 @@ final class PadEditor extends FrameLayout {
         for (PadView v : pads.views) v.invalidate();
     }
 
-    // ---- the style panel: the whole profile, or the selected element's own (empty fields: the profile's)
-
-    private void stylePanel() {
-        reopen = this::stylePanel;
-        boolean own = selected != null;
-        PadProfile.Style s = own ? selected.e.style : work.style;
-        PadProfile.Style eff = PadProfile.Style.resolve(work.style, own ? s : null);
-        startPanel(own ? Tr.t("Стиль элемента") : Tr.t("Стиль профиля"), false);
-        note(own ? Tr.t("Только для выбранного элемента. Сбросить — взять стиль профиля.")
-                : Tr.t("Для всех элементов. Чтобы менять один элемент — выбери его и нажми «Стиль»."));
-        check(Tr.t("Контур"), eff.showOutline, v -> { s.showOutline = v; redraw(); });
-        colorRowA(Tr.t("Цвет контура"), eff.outlineColor, eff.outlineAlpha, c -> s.outlineColor = c, v -> s.outlineAlpha = v);
-        colorRowA(Tr.t("Цвет надписи и значка"), eff.contentColor, eff.contentAlpha, c -> s.contentColor = c, v -> s.contentAlpha = v);
-        check(Tr.t("Значки в цвет надписи"), eff.iconFilter, v -> { s.iconFilter = v; redraw(); });
-        check(Tr.t("Значки чёрно-белые"), eff.iconGray, v -> { s.iconGray = v; redraw(); });
-        colorRow(Tr.t("Цвет подсветки"), eff.glowColor, c -> { s.glowColor = c; redraw(); });
-        slider(Tr.t("Подсветка, %"), 0, 100, Math.round(eff.glowStrength * 100), v -> { s.glowStrength = v / 100f; redraw(); });
-        if (!own) slider(Tr.t("Скорость курсора, %"), 25, 400, Math.round(work.cursorSpeed * 100), v -> work.cursorSpeed = v / 100f);
-        TextView reset = chip(own ? Tr.t("Сбросить к стилю профиля") : Tr.t("Сбросить стиль профиля"), () -> {
-            if (own) selected.e.style = new PadProfile.Style();
-            else work.style = new PadProfile.Style();
-            redraw();
-            stylePanel();
-        });
-        panel.addView(reset);
-    }
-
     private void redraw() {
         for (PadView v : pads.views) v.invalidate();
     }
@@ -857,7 +829,8 @@ final class PadEditor extends FrameLayout {
     // ---- profiles
 
     private void profileMenu() {
-        String[] items = {Tr.t("Выбрать другой"), Tr.t("Новый пустой"), Tr.t("Копия этого"), Tr.t("Переименовать"), Tr.t("Удалить этот")};
+        String[] items = {Tr.t("Выбрать другой"), Tr.t("Новый пустой"), Tr.t("Копия этого"), Tr.t("Переименовать"),
+            Tr.t("Скорость курсора"), Tr.t("Удалить этот")};
         new AlertDialog.Builder(a).setTitle(work.name).setItems(items, (d, i) -> {
             switch (i) {
                 case 0: {
@@ -887,6 +860,28 @@ final class PadEditor extends FrameLayout {
                         showInfo();
                     });
                     break;
+                case 4: {  // the trackpads', sticks' and mouse moves' speed of this profile
+                    LinearLayout box = new LinearLayout(a);
+                    box.setOrientation(LinearLayout.VERTICAL);
+                    box.setPadding(a.dp(20), a.dp(8), a.dp(20), 0);
+                    TextView t = new TextView(a);
+                    box.addView(t);
+                    SeekBar sb = new SeekBar(a);
+                    sb.setMax(375);  // 25 … 400 %
+                    sb.setProgress(Math.round(work.cursorSpeed * 100) - 25);
+                    t.setText(Tr.t("Скорость курсора, %: ") + (sb.getProgress() + 25));
+                    sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                        @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
+                            work.cursorSpeed = (v + 25) / 100f;
+                            t.setText(Tr.t("Скорость курсора, %: ") + (v + 25));
+                        }
+                        @Override public void onStartTrackingTouch(SeekBar s) {}
+                        @Override public void onStopTrackingTouch(SeekBar s) {}
+                    });
+                    box.addView(sb);
+                    new AlertDialog.Builder(a).setTitle(Tr.t("Скорость курсора")).setView(box).setPositiveButton("OK", null).show();
+                    break;
+                }
                 default:
                     new AlertDialog.Builder(a).setMessage(Tr.t("Удалить профиль «") + work.name + "»?")
                             .setPositiveButton(Tr.t("Удалить"), (d3, w) -> {
