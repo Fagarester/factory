@@ -85,9 +85,22 @@ final class PadIcons {
         if (id <= 0 || isSign(id) || missing.contains(id)) return null;
         Bitmap b = cache.get(id);
         if (b != null) return b;
-        b = load(id);
+        b = load(id, false);
         if (b == null) missing.add(id);
         else cache.put(id, b);
+        return b;
+    }
+
+    private final SparseArray<Bitmap> rawCache = new SparseArray<>();
+
+    /** The picture as the game has it (a one-colour interface icon not made white): for an icon without the filter. */
+    Bitmap raw(int id) {
+        if (id <= 0 || isSign(id) || missing.contains(id)) return null;
+        Bitmap b = rawCache.get(id);
+        if (b != null) return b;
+        b = load(id, true);
+        if (b == null) missing.add(id);
+        else rawCache.put(id, b);
         return b;
     }
 
@@ -96,7 +109,7 @@ final class PadIcons {
         return isSign(id) || get(id) != null;
     }
 
-    private Bitmap load(int id) {
+    private Bitmap load(int id, boolean raw) {
         try {
             if (id >= FIRST_LETTER && id < FIRST_LETTER + 26) return asset("pads/letters/" + (char) ('A' + id - FIRST_LETTER) + ".png");
             if (isWide(id)) return asset("pads/words/" + WORDS[id - FIRST_WORD] + ".png");
@@ -108,7 +121,7 @@ final class PadIcons {
             if (b == null) return null;
             int s = b.getHeight();
             if (b.getWidth() > s) b = Bitmap.createBitmap(b, 0, 0, s, s);  // the big mip level only (they lie to its right)
-            return e.colored ? b : whiten(b);
+            return e.colored || raw ? b : whiten(b);
         } catch (Throwable t) {
             return null;
         }

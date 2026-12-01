@@ -521,6 +521,11 @@ final class PadEditor extends FrameLayout {
                 changed(e);
                 openPanel();
             }));
+            if (e.iconId > 0 && !PadIcons.isSign(e.iconId)) {
+                // shown as it draws now: the own choice, else the old rule (coloured items as they are, the rest tinted)
+                boolean f = e.style.iconFilter != null ? e.style.iconFilter : !pads.icons.keepsColors(e.iconId);
+                check(Tr.t("Фильтр значка (в цвет надписи)"), f, v -> e.style.iconFilter = v);
+            }
             slider(Tr.t("Размер значка, %"), 30, 200, Math.round(e.iconScale * 100), v -> {
                 e.iconScale = v / 100f;
                 changed(e);
@@ -1013,15 +1018,16 @@ final class PadEditor extends FrameLayout {
     }
 
     private void pickIcon(int current, Got<Integer> got) {
-        String[] rows = new String[PadIcons.ROW_NAMES.length + 1];
+        // the rows of the game's icons and the letters (row 0, the drawn signs, is not offered: old ones still draw)
+        String[] rows = new String[PadIcons.ROW_NAMES.length];
         rows[0] = Tr.t("— без значка —");
-        for (int i = 0; i < PadIcons.ROW_NAMES.length; i++) rows[i + 1] = Tr.t(PadIcons.ROW_NAMES[i]);
+        for (int i = 1; i < PadIcons.ROW_NAMES.length; i++) rows[i] = Tr.t(PadIcons.ROW_NAMES[i]);
         new AlertDialog.Builder(a).setTitle(Tr.t("Значок")).setItems(rows, (d, i) -> {
             if (i == 0) {
                 got.got(0);
                 return;
             }
-            List<Integer> ids = pads.icons.row(i - 1);
+            List<Integer> ids = pads.icons.row(i);
             if (ids.isEmpty()) {
                 toast(Tr.t("Значков нет: игра не найдена"));
                 return;

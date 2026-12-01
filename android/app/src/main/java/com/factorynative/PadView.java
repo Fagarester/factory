@@ -1474,16 +1474,20 @@ final class PadView extends View {
             drawSign(cv, id, cx, cy, half, ink);
             return;
         }
-        Bitmap b = id > 0 ? c.icons.get(id) : null;
+        // the filter: the element's own choice (the icon in the text colour, or as the game has it), else as before
+        // 0.242 (a one-colour interface icon tinted, a coloured item icon as it is)
+        Boolean own = e.style.iconFilter;
+        boolean tintIt = own != null ? own : st.iconFilter && !c.icons.keepsColors(id);
+        Bitmap b = id <= 0 ? null : own != null && !own ? c.icons.raw(id) : c.icons.get(id);
         if (b != null) {
             float hw = half, hh = half;
             if (b.getWidth() > b.getHeight()) hh = half * b.getHeight() / b.getWidth();
             else if (b.getHeight() > b.getWidth()) hw = half * b.getWidth() / b.getHeight();
             p.setStyle(Paint.Style.FILL);
             p.setColor(0xFFFFFFFF);
-            if (ink == DARK && (st.iconFilter || st.iconGray)) p.setColorFilter(new android.graphics.PorterDuffColorFilter(DARK, android.graphics.PorterDuff.Mode.SRC_IN));
-            else if (st.iconGray) p.setColorFilter(gray());
-            else if (st.iconFilter && !c.icons.keepsColors(id)) p.setColorFilter(tint(ink));
+            if (ink == DARK && tintIt) p.setColorFilter(new android.graphics.PorterDuffColorFilter(DARK, android.graphics.PorterDuff.Mode.SRC_IN));
+            else if (own == null && st.iconGray) p.setColorFilter(gray());
+            else if (tintIt) p.setColorFilter(tint(ink));
             p.setAlpha(ink >>> 24);
             r.set(cx - hw, cy - hh, cx + hw, cy + hh);
             cv.drawBitmap(b, null, r, p);
