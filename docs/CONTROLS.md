@@ -14,7 +14,7 @@ GameActivity, unchanged. On: the keys of a layout, each run by its Lua code. Sin
 | Default keys | `assets/controls/keys/*.lua`: the standard column (Q, E, ПКМ, R, Alt, Shift, Ctrl) |
 | Layout | `CustomLayout.java`: `Download/FactorioNative/controls.json` (keys: id, label, x, y, w, h in dp, code; lib) |
 | Runtime | `CustomKeys.java`: the key views, touches → `__event`, `host` calls → the game, errors, console |
-| Editor | `ControlsEditor.java`: move, resize, add (templates), copy, delete, "Параметры" panel (label, ID, size and the code), library, test |
+| Editor | `ControlsEditor.java`: move, resize, add (templates), copy, delete, "Параметры" panel (label, ID, size and the code; "Справка" = the key's mechanic in the library, there "Доп. справка" = the API), library, test |
 | Code view | `CodeScroller.java`: scrolls both ways at once with a fling, two fingers zoom the text (7..28 sp, remembered) |
 
 ## Rules

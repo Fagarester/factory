@@ -46,6 +46,9 @@ final class ControlsEditor extends FrameLayout {
     private final EditText labelField, idField, widthField, heightField;
     private final ScrollView consoleScroll;
     private String codeFor;  // a key's ID, LIB for the library, null: closed
+    private String backTo;  // the library opened by a key's "Справка": that key (its unapplied text in draft)
+    private String[] draft;  // code, label, ID, width, height as typed
+    private TextView helpChip, moreHelpChip, backChip;
 
     private static final String LIB = "\u0000lib";
     private static final int GRID = 1;  // dp
@@ -126,7 +129,10 @@ final class ControlsEditor extends FrameLayout {
         tool(Tr.t("Параметры"), () -> { if (needSelected()) openCode(selected); });
         tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
         tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
-        tool(Tr.t("Библиотека"), () -> openCode(LIB));
+        tool(Tr.t("Библиотека"), () -> {
+            backTo = null;
+            openCode(LIB);
+        });
         tool(Tr.t("Проба"), () -> test(true));
         tool(Tr.t("Сброс"), this::reset);
         tool("⇅", () -> {
@@ -165,10 +171,14 @@ final class ControlsEditor extends FrameLayout {
         HorizontalScrollView codeBarScroll = new HorizontalScrollView(a);
         codeBarScroll.setHorizontalScrollBarEnabled(false);
         codeBarScroll.addView(codeBar);
+        // a key: Применить, Справка (its mechanic in the library); the library: ← К кнопке, Применить, Доп. справка (the API)
+        backChip = chip("← " + Tr.t("К кнопке"), this::backToKey);
+        codeBar.addView(backChip);
         codeBar.addView(chip(Tr.t("Применить"), this::applyCode));
-        codeBar.addView(chip(Tr.t("Механика"), this::showMechanic));
-        codeBar.addView(chip(Tr.t("Шаблон"), this::templateIntoCode));
-        codeBar.addView(chip(Tr.t("Справка"), this::help));
+        helpChip = chip(Tr.t("Справка"), this::showMechanic);
+        codeBar.addView(helpChip);
+        moreHelpChip = chip(Tr.t("Доп. справка"), this::help);
+        codeBar.addView(moreHelpChip);
         codeBar.addView(chip("✕", this::closeCode));
         titleRow.addView(codeBarScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f));
         codePanel.addView(titleRow);
@@ -357,6 +367,10 @@ final class ControlsEditor extends FrameLayout {
 
     /** Back: the code panel closes, testing ends, else the editor asks what to do with the changes. */
     void back() {
+        if (backTo != null && LIB.equals(codeFor)) {
+            backToKey();
+            return;
+        }
         if (codeFor != null) {
             closeCode();
             return;
@@ -600,8 +614,13 @@ final class ControlsEditor extends FrameLayout {
     // ---- the code panel
 
     private void openCode(String id) {
+        if (!LIB.equals(id)) backTo = null;
         codeFor = id;
-        if (LIB.equals(id)) {
+        boolean lib = LIB.equals(id);
+        helpChip.setVisibility(lib ? GONE : VISIBLE);
+        moreHelpChip.setVisibility(lib ? VISIBLE : GONE);
+        backChip.setVisibility(lib && backTo != null ? VISIBLE : GONE);
+        if (lib) {
             codeTitle.setText(Tr.t("Библиотека механик (mech.lua)"));
             code.setText(work.libCode(a));
             paramsBox.setVisibility(GONE);
@@ -627,6 +646,7 @@ final class ControlsEditor extends FrameLayout {
     private void closeCode() {
         if (codeFor == null) return;
         codeFor = null;
+        backTo = null;
         codePanel.setVisibility(GONE);
         ((InputMethodManager) a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(code.getWindowToken(), 0);
@@ -689,11 +709,17 @@ final class ControlsEditor extends FrameLayout {
         }
     }
 
-    /** From a key's code to the mechanic it calls (mech.xxx) in the library. */
+    /**
+     * "Справка" of a key: the library at the mechanic its code calls (mech.xxx), or at its top for own code; the key's
+     * unapplied text is kept for "← К кнопке".
+     */
     private void showMechanic() {
         if (codeFor == null || LIB.equals(codeFor)) return;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("mech\\.([A-Za-z_]+)").matcher(code.getText());
         String fn = m.find() ? m.group(1) : null;
+        draft = new String[] {code.getText().toString(), labelField.getText().toString(), idField.getText().toString(),
+                widthField.getText().toString(), heightField.getText().toString()};
+        backTo = codeFor;
         openCode(LIB);
         if (fn == null) return;
         int at = code.getText().toString().indexOf("function mech." + fn + "(");
@@ -714,14 +740,22 @@ final class ControlsEditor extends FrameLayout {
         });
     }
 
-    private void templateIntoCode() {
-        if (codeFor == null || LIB.equals(codeFor)) return;
-        String[] names = new String[TEMPLATES.length];
-        for (int i = 0; i < names.length; i++) names[i] = Tr.t(TEMPLATES[i][0]);
-        new android.app.AlertDialog.Builder(a)
-                .setTitle(Tr.t("Заменить код шаблоном"))
-                .setItems(names, (d, i) -> code.setText(TEMPLATES[i][2]))
-                .show();
+    /** From the library back to the key whose "Справка" opened it, with what was typed there. */
+    private void backToKey() {
+        String id = backTo;
+        if (id == null || work.find(id) == null) {
+            closeCode();
+            return;
+        }
+        String[] d = draft;
+        openCode(id);
+        if (d == null) return;
+        code.setText(d[0]);
+        labelField.setText(d[1]);
+        idField.setText(d[2]);
+        widthField.setText(d[3]);
+        heightField.setText(d[4]);
+        draft = null;
     }
 
     private void help() {
