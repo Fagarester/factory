@@ -291,6 +291,7 @@ final class PadEditor extends FrameLayout {
 
     private void openPanel() {
         if (selected == null) return;
+        reopen = this::openPanel;
         PadProfile.Element e = selected.e;
         startPanel(typeName(e.type), true);
         choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.TYPES, this::typeName, t -> {
@@ -313,7 +314,7 @@ final class PadEditor extends FrameLayout {
                     e.shape = s;
                     changed(e);
                 }));
-                for (int i = 0; i < 4; i++) bindingRow(e, i, (i == 0 ? Tr.t("Клавиша") : Tr.t("и вместе с ней")) + " " + (i + 1));
+                hotkeys(e);
                 check(Tr.t("Залипание (касание — нажать, ещё касание — отпустить)"), e.toggle, v -> e.toggle = v);
                 check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
                 break;
@@ -474,6 +475,7 @@ final class PadEditor extends FrameLayout {
     // ---- the style panel: the whole profile, or the selected element's own (empty fields: the profile's)
 
     private void stylePanel() {
+        reopen = this::stylePanel;
         boolean own = selected != null;
         PadProfile.Style s = own ? selected.e.style : work.style;
         PadProfile.Style eff = PadProfile.Style.resolve(work.style, own ? s : null);
@@ -599,6 +601,7 @@ final class PadEditor extends FrameLayout {
     }
 
     private void openNode(PadProfile.Element e, PadProfile.Node n) {
+        reopen = () -> openNode(e, n);
         startPanel(Tr.t("Кнопка меню"), true);
         panel.addView(chip("← " + (n.parent == null ? Tr.t("К меню") : Tr.t("К родительской кнопке")), () -> {
             if (n.parent == null) openPanel();
@@ -673,7 +676,65 @@ final class PadEditor extends FrameLayout {
     private void pick(String title, String[] values, java.util.function.Function<String, String> name, Got<String> got) {
         String[] names = new String[values.length];
         for (int i = 0; i < names.length; i++) names[i] = name.apply(values[i]);
-        new AlertDialog.Builder(a).setTitle(title).setItems(names, (d, i) -> got.got(values[i])).show();
+        new AlertDialog.Builder(a).setTitle(title).setItems(names, (d, i) -> {
+            got.got(values[i]);
+            if (reopen != null && panelScroll.getVisibility() == VISIBLE) reopen.run();
+        }).show();
+    }
+
+    /** Makes the panel shown now again (after a pick its rows show the new values). */
+    private Runnable reopen;
+
+    /**
+     * A button's hot keys, pressed together: a row per key (its name, "Выбрать", the bin) and "＋ Горячая клавиша".
+     * The file keeps Factory's four places: the keys first, NONE after them.
+     */
+    private void hotkeys(PadProfile.Element e) {
+        panel.addView(title(Tr.t("Горячие клавиши (нажимаются вместе)")));
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (String b : e.bindings) if (!b.equals(PadBinding.NONE)) keys.add(b);
+        if (keys.isEmpty()) note(Tr.t("Нет клавиш: кнопка ничего не нажимает."));
+        for (int i = 0; i < keys.size(); i++) {
+            final int at = i;
+            LinearLayout row = new LinearLayout(a);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = new TextView(a);
+            name.setText(PadBinding.label(keys.get(i)) + "  (" + keys.get(i) + ")");
+            name.setTextSize(14);
+            name.setTextColor(Color.WHITE);
+            row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(chip(Tr.t("Выбрать"), () -> pickBinding(Tr.t("Горячая клавиша"), v -> {
+                keys.set(at, v);
+                setHotkeys(e, keys);
+            })));
+            TextView bin = chip("🗑", () -> {
+                keys.remove(at);
+                setHotkeys(e, keys);
+                openPanel();
+            });
+            bin.setContentDescription(Tr.t("Удалить"));
+            row.addView(bin);
+            panel.addView(row);
+        }
+        if (keys.size() < 4) panel.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), v -> {
+            keys.add(v);
+            setHotkeys(e, keys);
+        })));
+    }
+
+    private void setHotkeys(PadProfile.Element e, java.util.List<String> keys) {
+        String[] b = new String[Math.max(4, keys.size())];
+        java.util.Arrays.fill(b, PadBinding.NONE);
+        for (int i = 0; i < keys.size(); i++) b[i] = keys.get(i);
+        e.bindings = b;
+        changed(e);
+    }
+
+    /** The list of keys and mouse actions (no "none": a key is removed with the bin). */
+    private void pickBinding(String title, Got<String> got) {
+        java.util.List<String> all = PadBinding.all();
+        all.remove(PadBinding.NONE);
+        pick(title, all.toArray(new String[0]), v -> PadBinding.label(v) + "   " + v, got);
     }
 
     private void bindingRow(PadProfile.Element e, int i, String title) {
