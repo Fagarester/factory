@@ -74,12 +74,26 @@ final class CustomLayout {
         File f = file();
         if (f.isFile()) {
             try {
-                return parse(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"));
+                CustomLayout l = parse(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"));
+                l.fullDefaultCode(c);
+                return l;
             } catch (Exception e) {
                 AppLog.i("controls.json unreadable, the default layout: " + e);
             }
         }
         return defaults(c);
+    }
+
+    /**
+     * 0.209–0.211 saved the default keys as one library call (return mech.tap_hold{...}); since 0.212 they carry
+     * their whole mechanic. A default key whose code is still that call, untouched (assets controls/old-short), gets
+     * the full code; a changed one stays.
+     */
+    private void fullDefaultCode(Context c) {
+        for (Spec s : keys) {
+            String old = asset(c, "old-short/" + s.id + ".lua");
+            if (!old.isEmpty() && old.trim().equals(s.code.trim())) s.code = asset(c, "keys/" + s.id + ".lua");
+        }
     }
 
     static CustomLayout parse(String text) throws org.json.JSONException {

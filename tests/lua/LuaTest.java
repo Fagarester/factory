@@ -94,6 +94,23 @@ public class LuaTest {
                     + "  if x - x0 > dp(40) then press(\"f\") else press(\"g\") end\nend\n"},
             {"bad", "return mech.nothing()"},
         };
+        // the editor's templates (full code, assets controls/templates): each loads, the simple ones press their keys
+        String[] tpl = {"key", "tap_hold", "toggle", "chord", "mouse", "wheel", "macro", "own"};
+        for (int i = 0; i < tpl.length; i++) {
+            String id = "t_" + tpl[i];
+            extra.put(id, read(A + "templates/" + tpl[i] + ".lua"));
+            rect.put(id, new double[] {200 + i * 60, 200, 56, 42});
+            off.put(id, new double[] {0, 0});
+            chk(Lua.call(s, "__load", id, 0, 0, 0));
+        }
+        tap("t_key"); expect("template key", "g+ g-");
+        tap("t_tap_hold"); expect("template tap_hold", "q+ q-");
+        tap("t_toggle"); tap("t_toggle"); expect("template toggle", "w+ w-");
+        tap("t_chord"); expect("template chord", "ctrl+ z+ z- ctrl-");
+        tap("t_mouse"); expect("template mouse", "mouse:left+ mouse:left-");
+        tap("t_wheel"); expect("template wheel", "r+ r-");
+        tap("t_macro"); fire(); expect("template macro", "e+ e- e+ e-");
+        tap("t_own"); expect("template own", "g+ g-");
         for (int i = 0; i < more.length; i++) {
             extra.put(more[i][0], more[i][1]);
             rect.put(more[i][0], new double[] {200 + i * 60, 10, 56, 42});

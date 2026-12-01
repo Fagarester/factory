@@ -53,26 +53,16 @@ final class ControlsEditor extends FrameLayout {
     private static final String LIB = "\u0000lib";
     private static final int GRID = 1;  // dp
 
+    /** The new key's templates: name, label, file in assets controls/templates (full code, no library calls). */
     static final String[][] TEMPLATES = {
-        // name, label, code
-        {"Клавиша (держать)", "G", "-- Держит клавишу, пока палец на кнопке.\nreturn mech.key(\"g\")\n"},
-        {"Касание / удержание", "Q", "-- Касание — одна клавиша, удержание или свайп вправо — другая.\n"
-                + "return mech.tap_hold{tap = \"q\", hold = \"enter\", mark = \"Enter\"}\n"},
-        {"Залипание", "W", "-- Касание нажимает клавишу, следующее отпускает (например, бег без пальца).\nreturn mech.toggle(\"w\")\n"},
-        {"Сочетание", "Ctrl+Z", "-- Сочетание клавиш одним касанием.\nreturn mech.chord(\"ctrl\", \"z\")\n"},
-        {"Кнопка мыши", "ЛКМ", "-- Кнопка мыши держится, пока палец на кнопке: \"left\", \"right\" или \"middle\".\nreturn mech.mouse(\"left\")\n"},
-        {"Колесо", "R", "-- Касание — клавиша, удержание или ведение вверх/вниз — колесо мыши.\nreturn mech.r_wheel{tap = \"r\"}\n"},
-        {"Макрос", "M", "-- Шаги по очереди: строка — клавиша, число — пауза в мс, таблица — сочетание.\n"
-                + "return mech.macro{\"e\", 150, \"e\"}\n"},
-        {"Свой код", "F", "-- Свой код: функции вызываются при касании.\n"
-                + "-- self — эта кнопка, x и y — палец в пикселях экрана, ok — палец поднят (не отмена).\n"
-                + "-- Что можно звать — «Справка».\n\n"
-                + "local x0\n\n"
-                + "function down(self, x, y)\n  self:paint(true)\n  x0 = x\nend\n\n"
-                + "function move(self, x, y)\n  -- кнопка едет за пальцем вправо\n  self:move(math.max(0, x - x0), 0)\nend\n\n"
-                + "function up(self, x, y, ok)\n  self:paint(false)\n  self:back()\n"
-                + "  if not ok then return end\n"
-                + "  if x - x0 > dp(40) then press(\"f\") else press(\"g\") end  -- свайп — F, касание — G\nend\n"},
+        {"Клавиша (держать)", "G", "key"},
+        {"Касание / удержание", "Q", "tap_hold"},
+        {"Залипание", "W", "toggle"},
+        {"Сочетание", "Ctrl+Z", "chord"},
+        {"Кнопка мыши", "ЛКМ", "mouse"},
+        {"Колесо", "R", "wheel"},
+        {"Макрос", "M", "macro"},
+        {"Свой код", "F", "own"},
     };
 
     ControlsEditor(GameActivity a, CustomKeys keys) {
@@ -572,7 +562,7 @@ final class ControlsEditor extends FrameLayout {
                     s.label = TEMPLATES[i][1];
                     s.id = work.freeId(s.label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "").isEmpty() ? "key"
                             : s.label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", ""));
-                    s.code = TEMPLATES[i][2];
+                    s.code = CustomLayout.asset(a, "templates/" + TEMPLATES[i][2] + ".lua");
                     float density = a.getResources().getDisplayMetrics().density;
                     s.w = 56;
                     s.h = 42;
@@ -710,13 +700,17 @@ final class ControlsEditor extends FrameLayout {
     }
 
     /**
-     * "Справка" of a key: the library at the mechanic its code calls (mech.xxx), or at its top for own code; the key's
-     * unapplied text is kept for "← К кнопке".
+     * "Справка" of a key: the library at the mechanic its code calls (mech.xxx), the key's unapplied text kept for
+     * "← К кнопке"; a key with its whole mechanic in its code (the default ones): the list of what it may call.
      */
     private void showMechanic() {
         if (codeFor == null || LIB.equals(codeFor)) return;
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("mech\\.([A-Za-z_]+)").matcher(code.getText());
         String fn = m.find() ? m.group(1) : null;
+        if (fn == null) {  // the key's whole mechanic is in its own code: the list of what it may call
+            help();
+            return;
+        }
         draft = new String[] {code.getText().toString(), labelField.getText().toString(), idField.getText().toString(),
                 widthField.getText().toString(), heightField.getText().toString()};
         backTo = codeFor;
