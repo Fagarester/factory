@@ -386,11 +386,16 @@ final class PadView extends View {
         if ((v.alpha > 0 || v.alpha2 > 0) && !gradient) {
             fill(argb(v.color, v.alpha));
             int c1 = argb(v.color, v.alpha), c2 = argb(v.color2, v.alpha2);
-            if (c1 != c2) {  // round the centre: colour 1 at the top, colour 2 at the bottom, and back (no seam)
-                android.graphics.SweepGradient g = new android.graphics.SweepGradient(getWidth() / 2f, getHeight() / 2f,
-                        new int[] {c1, c2, c1}, null);
-                turn.setRotate(v.rot - 90, getWidth() / 2f, getHeight() / 2f);
-                g.setLocalMatrix(turn);
+            if (c1 != c2) {  // from the centre (colour 1) out to the edge (colour 2): rings stretched to the form
+                float sq = (float) Math.sqrt(v.aspect), hw = e.look.base * u * e.scale * sq * v.scale,
+                        hh = e.look.base * u * e.scale / sq * v.scale;
+                android.graphics.RadialGradient g = new android.graphics.RadialGradient(0, 0, 1, c1, c2,
+                        android.graphics.Shader.TileMode.CLAMP);
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setScale(Math.max(1, hw), Math.max(1, hh));
+                m.postRotate(v.rot);
+                m.postTranslate(getWidth() / 2f, getHeight() / 2f);
+                g.setLocalMatrix(m);
                 p.setColor(0xFFFFFFFF);
                 p.setShader(g);
             }

@@ -629,8 +629,8 @@ final class PadEditor extends FrameLayout {
             changed(e);
         });
         if (y.fillGrad) {
-            colorRowA(Tr.t("Цвет 1"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
-            colorRowA(Tr.t("Цвет 2"), y.color2, y.alpha2, c -> y.color2 = c, v -> y.alpha2 = v);
+            colorRowA(Tr.t("Центр"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
+            colorRowA(Tr.t("Край"), y.color2, y.alpha2, c -> y.color2 = c, v -> y.alpha2 = v);
         } else colorRowA(Tr.t("Цвет заливки"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
         check(Tr.t("Контур"), y.line, v -> y.line = v);
         if (y.line) {
