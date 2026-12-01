@@ -40,8 +40,6 @@ final class PadEditor extends FrameLayout {
     private float downX, downY, startX, startY;
     private boolean moved;
 
-    private static final int[] PALETTE = {0xFFFFFF, 0xBDBDBD, 0x616161, 0x000000, 0xFF9F1C, 0xFFD54F, 0xE53935, 0x43A047,
-        0x1E88E5, 0x8E24AA, 0x00ACC1, 0x6D4C41};
 
     PadEditor(GameActivity a, PadControls pads) {
         super(a);
@@ -275,6 +273,7 @@ final class PadEditor extends FrameLayout {
     }
 
     private String panelTitle;
+    private int panelTab;  // a button's panel: 0 "Общая", 1 "Слои"
     private PadView testView;
     private final Runnable testUp = () -> {
         if (testView != null) testView.setTest(false);
@@ -283,18 +282,38 @@ final class PadEditor extends FrameLayout {
 
     private void startPanel(String title, boolean element) {
         panelIsElement = element;
-        int keep = title.equals(panelTitle) && panelBox.getVisibility() == VISIBLE ? panelScroll.getScrollY() : 0;
-        panelTitle = title;
+        String key = title + (element ? "/" + panelTab : "");  // another tab: from the top
+        int keep = key.equals(panelTitle) && panelBox.getVisibility() == VISIBLE ? panelScroll.getScrollY() : 0;
+        panelTitle = key;
         panel.removeAllViews();
         panelScroll.post(() -> panelScroll.scrollTo(0, keep));
         LinearLayout head = headBox;
         head.removeAllViews();
         TextView t = new TextView(a);
         t.setText(title);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setTextSize(15);
         t.setTextColor(Color.WHITE);
         head.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         if (element && selected != null && (selected.e.type.equals("BUTTON") || selected.e.type.equals("CUSTOM_MENU"))) {
+            // the panel's tabs: "Общая" (what the button does, its text, icon, size) and "Слои" (its look)
+            String[] tabNames = {Tr.t("Общая"), Tr.t("Слои")};
+            for (int k = 0; k < 2; k++) {
+                final int tab = k;
+                TextView c = chip(tabNames[k], () -> {
+                    panelTab = tab;
+                    openPanel();
+                });
+                if (k == panelTab) {
+                    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                    g.setColor(0xE0FF9F1C);
+                    g.setCornerRadius(a.dp(6f));
+                    c.setBackground(g);
+                    c.setTextColor(0xFF1E1E1E);
+                }
+                head.addView(c);
+            }
             TextView test = chip(Tr.t("Тест"), () -> { });
             test.setOnClickListener(null);
             final PadView tv = selected;
@@ -336,6 +355,11 @@ final class PadEditor extends FrameLayout {
         reopen = this::openPanel;
         PadProfile.Element e = selected.e;
         startPanel(typeName(e.type), true);
+        boolean looks = e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU");
+        if (looks && panelTab == 1) {
+            lookSection(e);
+            return;
+        }
         choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.TYPES, this::typeName, t -> {
             if (t.equals(e.type)) return;
             PadProfile.Element n = PadProfile.Element.of(t);
@@ -491,7 +515,7 @@ final class PadEditor extends FrameLayout {
             });
         }
         if (e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) {
-            header(Tr.t("Общее"));
+            header(Tr.t("Размер и видимость"));
             slider(Tr.t("Общий размер, %"), 25, 300, Math.round(e.scale * 100), v -> {
                 e.scale = v / 100f;
                 changed(e);
@@ -501,7 +525,6 @@ final class PadEditor extends FrameLayout {
                 e.opacity = v / 100f;
                 selected.setAlpha(e.opacity);
             });
-            lookSection(e);
             return;  // size and visibility are in the form section
         }
         sizeAndVisibility(e);
@@ -532,7 +555,6 @@ final class PadEditor extends FrameLayout {
 
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
-        header(Tr.t("Слои"));
         if (layerTab >= l.layers.size()) layerTab = l.layers.size() - 1;
         // the tabs: the button, layer 1, 2 … (under it, 1 nearest; ◆ = a pressed look of another), "+" a new layer
         LinearLayout tabs = new LinearLayout(a);
@@ -612,14 +634,7 @@ final class PadEditor extends FrameLayout {
         });
 
         header(Tr.t("Цвет"));
-        colorRow(Tr.t("Заливка"), y.color, c -> {
-            y.color = c;
-            changed(e);
-        });
-        slider(Tr.t("Заливка, % (0 — нет)"), 0, 100, Math.round(y.alpha * 100), v -> {
-            y.alpha = v / 100f;
-            changed(e);
-        });
+        colorRowA(Tr.t("Заливка (прозрачная — нет заливки)"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
         check(Tr.t("Контур"), y.line, v -> y.line = v);
         if (y.line) {
             segment(new String[] {"STYLE", "OWN"}, new String[] {Tr.t("Как в стиле профиля"), Tr.t("Свой цвет")},
@@ -628,14 +643,7 @@ final class PadEditor extends FrameLayout {
                         changed(e);
                     });
             if (y.lineColor >= 0) {
-                colorRow(Tr.t("Цвет контура"), y.lineColor, c -> {
-                    y.lineColor = c;
-                    changed(e);
-                });
-                slider(Tr.t("Контур, %"), 0, 100, Math.round(y.lineAlpha * 100), v -> {
-                    y.lineAlpha = v / 100f;
-                    changed(e);
-                });
+                colorRowA(Tr.t("Цвет контура"), y.lineColor, y.lineAlpha, c -> y.lineColor = c, v -> y.lineAlpha = v);
             }
         }
 
@@ -826,10 +834,8 @@ final class PadEditor extends FrameLayout {
         note(own ? Tr.t("Только для выбранного элемента. Сбросить — взять стиль профиля.")
                 : Tr.t("Для всех элементов. Чтобы менять один элемент — выбери его и нажми «Стиль»."));
         check(Tr.t("Контур"), eff.showOutline, v -> { s.showOutline = v; redraw(); });
-        colorRow(Tr.t("Цвет контура"), eff.outlineColor, c -> { s.outlineColor = c; redraw(); });
-        slider(Tr.t("Контур, %"), 0, 100, Math.round(eff.outlineAlpha * 100), v -> { s.outlineAlpha = v / 100f; redraw(); });
-        colorRow(Tr.t("Цвет надписи и значка"), eff.contentColor, c -> { s.contentColor = c; redraw(); });
-        slider(Tr.t("Надпись, %"), 0, 100, Math.round(eff.contentAlpha * 100), v -> { s.contentAlpha = v / 100f; redraw(); });
+        colorRowA(Tr.t("Цвет контура"), eff.outlineColor, eff.outlineAlpha, c -> s.outlineColor = c, v -> s.outlineAlpha = v);
+        colorRowA(Tr.t("Цвет надписи и значка"), eff.contentColor, eff.contentAlpha, c -> s.contentColor = c, v -> s.contentAlpha = v);
         check(Tr.t("Значки в цвет надписи"), eff.iconFilter, v -> { s.iconFilter = v; redraw(); });
         check(Tr.t("Значки чёрно-белые"), eff.iconGray, v -> { s.iconGray = v; redraw(); });
         colorRow(Tr.t("Цвет подсветки"), eff.glowColor, c -> { s.glowColor = c; redraw(); });
@@ -1312,39 +1318,41 @@ final class PadEditor extends FrameLayout {
         panel.addView(e);
     }
 
-    /** A row of colour swatches and the colour's hex code. */
-    private void colorRow(String name, int value, Got<Integer> got) {
-        TextView t = title(name + ": #" + String.format("%06X", value & 0xFFFFFF));
-        panel.addView(t);
-        android.widget.GridLayout row = new android.widget.GridLayout(a);
-        row.setColumnCount(6);
-        for (int c : PALETTE) {
-            View sw = new View(a);
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(0xFF000000 | c);
-            g.setCornerRadius(a.dp(4f));
-            g.setStroke(a.dp(c == (value & 0xFFFFFF) ? 3 : 1), c == (value & 0xFFFFFF) ? 0xFFFF9F1C : 0xFF757575);
-            sw.setBackground(g);
-            sw.setOnClickListener(v -> {
-                got.got(c);
-                if (reopen != null) reopen.run();
-            });
-            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
-            lp.width = a.dp(40);
-            lp.height = a.dp(30);
-            lp.setMargins(a.dp(2), a.dp(2), a.dp(2), a.dp(2));
-            row.addView(sw, lp);
-        }
+    /** A colour: its name and a swatch; a tap opens the picker (PadColor), the element follows it at once. */
+    private void colorRow(String name, int rgb, Got<Integer> got) {
+        colorPick(name, 0xFF000000 | rgb, false, argb -> got.got(argb & 0xFFFFFF));
+    }
+
+    /** A colour with its transparency (alpha 0..1), both chosen in the picker. */
+    private void colorRowA(String name, int rgb, float alpha, Got<Integer> gotRgb, Got<Float> gotAlpha) {
+        int argb = (Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24) | (rgb & 0xFFFFFF);
+        colorPick(name, argb, true, c -> {
+            gotAlpha.got(((c >>> 24) & 0xFF) / 255f);
+            gotRgb.got(c & 0xFFFFFF);
+        });
+    }
+
+    private void colorPick(String name, int argb, boolean alpha, Got<Integer> got) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, a.dp(4), 0, a.dp(4));
+        TextView t = new TextView(a);
+        t.setText(name);
+        t.setTextSize(13);
+        t.setTextColor(0xFFE0E0E0);
+        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        PadColor.Swatch sw = new PadColor.Swatch(a, argb);
+        row.addView(sw, new LinearLayout.LayoutParams(a.dp(56), a.dp(32)));
+        View.OnClickListener open = v -> PadColor.show(a, name, sw.argb, alpha, c -> {
+            sw.argb = c;
+            sw.invalidate();
+            got.got(c);
+            if (selected != null) changed(selected.e);
+            else redraw();
+        });
+        row.setOnClickListener(open);
+        sw.setOnClickListener(open);
         panel.addView(row);
-        TextView hex = chip(Tr.t("Свой цвет (#RRGGBB)"), () -> ask(name, String.format("%06X", value & 0xFFFFFF), s -> {
-            try {
-                got.got(Integer.parseInt(s.replace("#", "").trim(), 16) & 0xFFFFFF);
-                if (reopen != null) reopen.run();
-            } catch (NumberFormatException ex) {
-                toast(Tr.t("Нужен код вида FF9F1C"));
-            }
-        }));
-        panel.addView(hex);
     }
 
     private void ask(String title, String value, Got<String> got) {
