@@ -63,9 +63,9 @@ final class PadEditor extends FrameLayout {
         info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
         top.addView(info);
         tool("＋ " + Tr.t("Элемент"), this::add);
-        tool(Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
-        tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
-        tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
+        iconTool("⚙", Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
+        iconTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
+        iconTool("🗑", Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
         tool(Tr.t("Профиль ▾"), this::profileMenu);
         tool("⇅", () -> {
             barBottom = !barBottom;
@@ -1140,6 +1140,19 @@ final class PadEditor extends FrameLayout {
 
     private void tool(String text, Runnable r) {
         bar.addView(chip(text, r));
+    }
+
+    /** A tool shown as a sign; its name for the screen reader and as a hint on a long press. */
+    private void iconTool(String sign, String name, Runnable r) {
+        TextView t = chip(sign, r);
+        t.setTextSize(18);
+        t.setMinWidth(a.dp(44));
+        t.setContentDescription(name);
+        t.setOnLongClickListener(v -> {
+            toast(name);
+            return true;
+        });
+        bar.addView(t);
     }
 
     private TextView chip(String text, Runnable r) {
