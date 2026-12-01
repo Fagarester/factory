@@ -851,75 +851,94 @@ final class PadEditor extends FrameLayout {
 
     // ---- profiles
 
+    /**
+     * The profiles: a row each — its name (a tap: this profile; a long press: a new name), ⧉ a copy, the bin; "＋" at
+     * the bottom right makes a new empty one. The one in the editor is lit.
+     */
     private void profileMenu() {
-        String[] items = {Tr.t("Выбрать другой"), Tr.t("Новый пустой"), Tr.t("Копия этого"), Tr.t("Переименовать"),
-            Tr.t("Скорость курсора"), Tr.t("Удалить этот")};
-        PadDialog.list(a, work.name, items, -1, i -> {
-            switch (i) {
-                case 0: {
-                    List<PadProfile> list = PadProfile.list();
-                    String[] names = new String[list.size()];
-                    for (int k = 0; k < names.length; k++) names[k] = list.get(k).name;
-                    int cur = -1;
-                    for (int k = 0; k < names.length; k++) if (list.get(k).file.equals(work.file)) cur = k;
-                    PadDialog.list(a, Tr.t("Профиль"), names, cur, k -> switchTo(list.get(k)));
-                    break;
-                }
-                case 1: {
-                    PadProfile p = new PadProfile();
-                    p.name = Tr.t("Новый профиль");
-                    p.file = PadProfile.freeFile();
-                    saveNew(p);
-                    break;
-                }
-                case 2: {
-                    PadProfile p = work.copy();
-                    p.name = work.name + " " + Tr.t("(копия)");
-                    p.file = PadProfile.freeFile();
-                    saveNew(p);
-                    break;
-                }
-                case 3:
-                    ask(Tr.t("Имя профиля"), work.name, n -> {
-                        if (!n.trim().isEmpty()) work.name = n.trim();
-                        showInfo();
-                    });
-                    break;
-                case 4: {  // the trackpads', sticks' and mouse moves' speed of this profile
-                    LinearLayout box = new LinearLayout(a);
-                    box.setOrientation(LinearLayout.VERTICAL);
-                    box.setPadding(a.dp(20), a.dp(8), a.dp(20), 0);
-                    TextView t = new TextView(a);
-                    box.addView(t);
-                    SeekBar sb = new SeekBar(a);
-                    sb.setMax(375);  // 25 … 400 %
-                    sb.setProgress(Math.round(work.cursorSpeed * 100) - 25);
-                    t.setText(Tr.t("Скорость курсора, %: ") + (sb.getProgress() + 25));
-                    sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                        @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
-                            work.cursorSpeed = (v + 25) / 100f;
-                            t.setText(Tr.t("Скорость курсора, %: ") + (v + 25));
+        PadDialog w = new PadDialog(a, Tr.t("Профили"));
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
+            LinearLayout list = new LinearLayout(a);
+            list.setOrientation(LinearLayout.VERTICAL);
+            list.setBackground(PadLook.page(a));
+            list.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+            for (PadProfile p : PadProfile.list()) {
+                LinearLayout row = new LinearLayout(a);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                boolean current = p.file.equals(work.file);
+                TextView name = chip(current ? work.name : p.name, () -> {
+                    if (!current) switchTo(p);
+                    w.dismiss();
+                });
+                name.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                PadLook.choice(a, name, current);
+                name.setOnLongClickListener(v -> {  // a new name
+                    PadDialog.ask(a, Tr.t("Имя профиля"), current ? work.name : p.name, n -> {
+                        if (n.trim().isEmpty()) return;
+                        if (current) {
+                            work.name = n.trim();
+                            showInfo();
+                        } else {
+                            p.name = n.trim();
+                            try {
+                                p.save();
+                            } catch (Exception e) {
+                                toast(Tr.t("Не записано: ") + e.getMessage());
+                            }
                         }
-                        @Override public void onStartTrackingTouch(SeekBar s) {}
-                        @Override public void onStopTrackingTouch(SeekBar s) {}
+                        fill[0].run();
                     });
-                    box.addView(sb);
-                    new PadDialog(a, Tr.t("Скорость курсора")).content(box).button("OK", null).show();
-                    break;
-                }
-                default:
-                    PadDialog.confirm(a, Tr.t("Удалить профиль «") + work.name + "»?", Tr.t("Удалить"), () -> {
-                        if (!new java.io.File(PadProfile.dir(), work.file).delete()) toast(Tr.t("Не удалён"));
-                        List<PadProfile> rest = PadProfile.list();
-                        if (rest.isEmpty()) {
-                            PadProfile.installBundled(a);
-                            rest = PadProfile.list();
-                        }
-                        if (!rest.isEmpty()) switchTo(rest.get(0));
-                    });
-                    break;
+                    return true;
+                });
+                LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, a.dp(40), 1f);
+                np.setMargins(a.dp(2), a.dp(2), a.dp(2), a.dp(2));
+                row.addView(name, np);
+                TextView copy = chip("⧉", () -> {
+                    PadProfile c = (current ? work : p).copy();
+                    c.name = c.name + " " + Tr.t("(копия)");
+                    c.file = PadProfile.freeFile();
+                    c.userModified = true;
+                    try {
+                        c.save();
+                    } catch (Exception e) {
+                        toast(Tr.t("Не записано: ") + e.getMessage());
+                    }
+                    fill[0].run();
+                });
+                copy.setContentDescription(Tr.t("Копия"));
+                row.addView(copy, square());
+                TextView bin = binChip(() -> PadDialog.confirm(a, Tr.t("Удалить профиль «") + p.name + "»?", Tr.t("Удалить"), () -> {
+                    if (!new java.io.File(PadProfile.dir(), p.file).delete()) toast(Tr.t("Не удалён"));
+                    List<PadProfile> rest = PadProfile.list();
+                    if (rest.isEmpty()) {  // never none: the bundled one comes back
+                        PadProfile.installBundled(a);
+                        rest = PadProfile.list();
+                    }
+                    if (current && !rest.isEmpty()) switchTo(rest.get(0));
+                    fill[0].run();
+                }));
+                row.addView(bin, square());
+                list.addView(row);
             }
+            w.content(list);
+            PadLook.rows(a, list);
+        };
+        fill[0].run();
+        w.button("＋", () -> {  // a new empty profile, open in the editor
+            PadProfile n = new PadProfile();
+            n.name = Tr.t("Новый профиль");
+            n.file = PadProfile.freeFile();
+            saveNew(n);
         });
+        w.show();
+    }
+
+    /** A square tool beside a row (copy, bin). */
+    private LinearLayout.LayoutParams square() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(a.dp(44), a.dp(40));
+        lp.setMargins(a.dp(2), a.dp(2), a.dp(2), a.dp(2));
+        return lp;
     }
 
     /** The profile p in the editor (the current one's changes are dropped). */
