@@ -413,6 +413,7 @@ final class PadView extends View {
         PadProfile.Look l = e.look;
         float t = (android.os.SystemClock.uptimeMillis() - born) / 1000f, k = pressK;
         boolean anim = false;
+        float topScale = -1;  // the button layer's size as drawn now: its text and icon go with it
         for (int i = l.layers.size() - 1; i >= 0; i--) {
             if (l.target(i)) continue;
             PadProfile.Layer y = l.layers.get(i);
@@ -425,6 +426,7 @@ final class PadView extends View {
                 v = morph(state(y, 0, t, false), state(to, 1, t, false), k);
             } else v = state(y, k, t, true);
             drawState(cv, v, k, m < 0 || m >= l.layers.size());
+            if (i == 0) topScale = v.scale;
         }
         if (marked && !st.showOutline) {  // the editor: a line-less button still shows its place
             V v = state(l.top(), 0, t, false);
@@ -438,8 +440,12 @@ final class PadView extends View {
         PadProfile.Layer tp = l.top();
         boolean dark = k > 0.5f && tp.morph < 0 && tp.pressAlpha > 0.5f && !tp.fx.startsWith("GRADIENT")
                 && (((tp.pressColor >> 16) & 0xFF) * 299 + ((tp.pressColor >> 8) & 0xFF) * 587 + (tp.pressColor & 0xFF) * 114) / 1000 > 140;
+        float grow = topScale > 0 && rest.scale > 0 ? topScale / rest.scale : 1f;
+        cv.save();
+        cv.scale(grow, grow, cx, cy);  // a press, a morph or a pulse that changes the button's size changes its content too
         drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : content(), label(), e.iconId,
                 Math.abs(rest.aspect - 1) < 0.2f, e.scale, e.iconScale);
+        cv.restore();
         if (anim && isShown()) postInvalidateOnAnimation();  // an idle animation: the next frame
     }
 
