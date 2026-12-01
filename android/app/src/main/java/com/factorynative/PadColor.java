@@ -100,7 +100,21 @@ final class PadColor {
         hex.setSingleLine(true);
         hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         hex.setHint("#RRGGBB");
-        box.addView(hex);
+        // the code and, right of it, "Копировать" (to the clipboard, only on a tap)
+        LinearLayout hexRow = new LinearLayout(a);
+        hexRow.setGravity(Gravity.CENTER_VERTICAL);
+        hexRow.addView(hex, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.Button copy = new android.widget.Button(a);
+        copy.setAllCaps(false);
+        copy.setText(Tr.t("Копировать"));
+        copy.setOnClickListener(v -> {
+            String code = String.format("#%06X", now[0] & 0xFFFFFF);
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText(Tr.t("Цвет"), code));
+            android.widget.Toast.makeText(a, Tr.t("Скопировано: ") + code, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        hexRow.addView(copy);
+        box.addView(hexRow);
         boolean[] typing = {false};
         refresh[0] = () -> {
             int rgb = hslToRgb(st[0], st[1], st[2]);
