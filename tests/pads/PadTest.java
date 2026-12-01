@@ -74,52 +74,38 @@ public class PadTest {
         PadProfile.Element m2 = PadProfile.Element.read(m.json());
         check(m2.nodes.get(0).children.size() == 1 && m2.nodes.get(0).children.get(0).binding.equals("KEY_X")
                 && m2.nodes.get(0).children.get(0).parent == m2.nodes.get(0), "own menu: a nested button round trip");
-        // the look: an old shape gives the same size; layers with forms, morph and animation survive a round trip
+        // the look: two states (rest, pressed); old shapes and older looks read into them
         PadProfile.Element rect = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"shape\":\"RECT\"}"));
-        float sq = (float) Math.sqrt(rect.look.top().aspect);
+        float sq = (float) Math.sqrt(rect.look.rest.aspect);
         check(Math.abs(rect.look.base * sq - 4) < 1e-3 && Math.abs(rect.look.base / sq - 2) < 1e-3, "old RECT = 4 x 2 steps");
+        check(rect.look.pressed.alpha == 1f && rect.look.pressed.color == 0xFFFFFF && rect.look.rest.alpha == 0,
+                "a new look: pressed = filled white (as a press looked)");
         PadProfile.Element lk = PadProfile.Element.of("BUTTON");
-        lk.look.top().rotation = 45;
-        lk.look.top().neon = true;
-        lk.look.top().neonColor = 0xFF00FF;
-        PadProfile.Layer y1 = PadProfile.Layer.copy(), y2 = PadProfile.Layer.copy();
-        y1.press = 0.3f;
-        y2.corner = 1;
-        y2.anim = "WAVE";
-        y2.fx = "BLOOM";
-        lk.look.layers.add(y1);
-        lk.look.layers.add(y2);
-        lk.look.top().morph = 2;
+        lk.look.rest.rotation = 45;
+        lk.look.pressed.corner = 1;
+        lk.look.pressed.neon = true;
+        lk.look.pressed.fx = "BLOOM";
+        lk.look.morphMs = 300;
         PadProfile.Element lk2 = PadProfile.Element.read(lk.json());
-        check(lk2.look.layers.size() == 3 && lk2.look.top().rotation == 45 && lk2.look.top().neonColor == 0xFF00FF
-                && Math.abs(lk2.look.layers.get(1).press - 0.3f) < 1e-6 && lk2.look.layers.get(2).corner == 1
-                && lk2.look.layers.get(2).anim.equals("WAVE") && lk2.look.top().morph == 2, "look: 3 layers, morph, animation round trip");
-        check(lk2.look.target(2) && !lk2.look.target(1) && !lk2.look.target(0), "layer 2 is the button's pressed look (◆)");
-        lk.look.top().aspect = 2;
-        lk.look.top().corner = 1;
+        check(lk2.look.rest.rotation == 45 && lk2.look.pressed.corner == 1 && lk2.look.pressed.neon && !lk2.look.rest.neon
+                && lk2.look.pressed.fx.equals("BLOOM") && lk2.look.morphMs == 300, "two states round trip");
+        lk.look.rest.aspect = 2;
+        lk.look.rest.corner = 1;
         check(lk.json().getString("shape").equals("ROUND_RECT"), "a wide round button is written as Factory's ROUND_RECT");
         PadProfile.Element old = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"form\":\"CIRCLE\",\"corner\":0}}"));
-        check(old.look.top().corner == 1f && old.json().getString("shape").equals("CIRCLE"), "0.219 circle = a square rounded all the way");
+        check(old.look.rest.corner == 1f && old.json().getString("shape").equals("CIRCLE"), "0.219 circle = a square rounded all the way");
         PadProfile.Element circ = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"shape\":\"CIRCLE\"}"));
-        check(circ.look.top().corner == 1f && circ.json().getString("shape").equals("CIRCLE"), "Factory's circle stays a circle");
-        PadProfile.Element v219 = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"corner\":0.4,\"under\":true,"
-                + "\"underPress\":0.85,\"underScale\":1.2,\"bottom\":{\"neon\":true}}}"));
-        PadProfile.Layer u1 = v219.look.layers.size() == 2 ? v219.look.layers.get(1) : null;
-        check(u1 != null && Math.abs(u1.press + 0.15f) < 1e-6 && u1.scale == 1.2f && u1.neon && Math.abs(u1.corner - 0.4f) < 1e-6
-                && !u1.line && v219.look.top().alpha == 0, "0.219 under-copy = layer 1 with the button's form");
-        PadProfile.Element v221 = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"aspect\":2,\"top\":{\"fx\":\"BLOOM\"},"
-                + "\"layers\":[{\"scale\":1.3,\"press\":0.5}]}}"));
-        check(v221.look.layers.size() == 2 && v221.look.top().aspect == 2 && v221.look.top().fx.equals("BLOOM")
-                && v221.look.layers.get(1).scale == 1.3f && v221.look.layers.get(1).aspect == 2, "0.221 layers read with the button's form");
-        PadProfile.Element v222 = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"lineColor\":16711680},"
-                + "{\"scale\":1.2}]}}"));
-        check(v222.look.top().pressAlpha == 1f && v222.look.top().pressColor == 0xFFFFFF && v222.look.layers.get(1).pressAlpha == 0
-                && v222.look.top().lineColor == 0xFF0000, "0.222 button: white press fill (not its red line), copies none");
-        PadProfile.Element pc = PadProfile.Element.of("BUTTON");
-        pc.look.top().pressColor = 0x00FF00;
-        pc.look.top().pressAlpha = 0.5f;
-        PadProfile.Element pc2 = PadProfile.Element.read(pc.json());
-        check(pc2.look.top().pressColor == 0x00FF00 && pc2.look.top().pressAlpha == 0.5f, "press colour round trip");
+        check(circ.look.rest.corner == 1f && circ.json().getString("shape").equals("CIRCLE"), "Factory's circle stays a circle");
+        // 0.222-0.231: the button's press size, press colour and neon only while pressed become the pressed state
+        PadProfile.Element v222 = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"lineColor\":16711680,"
+                + "\"press\":-0.4,\"pressColor\":255,\"pressAlpha\":0.8,\"neon\":true,\"neonPress\":true},{\"scale\":1.2}]}}"));
+        PadProfile.Layer pr = v222.look.pressed, rs = v222.look.rest;
+        check(Math.abs(pr.scale - 0.6f) < 1e-6 && pr.color == 0x0000FF && Math.abs(pr.alpha - 0.8f) < 1e-6 && pr.neon && !rs.neon
+                && rs.lineColor == 0xFF0000 && pr.lineColor == 0xFF0000, "0.222 press size, colour, neon → the pressed state");
+        // a morph into layer 2 → that layer is the pressed state
+        PadProfile.Element mo = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"morph\":2},"
+                + "{\"scale\":1.2},{\"corner\":0,\"rotation\":45}]}}"));
+        check(mo.look.pressed.rotation == 45 && mo.look.pressed.corner == 0, "a 0.222 morph target → the pressed state");
         // a new element per type, its JSON round trip
         for (String t : PadProfile.TYPES) {
             PadProfile.Element e = PadProfile.Element.of(t);

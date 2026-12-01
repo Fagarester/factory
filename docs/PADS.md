@@ -21,17 +21,17 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 | Editor | `PadEditor.java`: a button's panel has two tabs in its fixed head, "Общая" and "Слои"; move (1 % grid), add, copy, delete, element panel, style panel, own-menu buttons, profiles (choose, new, copy, rename, delete) |
 | Bundled profile | `assets/pads/profiles/controls-1.icp` ("control") → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update; controls-2…5 of 0.216–0.220 are removed unless saved) |
 
-## Look of a button (0.219–0.222)
+## Look of a button (0.219–0.232)
 
 `PadProfile.Look` (JSON "look", buttons and own-menu roots): `base` (half size in steps; old shapes: CIRCLE 3, SQUARE
-2.5, RECT / ROUND_RECT 4 x 2), `morphMs`, and the layers `all` (0 = the button, 1.. copies under it, 1 nearest). Each
-`Layer`: form (corner 0..1 — 1 is a circle or a capsule, rotation, aspect, scale), fill (colour, alpha), line (style's
-or own colour), press (size change −1..1) or `morph` = the index of the layer it flows into while pressed (that one,
-marked ◆, is only a pressed look), neon (colour, size, only while pressed — fades in with the press, over/under), effect
-(bloom = light inside the shape from its centre, added over the fill; linear or radial gradient = the fill; two different ones cross-fade in a morph), idle animation (PULSE, BREATHE, SPIN,
-FLICKER, WAVE; speed, amount — only an animated button redraws every frame). Older looks (0.219 form/under, 0.221
-top/layers) are read into this. "shape" is still written (the nearest of the four) for Factory. The touch follows the
-button's layer at rest (Region of the path, 8 % bigger). The editor's "Тест" in the fixed panel head shows the press.
+2.5, RECT / ROUND_RECT 4 x 2), `morphMs` and two states `states` = [rest, pressed] — the editor's tabs "До нажатия" /
+"При нажатии", set alike. Each state (`Layer`): form (corner 0..1 — 1 is a circle or a capsule, rotation, aspect,
+size), fill (colour with alpha), line (own colour; -1 = the profile style's, files before 0.228), neon (colour, size,
+over/under), effect (bloom = light inside from the centre; linear or radial gradient = the fill). A press flows from
+rest into pressed (form, colours, glow mix; two different effects cross-fade); the text and icon follow the size.
+Older looks (0.219 form/under, 0.221 top/layers, 0.222–0.231 layers with press size/colour, neon only while pressed,
+morph) are read into the two states; extra copies under the button are dropped. "shape" is still written (the
+nearest of the four) for Factory. The touch follows the rest state (Region of the path, 8 % bigger).
 
 ## Rules
 

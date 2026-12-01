@@ -275,9 +275,14 @@ final class PadEditor extends FrameLayout {
     private int panelTab;  // a button's panel: 0 "Общая", 1 "Слои"
     private PadView testView;
     private final Runnable testUp = () -> {
-        if (testView != null) testView.setTest(false);
+        if (testView != null) testView.setTest(testView == selected && tabPressed());  // back to what the tab shows
         testView = null;
     };
+
+    /** Whether the panel shows the pressed state ("Слои" → "При нажатии"). */
+    private boolean tabPressed() {
+        return panelTab == 1 && layerTab == 1;
+    }
 
     private void startPanel(String title, boolean element) {
         panelIsElement = element;
@@ -355,6 +360,7 @@ final class PadEditor extends FrameLayout {
         PadProfile.Element e = selected.e;
         startPanel(typeName(e.type), true);
         boolean looks = e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU");
+        if (looks) selected.setTest(tabPressed());  // "При нажатии" shows the button pressed
         if (looks && panelTab == 1) {
             lookSection(e);
             return;
@@ -544,79 +550,20 @@ final class PadEditor extends FrameLayout {
         });
     }
 
-    // ---- the look of a button (PadProfile.Look): layer tabs; each layer its form, colours, press, glow, animation
+    // ---- the look of a button (PadProfile.Look): two state tabs, "До нажатия" and "При нажатии", set alike
 
-    /** Which layer the look part of the panel sets: 0 the button, 1.. the layers under it. */
+    /** The state the "Слои" tab sets: 0 at rest, 1 pressed. */
     private int layerTab;
-
-    private static final int[] LAYER_COLORS = {0xFF4FC3F7, 0xFFBA68C8, 0xFF81C784, 0xFFFFB74D, 0xFFF06292, 0xFF90A4AE};
-
-    private String layerName(int i) {
-        return i == 0 ? Tr.t("Кнопка") : Tr.t("Слой") + " " + i;
-    }
 
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
-        if (layerTab >= l.layers.size()) layerTab = l.layers.size() - 1;
-        // the tabs: the button, layer 1, 2 … (under it, 1 nearest; ◆ = a pressed look of another), "+" a new layer
-        LinearLayout tabs = new LinearLayout(a);
-        HorizontalScrollView ts = new HorizontalScrollView(a);
-        ts.setHorizontalScrollBarEnabled(false);
-        ts.addView(tabs);
-        for (int i = 0; i < l.layers.size(); i++) {
-            final int k = i;
-            TextView t = chip((l.target(i) ? "◆ " : "") + layerName(i), () -> {
-                layerTab = k;
-                openPanel();
-            });
-            if (i == layerTab) {
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                g.setColor(LAYER_COLORS[i % LAYER_COLORS.length]);
-                g.setCornerRadius(a.dp(6f));
-                t.setBackground(g);
-                t.setTextColor(0xFF1E1E1E);
-            }
-            tabs.addView(t);
-        }
-        tabs.addView(chip("＋ " + Tr.t("Слой"), () -> {
-            PadProfile.Layer n = PadProfile.Layer.copy(), lowest = l.layers.get(l.layers.size() - 1);
-            n.corner = l.top().corner;
-            n.rotation = l.top().rotation;
-            n.aspect = l.top().aspect;
-            n.scale = l.layers.size() == 1 ? 1.12f : lowest.scale + 0.12f;  // a bit bigger than the lowest
-            l.layers.add(n);
-            layerTab = l.layers.size() - 1;
-            changed(e);
-            openPanel();
-        }));
-        panel.addView(ts);
-        final int i = layerTab;
-        PadProfile.Layer y = l.layers.get(i);
-        layerHeader((l.target(i) ? "◆ " : "") + layerName(i) + (i == 0 ? "" : " — " + Tr.t("под кнопкой")), LAYER_COLORS[i % LAYER_COLORS.length],
-                i == 0 ? null : () -> {
-                    l.layers.remove(i);
-                    for (PadProfile.Layer o : l.layers) {  // the morphs keep pointing at the same layers
-                        if (o.morph == i) o.morph = -1;
-                        else if (o.morph > i) o.morph--;
-                    }
-                    layerTab = Math.min(i, l.layers.size() - 1);
-                    changed(e);
-                    openPanel();
-                }, () -> {
-                    try {
-                        PadProfile.Layer n = new PadProfile.Layer().load(y.json());
-                        n.morph = -1;
-                        l.layers.add(n);
-                        layerTab = l.layers.size() - 1;
-                        changed(e);
-                        openPanel();
-                    } catch (org.json.JSONException ignored) {
-                        // the layer's own values: no error
-                    }
-                });
-        if (l.target(i)) note(Tr.t("◆ Это вид нажатия другого слоя: сам по себе не рисуется. Его видно кнопкой «Тест»."));
+        slider(Tr.t("Время перехода, мс"), 30, 1000, l.morphMs, v -> l.morphMs = v);
+        segment(new String[] {"0", "1"}, new String[] {Tr.t("До нажатия"), Tr.t("При нажатии")}, String.valueOf(layerTab), v -> {
+            layerTab = Integer.parseInt(v);
+        });
+        PadProfile.Layer y = layerTab == 0 ? l.rest : l.pressed;
 
-        panel.addView(title(Tr.t("Форма")));
+        header(Tr.t("Форма"));
         slider(Tr.t("Скругление, % (100 — круг)"), 0, 100, Math.round(y.corner * 100), v -> {
             y.corner = v / 100f;
             changed(e);
@@ -630,13 +577,13 @@ final class PadEditor extends FrameLayout {
             y.aspect = (float) Math.pow(2, -v / 50.0);
             changed(e);
         });
-        slider(Tr.t("Размер слоя, %"), 25, 250, Math.round(y.scale * 100), v -> {
+        slider(Tr.t("Размер, %"), 25, 250, Math.round(y.scale * 100), v -> {
             y.scale = v / 100f;
             changed(e);
         });
 
         header(Tr.t("Цвет"));
-        colorRowA(Tr.t("Заливка (прозрачная — нет заливки)"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
+        colorRowA(Tr.t("Заливка"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
         check(Tr.t("Контур"), y.line, v -> y.line = v);
         if (y.line) {
             // a line of the profile's colour (lineColor -1, files before 0.228) shows that colour; a pick makes it its own
@@ -646,109 +593,17 @@ final class PadEditor extends FrameLayout {
             colorRowA(Tr.t("Цвет контура"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
         }
 
-        header(Tr.t("При нажатии"));
-        java.util.List<String> vals = new java.util.ArrayList<>(), names = new java.util.ArrayList<>();
-        vals.add("-1");
-        names.add(Tr.t("Нет"));
-        for (int k = 0; k < l.layers.size(); k++) if (k != i) {
-            vals.add(String.valueOf(k));
-            names.add(layerName(k));
-        }
-        panel.addView(title(Tr.t("Превращается в (форма, цвета и свечение плавно перетекают):")));
-        String cur = y.morph >= 0 && y.morph < l.layers.size() && y.morph != i ? String.valueOf(y.morph) : "-1";
-        segmentScroll(vals.toArray(new String[0]), names.toArray(new String[0]), cur, v -> {
-            y.morph = Integer.parseInt(v);
-            if (y.morph >= 0 && l.layers.get(y.morph).morph == i) l.layers.get(y.morph).morph = -1;  // no loop of two
-            changed(e);
-        });
-        if (cur.equals("-1")) {
-            colorRowA(Tr.t("Цвет при нажатии (прозрачный — нет)"), y.pressColor, y.pressAlpha, c -> y.pressColor = c, v -> y.pressAlpha = v);
-            slider(Tr.t("Размер при нажатии, % (минус — сжимается, плюс — растёт)"), -100, 100, Math.round(y.press * 100), v -> {
-                y.press = v / 100f;
-                changed(e);
-            });
-        }
-        slider(Tr.t("Время нажатия и превращения, мс"), 30, 1000, l.morphMs, v -> l.morphMs = v);
-
         header(Tr.t("Неон и эффект"));
         layerSection(e, y);
 
-        header(Tr.t("Анимация в покое"));
-        choice(Tr.t("Вид анимации"), animName(y.anim), () -> pick(Tr.t("Анимация"), PadProfile.ANIMS, this::animName, v -> {
-            y.anim = v;
+        PadProfile.Layer other = layerTab == 0 ? l.pressed : l.rest;
+        panel.addView(chip("⧉ " + (layerTab == 0 ? Tr.t("Скопировать в «При нажатии»") : Tr.t("Скопировать в «До нажатия»")), () -> {
+            PadProfile.Layer c = PadProfile.Look.cloneOf(y);
+            if (layerTab == 0) l.pressed = c;
+            else l.rest = c;
             changed(e);
+            toast(Tr.t("Скопировано"));
         }));
-        if (!y.anim.equals("NONE")) {
-            slider(Tr.t("Скорость, оборотов в 10 с"), 1, 30, Math.max(1, Math.round(y.animSpeed * 10)), v -> {
-                y.animSpeed = v / 10f;
-                changed(e);
-            });
-            if (!y.anim.equals("SPIN")) slider(Tr.t("Сила, %"), 0, 100, Math.round(y.animAmount * 100), v -> {
-                y.animAmount = v / 100f;
-                changed(e);
-            });
-        }
-    }
-
-    private String animName(String v) {
-        switch (v) {
-            case "PULSE": return Tr.t("Пульс (дышит размером)");
-            case "BREATHE": return Tr.t("Дыхание (яркость)");
-            case "SPIN": return Tr.t("Вращение");
-            case "FLICKER": return Tr.t("Мерцание (как неоновая лампа)");
-            case "WAVE": return Tr.t("Волна (блик пробегает)");
-            default: return Tr.t("Нет");
-        }
-    }
-
-    /** As segment, but a row that scrolls sideways (many choices). */
-    private void segmentScroll(String[] values, String[] names, String current, Got<String> got) {
-        LinearLayout row = new LinearLayout(a);
-        for (int k = 0; k < values.length; k++) {
-            final String v = values[k];
-            TextView c = chip(names[k], () -> {
-                got.got(v);
-                if (reopen != null) reopen.run();
-            });
-            if (v.equals(current)) {
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                g.setColor(0xE0FF9F1C);
-                g.setCornerRadius(a.dp(6f));
-                c.setBackground(g);
-                c.setTextColor(0xFF1E1E1E);
-            }
-            row.addView(c);
-        }
-        HorizontalScrollView sv = new HorizontalScrollView(a);
-        sv.setHorizontalScrollBarEnabled(false);
-        sv.addView(row);
-        panel.addView(sv);
-    }
-
-    /** A coloured band with the layer's name (and its bin): the rows under it set that layer. */
-    private void layerHeader(String s, int color, Runnable delete, Runnable copy) {
-        LinearLayout row = new LinearLayout(a);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundColor(color);
-        TextView t = new TextView(a);
-        t.setText(s);
-        t.setTextSize(14);
-        t.setTextColor(0xFF1E1E1E);
-        t.setPadding(a.dp(8), a.dp(4), a.dp(8), a.dp(4));
-        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        if (copy != null) {
-            TextView cp = chip("⧉", copy);
-            cp.setContentDescription(Tr.t("Копия слоя"));
-            row.addView(cp);
-        }
-        if (delete != null) {
-            TextView bin = chip("🗑", delete);
-            bin.setContentDescription(Tr.t("Удалить слой"));
-            row.addView(bin);
-        }
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = a.dp(8);
-        panel.addView(row, lp);
     }
 
     private void layerSection(PadProfile.Element e, PadProfile.Layer y) {
@@ -762,11 +617,6 @@ final class PadEditor extends FrameLayout {
                 y.neonSize = v / 100f;
                 changed(e);
             });
-            segment(new String[] {"PRESS", "ALWAYS"}, new String[] {Tr.t("При нажатии"), Tr.t("Всегда")}, y.neonPress ? "PRESS" : "ALWAYS",
-                    v -> {
-                        y.neonPress = v.equals("PRESS");
-                        changed(e);
-                    });
             segment(new String[] {"UNDER", "OVER"}, new String[] {Tr.t("Под фигурой"), Tr.t("Поверх")}, y.neonOver ? "OVER" : "UNDER", v -> {
                 y.neonOver = v.equals("OVER");
                 changed(e);

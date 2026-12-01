@@ -169,7 +169,6 @@ final class PadProfile {
 
     static final String[] FX = {"NONE", "BLOOM", "GRADIENT_L", "GRADIENT_R"};
 
-    static final String[] ANIMS = {"NONE", "PULSE", "BREATHE", "SPIN", "FLICKER", "WAVE"};
 
     /**
      * A layer of a button's look. Layer 0 is the button itself; layers 1, 2 … are copies under it (1 nearest). Each has
@@ -274,37 +273,46 @@ final class PadProfile {
     }
 
     /**
-     * FNative's own look of a button (JSON "look"; Factory skips it): layer 0 (the button) and its copies, see Layer.
-     * Without "look" in the file it comes from the old shape (the same picture as before).
+     * FNative's own look of a button (JSON "look"; Factory skips it): two states, "До нажатия" (rest) and "При нажатии"
+     * (pressed), set alike (form, fill, line, neon, effect); a press flows smoothly from one into the other in morphMs.
+     * Older looks (0.219-0.231: a form, copies under the button, a press size or colour, a morph into another layer) are
+     * read into the two states: what changed on a press becomes the pressed state; extra copies are dropped.
      */
     static final class Look {
         float base = 3f;  // half size in steps for scale 1 (the old shapes: 3, 2.5, about 2.83)
-        int morphMs = 180;  // how long a press or a morph takes
-        final List<Layer> layers = new ArrayList<>();  // 0: the button
+        int morphMs = 180;  // how long the flow between the states takes
+        Layer rest = new Layer(), pressed = pressedOf(rest);
 
-        Look() {
-            layers.add(new Layer());
+        /** The pressed state as a press used to look: the rest one filled with its press colour, its press size. */
+        static Layer pressedOf(Layer r) {
+            Layer p = cloneOf(r);
+            p.scale = r.scale * (1 + r.press);
+            if (r.pressAlpha > 0) {
+                p.color = r.pressColor;
+                p.alpha = r.pressAlpha;
+            }
+            p.neon = r.neon;
+            return p;
         }
 
-        Layer top() {
-            return layers.get(0);
-        }
-
-        /** Whether layer i is another layer's pressed look (then not drawn by itself). */
-        boolean target(int i) {
-            for (int k = 0; k < layers.size(); k++) if (k != i && layers.get(k).morph == i) return true;
-            return false;
+        static Layer cloneOf(Layer r) {
+            try {
+                return new Layer().load(r.json());
+            } catch (org.json.JSONException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         static Look fromShape(String shape) {
             Look l = new Look();
-            Layer t = l.top();
+            Layer t = l.rest;
             switch (shape) {
                 case "RECT": t.aspect = 2f; t.corner = 0; l.base = (float) Math.sqrt(8); break;
                 case "ROUND_RECT": t.aspect = 2f; t.corner = 1f; l.base = (float) Math.sqrt(8); break;
                 case "SQUARE": t.corner = 0.3f; l.base = 2.5f; break;
                 default: t.corner = 1f; break;  // CIRCLE: a square rounded all the way
             }
+            l.pressed = pressedOf(t);
             return l;
         }
 
@@ -313,53 +321,41 @@ final class PadProfile {
             Look l = new Look();
             l.base = (float) o.optDouble("base", 3);
             l.morphMs = o.optInt("morphMs", 180);
+            JSONArray states = o.optJSONArray("states");
+            if (states != null && states.length() == 2) {  // 0.232 on
+                l.rest = new Layer().load(states.optJSONObject(0));
+                l.pressed = new Layer().load(states.optJSONObject(1));
+                return l;
+            }
+            List<Layer> layers = new ArrayList<>();
             JSONArray all = o.optJSONArray("all");
-            if (all != null && all.length() > 0) {  // 0.222 on
-                l.layers.clear();
+            if (all != null && all.length() > 0) {  // 0.222-0.231
                 for (int i = 0; i < all.length(); i++) {
                     JSONObject y = all.optJSONObject(i);
                     Layer n = new Layer();
                     if (i > 0 && (y == null || !y.has("pressAlpha"))) n.pressAlpha = 0;  // 0.222-0.228 copies: no press fill
-                    l.layers.add(n.load(y));
+                    layers.add(n.load(y));
                 }
-                return l;
+            } else {  // 0.219-0.221: the form on the look, "top" the button's glow
+                Layer t = new Layer().load(o.optJSONObject("top"));
+                t.corner = o.optString("form", "SQUARE").equals("CIRCLE") ? 1f : (float) o.optDouble("corner", 0.25);
+                t.rotation = (float) o.optDouble("rotation", 0);
+                t.aspect = Math.max(0.25f, Math.min(4f, (float) o.optDouble("aspect", 1)));
+                t.scale = 1f;
+                t.press = 0;
+                t.alpha = 0;
+                t.line = true;
+                t.lineColor = -1;
+                t.morph = -1;
+                layers.add(t);
             }
-            // 0.219-0.221: the form on the look, "top" the button's glow, "layers" (or one "under") the copies
-            Layer t = l.top().load(o.optJSONObject("top"));
-            t.corner = o.optString("form", "SQUARE").equals("CIRCLE") ? 1f : (float) o.optDouble("corner", 0.25);
-            t.rotation = (float) o.optDouble("rotation", 0);
-            t.aspect = Math.max(0.25f, Math.min(4f, (float) o.optDouble("aspect", 1)));
-            t.scale = 1f;
-            t.press = 0;
-            t.alpha = 0;
-            t.line = true;
-            t.lineColor = -1;
-            t.morph = -1;
-            JSONArray ls = o.optJSONArray("layers");
-            List<JSONObject> copies = new ArrayList<>();
-            if (ls != null) for (int i = 0; i < ls.length(); i++) copies.add(ls.optJSONObject(i));
-            else if (o.optBoolean("under", false)) {
-                JSONObject u = o.optJSONObject("bottom") != null ? o.optJSONObject("bottom") : new JSONObject();
-                try {
-                    u = new JSONObject(u.toString());
-                    u.put("scale", o.optDouble("underScale", 1.12));
-                    u.put("press", o.optDouble("underPress", 0.85) - 1);
-                    u.put("alpha", o.optDouble("underAlpha", 0.5));
-                    u.put("color", o.optInt("underColor", 0xFFFFFF));
-                } catch (org.json.JSONException ignored) {
-                    // the values are numbers: no error
-                }
-                copies.add(u);
-            }
-            for (JSONObject c : copies) {
-                Layer y = Layer.copy();
-                y.corner = t.corner;  // the copies had the button's form
-                y.rotation = t.rotation;
-                y.aspect = t.aspect;
-                y.load(c);
-                y.morph = -1;
-                l.layers.add(y);
-            }
+            Layer r = layers.get(0);
+            Layer p = r.morph >= 1 && r.morph < layers.size() ? cloneOf(layers.get(r.morph)) : pressedOf(r);
+            if (r.neon && r.neonPress) r.neon = false;  // a neon "only while pressed": off at rest, on when pressed
+            r.morph = -1;
+            p.morph = -1;
+            l.rest = r;
+            l.pressed = p;
             return l;
         }
 
@@ -367,17 +363,17 @@ final class PadProfile {
             JSONObject o = new JSONObject();
             o.put("base", (double) base);
             o.put("morphMs", morphMs);
-            JSONArray all = new JSONArray();
-            for (Layer y : layers) all.put(y.json());
-            o.put("all", all);
+            JSONArray st = new JSONArray();
+            st.put(rest.json());
+            st.put(pressed.json());
+            o.put("states", st);
             return o;
         }
 
         /** The nearest of Factory's four shapes (written as "shape" too, for Factory). */
         String shape() {
-            Layer t = top();
-            if (Math.abs(t.aspect - 1) < 0.2f) return t.corner > 0.9f ? "CIRCLE" : "SQUARE";
-            return t.corner > 0.7f ? "ROUND_RECT" : "RECT";
+            if (Math.abs(rest.aspect - 1) < 0.2f) return rest.corner > 0.9f ? "CIRCLE" : "SQUARE";
+            return rest.corner > 0.7f ? "ROUND_RECT" : "RECT";
         }
     }
 

@@ -119,7 +119,7 @@ final class PadView extends View {
                 break;
             case "RADIAL_MENU": w = h = 3; break;
             default: {  // BUTTON, CUSTOM_MENU: the button's layer at rest, turned; the view holds it
-                PadProfile.Layer t = e.look.top();
+                PadProfile.Layer t = e.look.rest;
                 float sq = (float) Math.sqrt(Math.max(0.25f, Math.min(4f, t.aspect)));
                 float hw = e.look.base * u * e.scale * sq * t.scale, hh = e.look.base * u * e.scale / sq * t.scale;
                 double ang = Math.toRadians(t.rotation);
@@ -139,7 +139,6 @@ final class PadView extends View {
 
     private final Path shapePath = new Path();
     private final android.graphics.Matrix turn = new android.graphics.Matrix();
-    private final long born = android.os.SystemClock.uptimeMillis();
 
     private boolean looked() {
         return e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU");
@@ -154,21 +153,19 @@ final class PadView extends View {
         String fx = "NONE", fx2 = "NONE";
     }
 
-    /** The layer at the press k (0..1) and the time t (seconds): its own press size and idle animation applied. */
-    private V state(PadProfile.Layer y, float k, float t, boolean pressSize) {
+    /** A state (PadProfile.Look.rest or pressed) as drawn. */
+    private V state(PadProfile.Layer y) {
         V v = new V();
         v.corner = Math.max(0, Math.min(1, y.corner));
         v.rot = y.rotation;
         v.aspect = Math.max(0.25f, Math.min(4f, y.aspect));
-        v.scale = y.scale * (pressSize ? 1 + y.press * k : 1);
+        v.scale = y.scale;
         v.color = y.color;
         v.alpha = y.alpha;
-        v.pressColor = y.pressColor;
-        v.pressA = y.pressAlpha;
         v.line = y.line && (st.showOutline || y.lineColor >= 0);
         v.lineColor = y.lineColor >= 0 ? y.lineColor : st.outlineColor;
         v.lineA = y.lineColor >= 0 ? y.lineAlpha : st.outlineAlpha;
-        v.neonA = y.neon ? (y.neonPress ? k : 1f) : 0f;
+        v.neonA = y.neon ? 1f : 0f;
         v.neonColor = y.neonColor;
         v.neonSize = y.neonSize;
         v.neonOver = y.neonOver;
@@ -176,33 +173,7 @@ final class PadView extends View {
         v.fxA = 1f;
         v.fxStrength = y.fxStrength;
         v.fxColor = y.fxColor;
-        float f = Math.max(0.05f, y.animSpeed), amt = Math.max(0, Math.min(1, y.animAmount));
-        double ph = 2 * Math.PI * f * t;
-        switch (y.anim) {
-            case "PULSE": v.scale *= 1 + 0.15f * amt * (float) Math.sin(ph); break;
-            case "BREATHE": {
-                float b = 1 - 0.7f * amt * (0.5f + 0.5f * (float) Math.sin(ph));
-                v.alpha *= b;
-                v.lineA *= b;
-                v.neonA *= b;
-                break;
-            }
-            case "SPIN": v.rot += (float) (360 * f * t % 360); break;
-            case "FLICKER": {  // a neon tube: mostly on, now and then a quick dip
-                float n = (float) (Math.sin(ph * 3.1) * Math.sin(ph * 7.3 + 1) * Math.sin(ph * 1.7 + 2));
-                float d = n > 0.35f ? 1 - amt : 1 - 0.15f * amt * Math.abs(n);
-                v.neonA *= d;
-                v.lineA *= 0.4f + 0.6f * d;
-                v.alpha *= 0.5f + 0.5f * d;
-                break;
-            }
-            case "WAVE":  // the band crosses in the first 70 % of a turn, then a pause
-                v.wave = (float) (((f * t) % 1.0) / 0.7);
-                v.waveA = amt;
-                break;
-            default: break;
-        }
-        if (!y.anim.equals("WAVE")) v.wave = -1;
+        v.wave = -1;
         return v;
     }
 
@@ -268,7 +239,7 @@ final class PadView extends View {
     }
 
     private boolean onForm(float x, float y) {
-        V v = state(e.look.top(), 0, 0, false);
+        V v = state(e.look.rest);
         v.scale *= 1.08f;  // a little bigger: edges are easy to touch
         android.graphics.Region rg = new android.graphics.Region(), clip = new android.graphics.Region(0, 0,
                 Math.max(1, getWidth()), Math.max(1, getHeight()));
@@ -381,8 +352,8 @@ final class PadView extends View {
         }
     }
 
-    /** One layer's state drawn: neon under, effects, fill, line, neon over, the wave of light. */
-    private void drawState(Canvas cv, V v, float k, boolean pressedFill) {
+    /** A state drawn: neon under, a gradient fill or the fill, the bloom, the line, neon over. */
+    private void drawState(Canvas cv, V v, float k) {
         Path fp = form(v, new Path());
         if (!v.neonOver) neon(cv, fp, v);
         // gradients are the fill (under), the bloom is light inside it (over the fill)
@@ -391,10 +362,6 @@ final class PadView extends View {
         boolean gradient = (v.fx.startsWith("GRADIENT") && v.fxA > 0.5f) || (v.fx2.startsWith("GRADIENT") && v.fx2A > 0.5f);
         if (v.alpha > 0 && !gradient) {
             fill(argb(v.color, v.alpha));
-            cv.drawPath(fp, p);
-        }
-        if (pressedFill && k > 0 && v.pressA > 0 && !gradient) {  // a layer without a morph: its press colour as the press goes
-            fill(argb(v.pressColor, v.pressA * k));
             cv.drawPath(fp, p);
         }
         if (v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
@@ -422,45 +389,25 @@ final class PadView extends View {
         if (v.neonOver) neon(cv, fp, v);
     }
 
-    /** A button in its look: the copies (the last one lowest), then the button; morph targets only as pressed looks. */
+    /** A button in its look: the rest state flowing into the pressed one as the press goes (k). */
     private void drawLooked(Canvas cv, float sw, boolean down) {
         PadProfile.Look l = e.look;
-        float t = (android.os.SystemClock.uptimeMillis() - born) / 1000f, k = pressK;
-        boolean anim = false;
-        float topScale = -1;  // the button layer's size as drawn now: its text and icon go with it
-        for (int i = l.layers.size() - 1; i >= 0; i--) {
-            if (l.target(i)) continue;
-            PadProfile.Layer y = l.layers.get(i);
-            anim |= !y.anim.equals("NONE");
-            V v;
-            int m = y.morph;
-            if (m >= 0 && m < l.layers.size() && m != i) {
-                PadProfile.Layer to = l.layers.get(m);
-                anim |= !to.anim.equals("NONE");
-                v = morph(state(y, 0, t, false), state(to, 1, t, false), k);
-            } else v = state(y, k, t, true);
-            drawState(cv, v, k, m < 0 || m >= l.layers.size());
-            if (i == 0) topScale = v.scale;
-        }
-        if (marked && !st.showOutline) {  // the editor: a line-less button still shows its place
-            V v = state(l.top(), 0, t, false);
-            stroke(0x66FF9F1C);
-            cv.drawPath(form(v, new Path()), p);
-        }
+        float k = pressK;
+        V rest = state(l.rest), v = k <= 0 ? rest : morph(rest, state(l.pressed), k);
+        drawState(cv, v, k);
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
-        V rest = state(l.top(), 0, 0, false);
         float sq = (float) Math.sqrt(rest.aspect), hw = l.base * u * e.scale * sq * rest.scale, hh = l.base * u * e.scale / sq * rest.scale;
         glow(cv, cx, cy, Math.min(hw, hh));
-        PadProfile.Layer tp = l.top();
-        boolean dark = k > 0.5f && tp.morph < 0 && tp.pressAlpha > 0.5f && !tp.fx.startsWith("GRADIENT")
-                && (((tp.pressColor >> 16) & 0xFF) * 299 + ((tp.pressColor >> 8) & 0xFF) * 587 + (tp.pressColor & 0xFF) * 114) / 1000 > 140;
-        float grow = topScale > 0 && rest.scale > 0 ? topScale / rest.scale : 1f;
+        // on a light fill the text and icon go dark (as a pressed key always did)
+        int fill = v.color;
+        boolean dark = v.alpha > 0.5f && !v.fx.startsWith("GRADIENT")
+                && (((fill >> 16) & 0xFF) * 299 + ((fill >> 8) & 0xFF) * 587 + (fill & 0xFF) * 114) / 1000 > 140;
+        float grow = rest.scale > 0 ? v.scale / rest.scale : 1f;
         cv.save();
-        cv.scale(grow, grow, cx, cy);  // a press, a morph or a pulse that changes the button's size changes its content too
+        cv.scale(grow, grow, cx, cy);  // the text and icon change size with the button
         drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : content(), label(), e.iconId,
                 Math.abs(rest.aspect - 1) < 0.2f, e.scale, e.iconScale);
         cv.restore();
-        if (anim && isShown()) postInvalidateOnAnimation();  // an idle animation: the next frame
     }
 
     /** Whether the point (view coordinates) is on the element's shape (a round one is round to touch). */
