@@ -32,7 +32,7 @@ final class PadEditor extends FrameLayout {
     private final LinearLayout bar;
     private final TextView info;
     private final ScrollView panelScroll;
-    private final LinearLayout panelBox, headBox;  // the panel: its fixed head (name, Тест, ✕) over the scrolled rows
+    private final LinearLayout panelBox, headBox, subHeadBox;  // subHeadBox: a second fixed row (the state tabs)  // the panel: its fixed head (name, Тест, ✕) over the scrolled rows
     private final LinearLayout panel;
     private boolean barBottom;
     // dragging
@@ -91,6 +91,11 @@ final class PadEditor extends FrameLayout {
         headBox.setPadding(a.dp(10), a.dp(4), a.dp(4), a.dp(2));
         headBox.setBackgroundColor(0xFF2A2B2F);
         panelBox.addView(headBox);
+        subHeadBox = new LinearLayout(a);
+        subHeadBox.setPadding(a.dp(8), 0, a.dp(8), a.dp(4));
+        subHeadBox.setBackgroundColor(0xFF2A2B2F);
+        subHeadBox.setVisibility(GONE);
+        panelBox.addView(subHeadBox);
         panelBox.addView(panelScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         addView(panelBox, new LayoutParams(a.dp(330), LayoutParams.MATCH_PARENT, Gravity.END));
     }
@@ -286,13 +291,15 @@ final class PadEditor extends FrameLayout {
 
     private void startPanel(String title, boolean element) {
         panelIsElement = element;
-        String key = title + (element ? "/" + panelTab : "");  // another tab: from the top
+        String key = title + (element ? "/" + panelTab + "/" + layerTab : "");  // another tab: from the top
         int keep = key.equals(panelTitle) && panelBox.getVisibility() == VISIBLE ? panelScroll.getScrollY() : 0;
         panelTitle = key;
         panel.removeAllViews();
         panelScroll.post(() -> panelScroll.scrollTo(0, keep));
         LinearLayout head = headBox;
         head.removeAllViews();
+        subHeadBox.removeAllViews();
+        subHeadBox.setVisibility(GONE);
         TextView t = new TextView(a);
         t.setText(title);
         t.setSingleLine(true);
@@ -557,10 +564,27 @@ final class PadEditor extends FrameLayout {
 
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
+        // the state tabs, fixed under the head (as "Общая / Слои"); the rows below scroll
+        String[] names = {Tr.t("До нажатия"), Tr.t("При нажатии")};
+        for (int k = 0; k < 2; k++) {
+            final int tab = k;
+            TextView c = chip(names[k], () -> {
+                layerTab = tab;
+                openPanel();
+            });
+            if (k == layerTab) {
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setColor(0xE0FF9F1C);
+                g.setCornerRadius(a.dp(6f));
+                c.setBackground(g);
+                c.setTextColor(0xFF1E1E1E);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
+            subHeadBox.addView(c, lp);
+        }
+        subHeadBox.setVisibility(VISIBLE);
         slider(Tr.t("Время перехода, мс"), 30, 1000, l.morphMs, v -> l.morphMs = v);
-        segment(new String[] {"0", "1"}, new String[] {Tr.t("До нажатия"), Tr.t("При нажатии")}, String.valueOf(layerTab), v -> {
-            layerTab = Integer.parseInt(v);
-        });
         PadProfile.Layer y = layerTab == 0 ? l.rest : l.pressed;
 
         header(Tr.t("Форма"));
