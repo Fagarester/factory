@@ -690,8 +690,10 @@ final class PadProfile {
     String file;
     private JSONObject extra = new JSONObject();
 
+    /** A profile file: FNative's .fnp (PadFormat), or Factory's .icp (as it was read before 0.249). */
     static PadProfile parse(String text) throws org.json.JSONException {
         JSONObject o = new JSONObject(text);
+        if (PadFormat.is(o)) return PadFormat.read(o);
         PadProfile p = new PadProfile();
         p.extra = o;
         p.name = o.optString("name", "Профиль");
@@ -706,7 +708,13 @@ final class PadProfile {
         return p;
     }
 
+    /** The profile as FNative's file (.fnp, PadFormat). */
     String json() throws org.json.JSONException {
+        return PadFormat.write(this);
+    }
+
+    /** The profile as Factory's .icp (for Factory; the app writes .fnp). */
+    String icpJson() throws org.json.JSONException {
         JSONObject o = new JSONObject(extra.toString());
         o.put("name", name);
         o.put("cursorSpeed", (double) cursorSpeed);
@@ -728,7 +736,15 @@ final class PadProfile {
         }
     }
 
-    // ---- the files: Download/FactorioNative/profiles/*.icp; the bundled ones come from assets pads/profiles
+    // ---- the files: Download/FactorioNative/profiles/*.fnp (older *.icp are turned into .fnp, kept in profiles/old);
+    //      the bundled ones come from assets pads/profiles
+
+    static final String EXT = ".fnp";
+
+    /** The .fnp name of a file name (an .icp one keeps its base). */
+    static String fnpName(String file) {
+        return file.endsWith(".icp") ? file.substring(0, file.length() - 4) + EXT : file;
+    }
 
     static File dir() {
         return Dirs.work("profiles");
@@ -738,6 +754,7 @@ final class PadProfile {
     void save() throws Exception {
         File d = dir();
         if (!d.isDirectory() && !d.mkdirs()) throw new java.io.IOException("no folder " + d);
+        file = fnpName(file);
         File f = new File(d, file), t = new File(d, file + ".tmp");
         java.nio.file.Files.write(t.toPath(), json().getBytes("UTF-8"));
         if (!t.renameTo(f)) throw new java.io.IOException("cannot write " + f);
@@ -762,6 +779,7 @@ final class PadProfile {
                     // a broken file of the player's: left as it is
                 }
             }
+            convertOld(d);
             for (String n : names) {
                 File f = new File(d, n);
                 if (f.isFile()) {
@@ -782,6 +800,29 @@ final class PadProfile {
 
     private static final String[] RETIRED = {"controls-2.icp", "controls-3.icp", "controls-4.icp", "controls-5.icp"};
 
+    /**
+     * Every .icp in the folder written again as .fnp (same base name, unless that exists already), the .icp moved into
+     * profiles/old: nothing is lost, the app reads .fnp from then on.
+     */
+    static void convertOld(File d) {
+        File[] old = d.listFiles((dd, n) -> n.endsWith(".icp"));
+        if (old == null) return;
+        File keep = new File(d, "old");
+        for (File f : old) {
+            try {
+                PadProfile p = parse(read(f));
+                p.file = fnpName(f.getName());
+                if (!new File(d, p.file).exists()) p.save();
+                if (!keep.isDirectory() && !keep.mkdirs()) continue;
+                File to = new File(keep, f.getName());
+                if (to.exists() && !to.delete()) continue;
+                if (!f.renameTo(to)) to.delete();
+            } catch (Exception broken) {
+                // a broken file is left where it is
+            }
+        }
+    }
+
     static String read(File f) throws java.io.IOException {
         return new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
     }
@@ -789,7 +830,7 @@ final class PadProfile {
     /** All profiles in the folder, by name; files that do not parse are left out. */
     static List<PadProfile> list() {
         List<PadProfile> l = new ArrayList<>();
-        File[] fs = dir().listFiles((dd, n) -> n.endsWith(".icp"));
+        File[] fs = dir().listFiles((dd, n) -> n.endsWith(EXT) || n.endsWith(".icp"));
         if (fs == null) return l;
         for (File f : fs) {
             try {
@@ -807,17 +848,17 @@ final class PadProfile {
     /** The profile by file name, else the first one, else an empty one. */
     static PadProfile load(String file) {
         List<PadProfile> l = list();
-        for (PadProfile p : l) if (p.file.equals(file)) return p;
+        for (PadProfile p : l) if (p.file.equals(file) || p.file.equals(fnpName(file))) return p;
         if (!l.isEmpty()) return l.get(0);
         PadProfile p = new PadProfile();
-        p.file = "profile-1.icp";
+        p.file = "profile-1" + EXT;
         return p;
     }
 
     /** A free file name for a new profile. */
     static String freeFile() {
         for (int i = 1; ; i++) {
-            File f = new File(dir(), "profile-" + i + ".icp");
+            File f = new File(dir(), "profile-" + i + EXT);
             if (!f.exists()) return f.getName();
         }
     }

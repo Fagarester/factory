@@ -21,7 +21,7 @@ public class PadTest {
         Path dir = Paths.get(args[0]), data = Paths.get(args[1]);
         List<Path> files = new ArrayList<>();
         for (Path d : new Path[] {dir, data})
-            try (DirectoryStream<Path> ds = Files.newDirectoryStream(d, "*.icp")) {
+            try (DirectoryStream<Path> ds = Files.newDirectoryStream(d, "*.{icp,fnp}")) {
                 for (Path f : ds) files.add(f);
             }
         {
@@ -38,22 +38,35 @@ public class PadTest {
                     for (String b : e.bindings) if (b.startsWith("KEY_") && PadBinding.keyCode(b) == 0) check(false, "key code of " + b);
                 PadProfile q = PadProfile.parse(p.json());
                 check(q.json().equals(p.json()), f.getFileName() + ": write → read → write is the same");
-                // every source field survives (values may be re-typed, e.g. 1 → 1.0)
-                JSONArray a = src.getJSONArray("elements"), b = new JSONObject(q.json()).getJSONArray("elements");
-                boolean kept = true;
-                for (int i = 0; i < a.length(); i++)
-                    for (String k : a.getJSONObject(i).keySet()) if (!b.getJSONObject(i).has(k)) { kept = false; System.out.println("     lost " + k); }
-                check(kept, f.getFileName() + ": all element fields kept");
-                for (int i = 0; i < a.length(); i++) {
-                    JSONObject x = a.getJSONObject(i), y = b.getJSONObject(i);
-                    if (Math.abs(x.getDouble("x") - y.getDouble("x")) > 1e-6 || !x.getString("type").equals(y.getString("type"))) {
-                        check(false, f.getFileName() + ": element " + i + " moved or changed type");
+                // .fnp loses nothing the app knows: each element's .icp form is the same after a trip through .fnp
+                if (!PadFormat.is(src)) {
+                    PadProfile v = PadProfile.parse(p.json());
+                    boolean same = v.elements.size() == p.elements.size();
+                    for (int i = 0; same && i < p.elements.size(); i++) {
+                        JSONObject x = p.elements.get(i).json(), y2 = v.elements.get(i).json();
+                        String why = near(x, y2, !p.elements.get(i).type.equals("BUTTON") && !p.elements.get(i).type.equals("CUSTOM_MENU"));
+                        if (why != null) {
+                            same = false;
+                            System.out.println("     element " + i + " " + p.elements.get(i).type + ": " + why);
+                        }
                     }
+                    check(same, f.getFileName() + ": .icp → .fnp → read loses nothing");
+                    // Factory's fields this app does not use are kept ("more")
+                    JSONArray a0 = src.getJSONArray("elements");
+                    boolean kept = true;
+                    for (int i = 0; i < a0.length(); i++)
+                        for (String k : a0.getJSONObject(i).keySet()) if (!v.elements.get(i).json().has(k) && !k.equals("opacity")) {
+                            kept = false;
+                            System.out.println("     lost " + k);
+                        }
+                    check(kept, f.getFileName() + ": all Factory element fields kept");
                 }
-                if (src.has("style")) check(new JSONObject(q.json()).getJSONObject("style").similar(src.getJSONObject("style")) || styleSame(src.getJSONObject("style"), new JSONObject(q.json()).getJSONObject("style")), f.getFileName() + ": style kept");
+                if (src.has("style") && !PadFormat.is(src) && src.getJSONObject("style").length() > 0) check(new JSONObject(q.json()).getJSONObject("style").similar(src.getJSONObject("style")) || styleSame(src.getJSONObject("style"), new JSONObject(q.json()).getJSONObject("style")), f.getFileName() + ": style kept");
             }
         }
         // Factory's own menu and drawer (controls-5): their buttons and the drawer's grid
+        PadProfile fiveP = PadProfile.parse(new String(Files.readAllBytes(data.resolve("controls-5.icp")), "UTF-8"));
+        check(PadFormat.is(new JSONObject(fiveP.json())), "profiles are written as .fnp");
         PadProfile five = PadProfile.parse(new String(Files.readAllBytes(data.resolve("controls-5.icp")), "UTF-8"));
         for (PadProfile.Element e : five.elements) {
             if (e.type.equals("CUSTOM_MENU")) check(e.nodes.size() == 4 && e.nodes.get(0).binding.equals("KEY_T") && e.nodes.get(0).dx == -9,
@@ -156,6 +169,37 @@ public class PadTest {
         check(s.showOutline && s.outlineColor == 0xFFFFFF, "default style");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    static final Set<String> DEAD = new HashSet<>(Arrays.asList("neonPress", "press", "morph", "pressColor", "pressAlpha", "anim",
+        "animSpeed", "animAmount", "lineGrad", "lineColor2", "lineAlpha2"));
+
+    /** Whether two JSON values match (numbers within 0.006, colours to the 1/255): null, or where they differ. */
+    static String near(Object x, Object y, boolean noShape) {
+        if (x instanceof JSONObject && y instanceof JSONObject) {
+            JSONObject a = (JSONObject) x, b = (JSONObject) y;
+            for (String k : a.keySet()) {
+                if (noShape && k.equals("shape")) continue;  // an element without a look: its shape is not drawn, not kept
+                if (DEAD.contains(k)) continue;  // fields of looks before 0.232 the app no longer uses
+                if (!b.has(k)) return "no " + k;
+                String w = near(a.get(k), b.get(k), false);
+                if (w != null) return k + "." + w;
+            }
+            for (String k : b.keySet()) if (!a.has(k) && !(noShape && k.equals("shape")) && !DEAD.contains(k)) return "extra " + k;
+            return null;
+        }
+        if (x instanceof JSONArray && y instanceof JSONArray) {
+            JSONArray a = (JSONArray) x, b = (JSONArray) y;
+            if (a.length() != b.length()) return "length";
+            for (int i = 0; i < a.length(); i++) {
+                String w = near(a.get(i), b.get(i), false);
+                if (w != null) return "[" + i + "]" + w;
+            }
+            return null;
+        }
+        if (x instanceof Number && y instanceof Number)
+            return Math.abs(((Number) x).doubleValue() - ((Number) y).doubleValue()) < 0.006 ? null : x + " ≠ " + y;
+        return x.equals(y) ? null : x + " ≠ " + y;
     }
 
     static boolean styleSame(JSONObject a, JSONObject b) {

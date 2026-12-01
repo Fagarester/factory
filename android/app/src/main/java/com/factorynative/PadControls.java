@@ -41,7 +41,9 @@ final class PadControls {
     }
 
     static String chosen(android.content.Context c) {
-        return c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).getString("padProfile", "controls-1.icp");
+        // an .icp chosen before 0.249 is the same profile as .fnp now (PadProfile.convertOld)
+        return PadProfile.fnpName(c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE)
+                .getString("padProfile", "controls-1" + PadProfile.EXT));
     }
 
     static void choose(android.content.Context c, String file) {

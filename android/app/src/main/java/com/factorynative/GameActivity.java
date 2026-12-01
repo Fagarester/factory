@@ -1575,7 +1575,7 @@ public class GameActivity extends SDLActivity {
         padName.setTextSize(14);
         padName.setPadding(dp(32), dp(2), 0, dp(6));
         Runnable showPadName = () -> padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name
-                : PadControls.chosen(this).replace(".icp", "")) + "  ▾");
+                : PadControls.chosen(this).replace(PadProfile.EXT, "")) + "  ▾");
         showPadName.run();
         padName.setOnClickListener(v -> choosePadProfile(showPadName));
         int kindNow = controlsKind();

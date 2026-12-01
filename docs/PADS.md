@@ -12,7 +12,8 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 
 | Part | Where |
 |---|---|
-| Model, files | `PadProfile.java`: profile, element, style, own-menu node; reads/writes Factory's .icp JSON, keeps unknown fields |
+| Model, files | `PadProfile.java`: profile, element, style, own-menu node; reads Factory's .icp, converts old .icp files (profiles/old) |
+| File format | `PadFormat.java`: FNative's .fnp ("fnative-profile", version 2) — its structure is in the class comment |
 | Bindings | `PadBinding.java`: Factory's names (KEY_Q, MOUSE_RIGHT_BUTTON, MOUSE_SCROLL_UP, MOUSE_MOVE_LEFT …) → key codes, mouse, wheel, cursor; GAMEPAD_* kept, inert |
 | Runtime | `PadControls.java`: one PadView per element straight in the keys' overlay, counted presses, catcher for open menus |
 | Element | `PadView.java`: drawing and touches of all 9 types |
@@ -20,7 +21,7 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 | Look and windows | `PadLook.java` (the gear menu's look: Factorio theme sprites or the key theme), `PadDialog.java` (lists, a text, a question, any view in that look) |
 | Colour picker | `PadColor.java`: hue ring, saturation, lightness, transparency, #RRGGBB; applied live, "Отмена" restores |
 | Editor | `PadEditor.java`: a button's panel has two tabs in its fixed head, "Общая" and "Слои"; move (1 % grid), add, copy, delete, element panel, style panel, own-menu buttons, profiles (choose, new, copy, rename, delete) |
-| Bundled profile | `assets/pads/profiles/controls-1.icp` ("control") → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update; controls-2…5 of 0.216–0.220 are removed unless saved) |
+| Bundled profile | `assets/pads/profiles/controls-1.fnp` ("control"; made with `tests/pads/run.sh --to-fnp IN OUT`) → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update; controls-2…5 of 0.216–0.220 are removed unless saved) |
 
 ## Look of a button (0.219–0.232)
 

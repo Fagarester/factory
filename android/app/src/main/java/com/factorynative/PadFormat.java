@@ -1,0 +1,428 @@
+package com.factorynative;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * FNative's own profile file (.fnp, "format": "fnative-profile", "version": 2), written for the profile controls since
+ * 0.249; Factory's .icp is still read (PadProfile.parse). What it improves on .icp: a version for safe changes later;
+ * colours as "#AARRGGBB" text; the settings of each kind of element in their own group ("label", "look", "row",
+ * "wheel", "radial", "drawer", "menu"); no padding NONE keys, no duplicated shape; parts that are off (neon, effect,
+ * line) simply absent; defaults left out. Fields of Factory's files this app does not use stay in "more".
+ *
+ * <pre>
+ * { "format": "fnative-profile", "version": 2, "name": "control", "cursorSpeed": 1, "saved": true,
+ *   "elements": [ { "type": "button", "at": [0.2, 0.4], "size": 1, "keys": ["KEY_E"],
+ *                   "label": { "text": "", "icon": 102, "color": "#FFFFFFFF" },
+ *                   "look": { "base": 3, "transitionMs": 180, "rest": STATE, "pressed": STATE,
+ *                             "background": { "rest": STATE, "pressed": STATE } } } ] }
+ * STATE: { "corner": 0.25, "rotation": 0, "aspect": 1, "size": 1,
+ *          "fill": { "color": "#AARRGGBB" } | { "center": "#…", "edge": "#…", "centerReach": 0, "edgeReach": 0 },
+ *          "line": { "color": "#AARRGGBB" | "style" }, "neon": { "color": "#RRGGBB", "size": 0.5, "over": false },
+ *          "effect": { "type": "bloom" | "linear" | "radial", "strength": 0.5, "color": "#RRGGBB" } }
+ * </pre>
+ */
+final class PadFormat {
+    private PadFormat() {}
+
+    static final String FORMAT = "fnative-profile";
+    static final int VERSION = 2;
+
+    private static final String[][] TYPES = {{"BUTTON", "button"}, {"D_PAD", "dpad"}, {"STICK", "stick"},
+        {"TRACKPAD", "trackpad"}, {"RANGE_BUTTON", "keyRow"}, {"SCROLL_WHEEL", "wheel"}, {"RADIAL_MENU", "radial"},
+        {"SIDE_DRAWER", "drawer"}, {"CUSTOM_MENU", "menu"}};
+    private static final String[][] RANGES = {{"FROM_A_TO_Z", "A-Z"}, {"FROM_0_TO_9", "0-9"}, {"FROM_F1_TO_F12", "F1-F12"},
+        {"FROM_NP0_TO_NP9", "NP0-NP9"}};
+    private static final String[][] FX = {{"BLOOM", "bloom"}, {"GRADIENT_L", "linear"}, {"GRADIENT_R", "radial"}};
+    private static final String[] SIDES = {"left", "right", "top", "bottom"};
+    private static final String[][] LAYOUTS = {{"VERTICAL", "column"}, {"HORIZONTAL", "row"}, {"GRID", "grid"}};
+    /** Factory's element fields this app reads: the rest of a .icp element goes to "more". */
+    private static final Set<String> KNOWN = new HashSet<>(Arrays.asList("type", "shape", "bindings", "scale", "opacity", "x", "y",
+        "toggleSwitch", "mouseMoveMode", "text", "iconId", "iconScale", "iconTint", "style", "range", "orientation", "scrollStyle",
+        "radialStyle", "radialTrigger", "radialParts", "radialPartMask", "radialPartCounts", "radialAngle", "radialDistance",
+        "drawerSide", "drawerLayout", "gridColumns", "gridRows", "gridByRows", "drawerAutoClose", "nodes", "rootAsButton", "look"));
+
+    private static String map(String[][] m, String v, int from) {
+        for (String[] r : m) if (r[from].equals(v)) return r[1 - from];
+        return null;
+    }
+
+    static boolean is(JSONObject o) {
+        return FORMAT.equals(o.optString("format"));
+    }
+
+    // ---- colours as text
+
+    static String argb(int rgb, float alpha) {
+        int a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
+        return String.format(Locale.ROOT, "#%02X%06X", a, rgb & 0xFFFFFF);
+    }
+
+    static String rgb(int rgb) {
+        return String.format(Locale.ROOT, "#%06X", rgb & 0xFFFFFF);
+    }
+
+    /** "#RRGGBB" or "#AARRGGBB" → 0xAARRGGBB (no alpha: opaque); a broken text → the fallback. */
+    static int color(String s, int fallback) {
+        if (s == null) return fallback;
+        String t = s.trim().replace("#", "");
+        try {
+            if (t.length() == 6) return 0xFF000000 | Integer.parseInt(t, 16);
+            if (t.length() == 8) return (int) Long.parseLong(t, 16);
+        } catch (NumberFormatException ignored) {
+            // the fallback
+        }
+        return fallback;
+    }
+
+    private static float alphaOf(int argb) {
+        return ((argb >>> 24) & 0xFF) / 255f;
+    }
+
+    private static double r3(float v) {  // numbers short in the file: 3 decimals
+        return Math.round(v * 1000) / 1000.0;
+    }
+
+    private static double r4(float v) {  // places: 4 decimals (a free grid places by the pixel)
+        return Math.round(v * 10000) / 10000.0;
+    }
+
+    // ---- writing
+
+    static String write(PadProfile p) throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("format", FORMAT);
+        o.put("version", VERSION);
+        o.put("name", p.name);
+        if (p.cursorSpeed != 1f) o.put("cursorSpeed", r3(p.cursorSpeed));
+        if (p.userModified) o.put("saved", true);
+        if (!p.style.empty()) o.put("style", p.style.json());
+        JSONArray els = new JSONArray();
+        for (PadProfile.Element e : p.elements) els.put(element(e));
+        o.put("elements", els);
+        return o.toString(1);
+    }
+
+    private static JSONObject element(PadProfile.Element e) throws JSONException {
+        JSONObject o = new JSONObject();
+        String type = map(TYPES, e.type, 0);
+        o.put("type", type != null ? type : e.type);
+        o.put("at", new JSONArray().put(r4(e.x)).put(r4(e.y)));
+        if (e.scale != 1f) o.put("size", r3(e.scale));
+        if (e.opacity != 1f) o.put("opacity", r3(e.opacity));
+        JSONArray keys = new JSONArray();
+        boolean button = e.type.equals("BUTTON");
+        for (String b : e.bindings) {
+            if (button && b.equals(PadBinding.NONE)) continue;  // a button: its keys only
+            keys.put(b.equals(PadBinding.NONE) ? JSONObject.NULL : b);
+        }
+        if (!e.type.equals("RANGE_BUTTON")) o.put("keys", keys);
+        if (e.toggle) o.put("toggle", true);
+        if (e.mouseMoveMode) o.put("mouseMove", true);
+        // the label: text, icon and their colour (the element's own text colour)
+        JSONObject label = new JSONObject();
+        if (!e.text.isEmpty()) label.put("text", e.text);
+        if (e.iconId != 0) label.put("icon", e.iconId);
+        if (e.iconScale != 1f) label.put("iconSize", r3(e.iconScale));
+        if (e.style.iconFilter != null) label.put("iconFilter", e.style.iconFilter);
+        if (e.iconTint != 1f) label.put("iconTint", r3(e.iconTint));
+        if (e.style.contentColor != null || e.style.contentAlpha != null) {
+            label.put("color", argb(e.style.contentColor != null ? e.style.contentColor : 0xFFFFFF,
+                    e.style.contentAlpha != null ? e.style.contentAlpha : 1f));
+        }
+        if (label.length() > 0) o.put("label", label);
+        PadProfile.Style rest = e.style.copy();  // the element's other style fields (from Factory)
+        rest.contentColor = null;
+        rest.contentAlpha = null;
+        rest.iconFilter = null;
+        if (!rest.empty()) o.put("style", rest.json());
+        switch (e.type) {
+            case "BUTTON":
+                o.put("look", look(e.look));
+                break;
+            case "RANGE_BUTTON":
+                o.put("row", new JSONObject().put("keys", map(RANGES, e.range, 0)).put("count", e.bindings.length)
+                        .put("vertical", e.orientation == 1));
+                break;
+            case "SCROLL_WHEEL":
+                o.put("wheel", new JSONObject().put("style", e.scrollStyle.toLowerCase(Locale.ROOT)).put("vertical", e.orientation == 1));
+                break;
+            case "RADIAL_MENU": {
+                JSONArray counts = new JSONArray();
+                for (int c : e.radialPartCounts) counts.put(c);
+                o.put("radial", new JSONObject().put("style", e.radialStyle.toLowerCase(Locale.ROOT))
+                        .put("open", e.trigger.toLowerCase(Locale.ROOT)).put("parts", e.radialParts).put("mask", e.radialPartMask)
+                        .put("counts", counts).put("angle", r3(e.radialAngle)).put("distance", r3(e.radialDistance)));
+                break;
+            }
+            case "SIDE_DRAWER":
+                o.put("drawer", new JSONObject().put("side", SIDES[Math.max(0, Math.min(3, e.drawerSide))])
+                        .put("layout", map(LAYOUTS, e.drawerLayout, 0)).put("columns", e.gridColumns).put("rows", e.gridRows)
+                        .put("byRows", e.gridByRows).put("autoClose", e.autoClose));
+                break;
+            case "CUSTOM_MENU":
+                o.put("look", look(e.look));
+                o.put("menu", new JSONObject().put("open", e.trigger.toLowerCase(Locale.ROOT)).put("autoClose", e.autoClose)
+                        .put("rootKey", e.rootAsButton).put("buttons", nodes(e.nodes)));
+                break;
+            default:
+                break;
+        }
+        JSONObject more = new JSONObject();  // Factory's fields this app does not use
+        for (java.util.Iterator<String> it = e.extra.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (!KNOWN.contains(k)) more.put(k, e.extra.get(k));
+        }
+        if (more.length() > 0) o.put("more", more);
+        return o;
+    }
+
+    private static JSONArray nodes(List<PadProfile.Node> l) throws JSONException {
+        JSONArray a = new JSONArray();
+        for (PadProfile.Node n : l) {
+            JSONObject o = new JSONObject();
+            if (!n.binding.equals(PadBinding.NONE)) o.put("key", n.binding);
+            o.put("at", new JSONArray().put(r4(n.dx)).put(r4(n.dy)));
+            o.put("size", r3(n.size));
+            o.put("shape", n.shape.toLowerCase(Locale.ROOT));
+            if (!n.text.isEmpty()) o.put("text", n.text);
+            if (n.iconId != 0) o.put("icon", n.iconId);
+            if (n.hideOnPath) o.put("hideOnPath", true);
+            if (!n.children.isEmpty()) o.put("buttons", nodes(n.children));
+            a.put(o);
+        }
+        return a;
+    }
+
+    private static JSONObject look(PadProfile.Look l) throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("base", r3(l.base));
+        o.put("transitionMs", l.morphMs);
+        o.put("rest", state(l.rest));
+        o.put("pressed", state(l.pressed));
+        o.put("background", new JSONObject().put("rest", state(l.bgRest)).put("pressed", state(l.bgPressed)));
+        return o;
+    }
+
+    private static JSONObject state(PadProfile.Layer y) throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("corner", r3(y.corner));
+        if (y.rotation != 0) o.put("rotation", r3(y.rotation));
+        if (y.aspect != 1f) o.put("aspect", r3(y.aspect));
+        o.put("size", r3(y.scale));
+        if (y.fillGrad) {
+            o.put("fill", new JSONObject().put("center", argb(y.color, y.alpha)).put("edge", argb(y.color2, y.alpha2))
+                    .put("centerReach", r3(y.gradIn)).put("edgeReach", r3(y.gradOut)));
+        } else o.put("fill", new JSONObject().put("color", argb(y.color, y.alpha)));
+        if (y.line) o.put("line", new JSONObject().put("color", y.lineColor < 0 ? "style" : argb(y.lineColor, y.lineAlpha)));
+        if (y.neon) o.put("neon", new JSONObject().put("color", rgb(y.neonColor)).put("size", r3(y.neonSize)).put("over", y.neonOver));
+        String fx = map(FX, y.fx, 0);
+        if (fx != null) o.put("effect", new JSONObject().put("type", fx).put("strength", r3(y.fxStrength)).put("color", rgb(y.fxColor)));
+        return o;
+    }
+
+    // ---- reading
+
+    static PadProfile read(JSONObject o) {
+        PadProfile p = new PadProfile();
+        p.name = o.optString("name", "Профиль");
+        p.cursorSpeed = (float) o.optDouble("cursorSpeed", 1);
+        p.userModified = o.optBoolean("saved", false);
+        p.style = PadProfile.Style.read(o.optJSONObject("style"));
+        JSONArray els = o.optJSONArray("elements");
+        if (els != null) for (int i = 0; i < els.length(); i++) {
+            JSONObject e = els.optJSONObject(i);
+            if (e != null) p.elements.add(element(e));
+        }
+        return p;
+    }
+
+    private static PadProfile.Element element(JSONObject o) {
+        String t = map(TYPES, o.optString("type", "button"), 1);
+        PadProfile.Element e = PadProfile.Element.of(t != null ? t : "BUTTON");
+        JSONArray at = o.optJSONArray("at");
+        if (at != null) {
+            e.x = (float) at.optDouble(0, 0.5);
+            e.y = (float) at.optDouble(1, 0.5);
+        }
+        e.scale = (float) o.optDouble("size", 1);
+        e.opacity = (float) o.optDouble("opacity", 1);
+        JSONArray keys = o.optJSONArray("keys");
+        if (keys != null) {
+            int n = e.type.equals("BUTTON") ? Math.max(4, keys.length()) : keys.length();
+            String[] b = new String[n];
+            Arrays.fill(b, PadBinding.NONE);
+            for (int i = 0; i < keys.length(); i++) b[i] = keys.isNull(i) ? PadBinding.NONE : keys.optString(i, PadBinding.NONE);
+            e.bindings = b;
+        }
+        e.toggle = o.optBoolean("toggle", false);
+        e.mouseMoveMode = o.optBoolean("mouseMove", false);
+        e.style = PadProfile.Style.read(o.optJSONObject("style"));
+        JSONObject label = o.optJSONObject("label");
+        e.text = "";
+        e.iconId = 0;
+        if (label != null) {
+            e.text = label.optString("text", "");
+            e.iconId = label.optInt("icon", 0);
+            e.iconScale = (float) label.optDouble("iconSize", 1);
+            if (label.has("iconFilter")) e.style.iconFilter = label.optBoolean("iconFilter", true);
+            e.iconTint = (float) label.optDouble("iconTint", 1);
+            if (label.has("color")) {
+                int c = color(label.optString("color"), 0xFFFFFFFF);
+                e.style.contentColor = c & 0xFFFFFF;
+                e.style.contentAlpha = alphaOf(c);
+            }
+        }
+        JSONObject r = o.optJSONObject("row");
+        if (r != null) {
+            String range = map(RANGES, r.optString("keys", "0-9"), 1);
+            e.range = range != null ? range : "FROM_0_TO_9";
+            String[] b = new String[Math.max(2, r.optInt("count", 4))];
+            Arrays.fill(b, PadBinding.NONE);
+            e.bindings = b;
+            e.orientation = r.optBoolean("vertical", false) ? 1 : 0;
+        }
+        JSONObject w = o.optJSONObject("wheel");
+        if (w != null) {
+            e.scrollStyle = w.optString("style", "strip").toUpperCase(Locale.ROOT);
+            e.orientation = w.optBoolean("vertical", true) ? 1 : 0;
+        }
+        JSONObject rad = o.optJSONObject("radial");
+        if (rad != null) {
+            e.radialStyle = rad.optString("style", "pie").toUpperCase(Locale.ROOT);
+            e.trigger = rad.optString("open", "tap").toUpperCase(Locale.ROOT);
+            e.radialParts = Math.max(1, rad.optInt("parts", 1));
+            e.radialPartMask = rad.optInt("mask", 1);
+            JSONArray c = rad.optJSONArray("counts");
+            if (c != null && c.length() > 0) {
+                e.radialPartCounts = new int[c.length()];
+                for (int i = 0; i < c.length(); i++) e.radialPartCounts[i] = Math.max(1, c.optInt(i, 1));
+            }
+            e.radialAngle = (float) rad.optDouble("angle", 0);
+            e.radialDistance = (float) rad.optDouble("distance", 1);
+        }
+        JSONObject d = o.optJSONObject("drawer");
+        if (d != null) {
+            e.drawerSide = Math.max(0, Arrays.asList(SIDES).indexOf(d.optString("side", "left")));
+            String lay = map(LAYOUTS, d.optString("layout", "column"), 1);
+            e.drawerLayout = lay != null ? lay : "VERTICAL";
+            e.gridColumns = Math.max(1, d.optInt("columns", 3));
+            e.gridRows = Math.max(1, d.optInt("rows", 3));
+            e.gridByRows = d.optBoolean("byRows", false);
+            e.autoClose = d.optBoolean("autoClose", false);
+        }
+        JSONObject m = o.optJSONObject("menu");
+        if (m != null) {
+            e.trigger = m.optString("open", "tap").toUpperCase(Locale.ROOT);
+            e.autoClose = m.optBoolean("autoClose", true);
+            e.rootAsButton = m.optBoolean("rootKey", false);
+            e.nodes.clear();
+            e.nodes.addAll(nodes(m.optJSONArray("buttons"), null));
+        }
+        JSONObject lk = o.optJSONObject("look");
+        if (lk != null) e.look = look(lk);
+        e.shape = e.look.shape();
+        JSONObject more = o.optJSONObject("more");
+        e.extra = more != null ? more : new JSONObject();
+        return e;
+    }
+
+    private static List<PadProfile.Node> nodes(JSONArray a, PadProfile.Node parent) {
+        List<PadProfile.Node> l = new java.util.ArrayList<>();
+        if (a == null) return l;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            PadProfile.Node n = new PadProfile.Node();
+            n.parent = parent;
+            n.binding = o.optString("key", PadBinding.NONE);
+            JSONArray at = o.optJSONArray("at");
+            if (at != null) {
+                n.dx = (float) at.optDouble(0, 0);
+                n.dy = (float) at.optDouble(1, 0);
+            }
+            n.size = Math.max(1f, Math.min(8f, (float) o.optDouble("size", 2.5)));
+            n.shape = o.optString("shape", "circle").toUpperCase(Locale.ROOT);
+            n.text = o.optString("text", "");
+            n.iconId = o.optInt("icon", 0);
+            n.hideOnPath = o.optBoolean("hideOnPath", false);
+            n.children.addAll(nodes(o.optJSONArray("buttons"), n));
+            l.add(n);
+        }
+        return l;
+    }
+
+    private static PadProfile.Look look(JSONObject o) {
+        PadProfile.Look l = new PadProfile.Look();
+        l.base = (float) o.optDouble("base", 3);
+        l.morphMs = o.optInt("transitionMs", 180);
+        l.rest = state(o.optJSONObject("rest"), new PadProfile.Layer());
+        l.pressed = state(o.optJSONObject("pressed"), new PadProfile.Layer());
+        JSONObject bg = o.optJSONObject("background");
+        l.bgRest = state(bg != null ? bg.optJSONObject("rest") : null, PadProfile.Look.background());
+        l.bgPressed = state(bg != null ? bg.optJSONObject("pressed") : null, PadProfile.Look.background());
+        return l;
+    }
+
+    /** A state over the defaults y: a part absent in the file is off (no line, no neon, no effect). */
+    private static PadProfile.Layer state(JSONObject o, PadProfile.Layer y) {
+        if (o == null) return y;
+        y.corner = (float) o.optDouble("corner", y.corner);
+        y.rotation = (float) o.optDouble("rotation", 0);
+        y.aspect = Math.max(0.25f, Math.min(4f, (float) o.optDouble("aspect", 1)));
+        y.scale = (float) o.optDouble("size", y.scale);
+        JSONObject f = o.optJSONObject("fill");
+        if (f != null) {
+            if (f.has("center")) {
+                y.fillGrad = true;
+                int c1 = color(f.optString("center"), 0xFFFFFFFF), c2 = color(f.optString("edge"), 0x00FFFFFF);
+                y.color = c1 & 0xFFFFFF;
+                y.alpha = alphaOf(c1);
+                y.color2 = c2 & 0xFFFFFF;
+                y.alpha2 = alphaOf(c2);
+                y.gradIn = (float) f.optDouble("centerReach", 0);
+                y.gradOut = (float) f.optDouble("edgeReach", 0);
+            } else {
+                int c = color(f.optString("color"), 0x00FFFFFF);
+                y.fillGrad = false;
+                y.color = c & 0xFFFFFF;
+                y.alpha = alphaOf(c);
+            }
+        }
+        JSONObject ln = o.optJSONObject("line");
+        y.line = ln != null;
+        if (ln != null) {
+            String c = ln.optString("color", "style");
+            if (c.equals("style")) y.lineColor = -1;
+            else {
+                int v = color(c, 0xFFFFFFFF);
+                y.lineColor = v & 0xFFFFFF;
+                y.lineAlpha = alphaOf(v);
+            }
+        }
+        JSONObject ne = o.optJSONObject("neon");
+        y.neon = ne != null;
+        if (ne != null) {
+            y.neonColor = color(ne.optString("color"), 0xFF00E5FF) & 0xFFFFFF;
+            y.neonSize = (float) ne.optDouble("size", 0.5);
+            y.neonOver = ne.optBoolean("over", false);
+        }
+        JSONObject fx = o.optJSONObject("effect");
+        String type = fx != null ? map(FX, fx.optString("type"), 1) : null;
+        y.fx = type != null ? type : "NONE";
+        if (fx != null) {
+            y.fxStrength = (float) fx.optDouble("strength", 0.5);
+            y.fxColor = color(fx.optString("color"), 0xFFFF9F1C) & 0xFFFFFF;
+        }
+        y.press = 0;
+        y.morph = -1;
+        y.neonPress = false;
+        return y;
+    }
+}
