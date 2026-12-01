@@ -458,6 +458,7 @@ final class PadProfile {
         String type = "BUTTON", shape = "CIRCLE", text = "";
         String[] bindings = {PadBinding.NONE, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
         float x = 0.5f, y = 0.5f, scale = 1f, opacity = 1f, iconScale = 1f;
+        float iconTint = 1f;  // with the icon filter on: 0 the original picture … 1 all in the text colour
         boolean toggle, mouseMoveMode;
         int iconId;
         Style style = new Style();
@@ -562,6 +563,7 @@ final class PadProfile {
             e.text = o.optString("text", "");
             e.iconId = o.optInt("iconId", 0);
             e.iconScale = (float) o.optDouble("iconScale", 1);
+            e.iconTint = (float) o.optDouble("iconTint", 1);
             e.style = Style.read(o.optJSONObject("style"));
             e.range = o.optString("range", "FROM_0_TO_9");
             e.orientation = o.optInt("orientation", e.type.equals("SCROLL_WHEEL") ? 1 : 0);
@@ -613,6 +615,8 @@ final class PadProfile {
             o.put("iconId", iconId);
             if (iconScale != 1f) o.put("iconScale", (double) iconScale);
             else o.remove("iconScale");
+            if (iconTint != 1f) o.put("iconTint", (double) iconTint);
+            else o.remove("iconTint");
             if (!style.empty()) o.put("style", style.json());
             else o.remove("style");
             if (type.equals("RANGE_BUTTON")) {

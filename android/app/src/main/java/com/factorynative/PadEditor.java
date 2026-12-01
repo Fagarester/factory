@@ -525,6 +525,10 @@ final class PadEditor extends FrameLayout {
                 // shown as it draws now: the own choice, else the old rule (coloured items as they are, the rest tinted)
                 boolean f = e.style.iconFilter != null ? e.style.iconFilter : !pads.icons.keepsColors(e.iconId);
                 check(Tr.t("Фильтр значка (в цвет надписи)"), f, v -> e.style.iconFilter = v);
+                if (f) slider(Tr.t("Сила фильтра, % (0 — оригинал, 100 — цвет надписи)"), 0, 100, Math.round(e.iconTint * 100), v -> {
+                    e.iconTint = v / 100f;
+                    changed(e);
+                });
             }
             slider(Tr.t("Размер значка, %"), 30, 200, Math.round(e.iconScale * 100), v -> {
                 e.iconScale = v / 100f;

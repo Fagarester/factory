@@ -1488,8 +1488,17 @@ final class PadView extends View {
             if (ink == DARK && tintIt) p.setColorFilter(new android.graphics.PorterDuffColorFilter(DARK, android.graphics.PorterDuff.Mode.SRC_IN));
             else if (own == null && st.iconGray) p.setColorFilter(gray());
             else if (tintIt) p.setColorFilter(tint(ink));
-            p.setAlpha(ink >>> 24);
             r.set(cx - hw, cy - hh, cx + hw, cy + hh);
+            float mixK = Math.max(0, Math.min(1, e.iconTint));
+            if (tintIt && mixK < 1f) {  // part way: the original picture under, the tinted one over it at the strength
+                android.graphics.ColorFilter f = p.getColorFilter();
+                Bitmap orig = c.icons.raw(id);
+                p.setColorFilter(null);
+                p.setAlpha(ink >>> 24);
+                if (orig != null) cv.drawBitmap(orig, null, r, p);
+                p.setColorFilter(f);
+                p.setAlpha(Math.round((ink >>> 24) * mixK));
+            } else p.setAlpha(ink >>> 24);
             cv.drawBitmap(b, null, r, p);
             p.setColorFilter(null);
             p.setAlpha(255);
