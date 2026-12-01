@@ -38,6 +38,6 @@ draws it into the swapchain image with Snapdragon GSR v1 or bilinear (flipped, t
 SPIR-V cache (0.151): <FN_PROF_DIR>/nvk-spirv.bin, header with the rewrite build (another build: made anew).
 Descriptors (0.151): same layout -> only changed bindings pushed. NVK_TRACE_AT also logs passes (load ops, draws, end).
 
-Plan and what is left (with reasons and expected gains, Russian): CONTINUE.md, "План Vulkan (nvk)".
+Plan and what is left (with reasons and expected gains, Russian): docs/history/continue-to-2026-12-01.md, "План Vulkan (nvk)".
 
 Not done yet (0.137): StagingBitmap, TextureCopyHelper, readFramebufferToMemory, map loading, Mali, phone test, game versions other than 2.1.19 (layout check decides).
