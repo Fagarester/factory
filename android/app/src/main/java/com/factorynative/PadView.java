@@ -118,22 +118,213 @@ final class PadView extends View {
                 if (!e.scrollStyle.equals("DIAL") && e.orientation != 1) { float t = w; w = h; h = t; }
                 break;
             case "RADIAL_MENU": w = h = 3; break;
-            default:  // BUTTON, CUSTOM_MENU
-                switch (e.shape) {
-                    case "RECT":
-                    case "ROUND_RECT": w = 4; h = 2; break;
-                    case "SQUARE": w = h = 2.5f; break;
-                    default: w = h = 3; break;
-                }
+            default: {  // BUTTON, CUSTOM_MENU: the free form, turned; the view holds the turned shape
+                PadProfile.Look l = e.look;
+                float sq = (float) Math.sqrt(Math.max(0.25f, Math.min(4f, l.aspect)));
+                shapeHW = l.base * u * e.scale * sq;
+                shapeHH = l.base * u * e.scale / sq;
+                double a = Math.toRadians(l.rotation);
+                float c = (float) Math.abs(Math.cos(a)), si = (float) Math.abs(Math.sin(a));
+                halfW = shapeHW * c + shapeHH * si;
+                halfH = shapeHW * si + shapeHH * c;
+                return;
+            }
         }
         halfW = w * u * e.scale;
         halfH = h * u * e.scale;
+    }
+
+    // ---- the free form of a button (PadProfile.Look): square, circle or triangle; corners, turn, aspect
+
+    private float shapeHW, shapeHH;
+    private final Path shapePath = new Path();
+    private final android.graphics.Matrix turn = new android.graphics.Matrix();
+
+    private boolean looked() {
+        return e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU");
+    }
+
+    /** The form around the view's centre, k times its size (the under-copy), turned. */
+    private Path form(float k, Path out) {
+        PadProfile.Look l = e.look;
+        float cx = getWidth() / 2f, cy = getHeight() / 2f, hw = shapeHW * k, hh = shapeHH * k;
+        out.reset();
+        switch (l.form) {
+            case "CIRCLE":
+                out.addOval(cx - hw, cy - hh, cx + hw, cy + hh, Path.Direction.CW);
+                break;
+            case "TRIANGLE": {
+                float[] x = {cx, cx + hw, cx - hw}, y = {cy - hh, cy + hh, cy + hh};
+                float d = Math.max(0, Math.min(1, l.corner)) * Math.min(hw, hh) * 0.6f;
+                for (int i = 0; i < 3; i++) {  // each corner cut at d along both edges and rounded through the corner
+                    int pi = (i + 2) % 3, ni = (i + 1) % 3;
+                    float[] a = toward(x[i], y[i], x[pi], y[pi], d), b = toward(x[i], y[i], x[ni], y[ni], d);
+                    if (i == 0) out.moveTo(a[0], a[1]);
+                    else out.lineTo(a[0], a[1]);
+                    out.quadTo(x[i], y[i], b[0], b[1]);
+                }
+                out.close();
+                break;
+            }
+            default: {
+                float rad = Math.max(0, Math.min(1, l.corner)) * Math.min(hw, hh);
+                out.addRoundRect(cx - hw, cy - hh, cx + hw, cy + hh, rad, rad, Path.Direction.CW);
+                break;
+            }
+        }
+        if (l.rotation != 0) {
+            turn.setRotate(l.rotation, cx, cy);
+            out.transform(turn);
+        }
+        return out;
+    }
+
+    private static float[] toward(float x0, float y0, float x1, float y1, float d) {
+        float dx = x1 - x0, dy = y1 - y0, len = (float) Math.hypot(dx, dy);
+        if (len < 1e-3f) return new float[] {x0, y0};
+        float k = Math.min(d, len / 2) / len;
+        return new float[] {x0 + dx * k, y0 + dy * k};
+    }
+
+    private boolean onForm(float x, float y) {
+        android.graphics.Region rg = new android.graphics.Region(), clip = new android.graphics.Region(0, 0,
+                Math.max(1, getWidth()), Math.max(1, getHeight()));
+        rg.setPath(form(1.08f, shapePath), clip);  // a little bigger: edges are easy to touch
+        return rg.contains(Math.round(x), Math.round(y));
+    }
+
+    // the under-copy's size now: it grows or shrinks to its pressed size and back
+    private float underNow = -1;
+    private long underAt;
+    private final Runnable underAnim = new Runnable() {
+        @Override public void run() {
+            float target = underTarget();
+            long now = android.os.SystemClock.uptimeMillis();
+            float step = Math.abs(e.look.underScale * (1 - e.look.underPress)) * Math.min(1f, (now - underAt) / 120f);
+            underAt = now;
+            if (step <= 0 || Math.abs(target - underNow) <= step) underNow = target;
+            else underNow += Math.signum(target - underNow) * step;
+            invalidate();
+            if (underNow != target) postOnAnimation(this);
+        }
+    };
+
+    private float underTarget() {
+        boolean down = pressed || on || (e.type.equals("CUSTOM_MENU") && rootOpen);
+        return e.look.underScale * (down ? e.look.underPress : 1f);
+    }
+
+    private void pressLook() {
+        if (!looked() || !e.look.under) return;
+        if (underNow < 0) underNow = e.look.underScale;
+        underAt = android.os.SystemClock.uptimeMillis();
+        removeCallbacks(underAnim);
+        postOnAnimation(underAnim);
+    }
+
+    private final java.util.Map<Integer, android.graphics.BlurMaskFilter> blurs = new java.util.HashMap<>();
+
+    private android.graphics.BlurMaskFilter blur(float radius, android.graphics.BlurMaskFilter.Blur kind) {
+        int key = Math.max(1, Math.round(radius)) * 4 + kind.ordinal();
+        android.graphics.BlurMaskFilter f = blurs.get(key);
+        if (f == null) blurs.put(key, f = new android.graphics.BlurMaskFilter(Math.max(1, Math.round(radius)), kind));
+        return f;
+    }
+
+    /** Neon along the path: a blurred wide line and a thin bright core. */
+    private void neon(Canvas cv, Path path, PadProfile.Layer l, float alpha) {
+        float s = Math.max(0.05f, Math.min(1, l.neonSize));
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setColor(argb(l.neonColor, alpha));
+        p.setStrokeWidth(u * (0.4f + s * 1.2f));
+        p.setMaskFilter(blur(u * (0.6f + s * 2.6f), android.graphics.BlurMaskFilter.Blur.NORMAL));
+        cv.drawPath(path, p);
+        cv.drawPath(path, p);
+        p.setMaskFilter(null);
+        p.setStrokeWidth(u * 0.22f);
+        int c = l.neonColor, lit = ((Math.min(255, ((c >> 16) & 0xFF) + 90)) << 16) | ((Math.min(255, ((c >> 8) & 0xFF) + 90)) << 8)
+                | Math.min(255, (c & 0xFF) + 90);
+        p.setColor(argb(lit, alpha));
+        cv.drawPath(path, p);
+        p.setStrokeWidth(u * 0.25f);
+    }
+
+    /** The fill effect of a layer: bloom (a soft light around the shape) or a gradient fill. fillA: the fill's own alpha. */
+    private void effect(Canvas cv, Path path, PadProfile.Layer l, int baseRgb, float fillA, boolean down) {
+        float s = Math.max(0, Math.min(1, l.fxStrength));
+        if (l.fx.equals("BLOOM")) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(argb(l.fxColor, (down ? 0.9f : 0.45f) * (0.3f + 0.7f * s)));
+            p.setMaskFilter(blur(u * (1f + 4f * s), android.graphics.BlurMaskFilter.Blur.OUTER));
+            cv.drawPath(path, p);
+            p.setMaskFilter(null);
+        } else if (l.fx.startsWith("GRADIENT") && fillA > 0) {
+            android.graphics.RectF b = new android.graphics.RectF();
+            path.computeBounds(b, true);
+            int c0 = argb(baseRgb, fillA), c1 = argb(l.fxColor, fillA * (0.4f + 0.6f * s));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            p.setShader(l.fx.equals("GRADIENT_R")
+                    ? new android.graphics.RadialGradient(b.centerX(), b.centerY(), Math.max(1, Math.max(b.width(), b.height()) / 2),
+                            c0, c1, android.graphics.Shader.TileMode.CLAMP)
+                    : new android.graphics.LinearGradient(0, b.top, 0, b.bottom, c0, c1, android.graphics.Shader.TileMode.CLAMP));
+            cv.drawPath(path, p);
+            p.setShader(null);
+        }
+    }
+
+    /** A button in its free form: the under-copy, then the button, each with its neon and effect. */
+    private void drawLooked(Canvas cv, float sw, boolean down) {
+        PadProfile.Look l = e.look;
+        boolean outlined = st.showOutline || marked;
+        int ink = outline();
+        if (l.under) {
+            if (underNow < 0) underNow = underTarget();
+            Path up = form(underNow, new Path());
+            boolean glow = l.bottom.neon && (!l.bottom.neonPress || down);
+            if (glow && !l.bottom.neonOver) neon(cv, up, l.bottom, 1f);
+            effect(cv, up, l.bottom, l.underColor, l.underAlpha, down);
+            if (!l.bottom.fx.startsWith("GRADIENT")) {
+                fill(argb(l.underColor, l.underAlpha));
+                cv.drawPath(up, p);
+            }
+            if (glow && l.bottom.neonOver) neon(cv, up, l.bottom, 1f);
+        }
+        Path fp = form(1f, shapePath);
+        boolean glow = l.top.neon && (!l.top.neonPress || down);
+        if (glow && !l.top.neonOver) neon(cv, fp, l.top, 1f);
+        boolean gradient = l.top.fx.startsWith("GRADIENT");
+        effect(cv, fp, l.top, st.outlineColor, gradient ? (down ? st.outlineAlpha : st.outlineAlpha * 0.3f) : 0f, down);
+        if (down && !gradient) {
+            fill(outlined ? ink : argb(st.outlineColor, st.outlineAlpha * 0.35f));
+            cv.drawPath(fp, p);
+        }
+        if (outlined) {
+            stroke(ink);
+            p.setStrokeWidth(sw);
+            cv.drawPath(fp, p);
+        }
+        if (glow && l.top.neonOver) neon(cv, fp, l.top, 1f);
+        float cx = getWidth() / 2f, cy = getHeight() / 2f, bw = shapeHW * 2 - sw * 2, bh = shapeHH * 2 - sw * 2;
+        if (l.form.equals("TRIANGLE")) {  // the content sits low in a triangle, in its wider part
+            double a = Math.toRadians(l.rotation);
+            cx -= (float) Math.sin(a) * shapeHH * 0.3f;
+            cy += (float) Math.cos(a) * shapeHH * 0.3f;
+            bw *= 0.55f;
+            bh *= 0.6f;
+        }
+        glow(cv, cx, cy, Math.min(shapeHW, shapeHH));
+        boolean dark = down && outlined && !gradient;
+        drawContent(cv, cx, cy, bw, bh, dark ? DARK : content(), label(), e.iconId, !l.form.equals("SQUARE") || Math.abs(l.aspect - 1) < 0.2f,
+                e.scale, e.iconScale);
     }
 
     /** Whether the point (view coordinates) is on the element's shape (a round one is round to touch). */
     boolean hit(float x, float y) {
         if (x < 0 || y < 0 || x > getWidth() || y > getHeight()) return false;
         if (e.type.equals("SIDE_DRAWER")) return handleR.contains(x, y) || (drawerOpen && panelR.contains(x, y));
+        if (looked()) return onForm(x, y);
         boolean round = ((e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) && e.shape.equals("CIRCLE")) || e.type.equals("STICK") || e.type.equals("RADIAL_MENU")
                 || (e.type.equals("SCROLL_WHEEL") && e.scrollStyle.equals("DIAL"));
         if (!round) return true;
@@ -243,6 +434,7 @@ final class PadView extends View {
                 pressed = true;
                 break;
         }
+        pressLook();
         invalidate();
     }
 
@@ -354,6 +546,7 @@ final class PadView extends View {
                 pressed = false;
                 break;
         }
+        pressLook();
         invalidate();
     }
 
@@ -379,6 +572,8 @@ final class PadView extends View {
         half = -1;
         if (open) setOpen(false);
         pointer = -1;
+        removeCallbacks(underAnim);
+        underNow = -1;
         invalidate();
     }
 
@@ -1048,9 +1243,9 @@ final class PadView extends View {
             case "SIDE_DRAWER": drawDrawer(cv, sw); break;
             case "CUSTOM_MENU":
                 drawMenu(cv, sw);
-                drawButton(cv, sw, e.shape, rootOpen || pressed);
+                drawLooked(cv, sw, rootOpen || pressed);
                 break;
-            default: drawButton(cv, sw, e.shape, pressed || on); break;
+            default: drawLooked(cv, sw, pressed || on); break;
         }
     }
 

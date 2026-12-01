@@ -20,6 +20,15 @@ the user's profiles (.icp), the user's letters and words (pictures), the id → 
 | Editor | `PadEditor.java`: move (1 % grid), add, copy, delete, element panel, style panel, own-menu buttons, profiles (choose, new, copy, rename, delete) |
 | Bundled profiles | `assets/pads/profiles/controls-1..5.icp` → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update) |
 
+## Look of a button (0.219)
+
+`PadProfile.Look` (JSON "look", buttons and own-menu roots): form SQUARE / CIRCLE / TRIANGLE, corner 0..1, rotation,
+aspect (width / height, 0.25..4), base half size in steps (old shapes map to it: CIRCLE 3, SQUARE 2.5 with corner 0.3,
+RECT / ROUND_RECT 4 x 2); the under-copy (size, size while pressed — animated, colour, alpha); for the button and for
+the under-copy each a `Layer`: neon (colour, size, only while pressed, over or under the shape) and an effect (bloom,
+linear or radial gradient; strength, second colour). "shape" is still written (the nearest of the four) for Factory.
+The touch follows the turned form (Region of the path, 8 % bigger).
+
 ## Rules
 
 - Each element is its own view in the overlay: a full-screen layer that holds a finger gets every further finger

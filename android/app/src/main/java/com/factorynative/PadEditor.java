@@ -264,9 +264,14 @@ final class PadEditor extends FrameLayout {
         panel.removeAllViews();
     }
 
+    private String panelTitle;
+
     private void startPanel(String title, boolean element) {
         panelIsElement = element;
+        int keep = title.equals(panelTitle) && panelScroll.getVisibility() == VISIBLE ? panelScroll.getScrollY() : 0;
+        panelTitle = title;
         panel.removeAllViews();
+        panelScroll.post(() -> panelScroll.scrollTo(0, keep));
         LinearLayout head = new LinearLayout(a);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = new TextView(a);
@@ -310,10 +315,7 @@ final class PadEditor extends FrameLayout {
         }));
         switch (e.type) {
             case "BUTTON":
-                choice(Tr.t("Форма"), shapeName(e.shape), () -> pick(Tr.t("Форма"), PadProfile.SHAPES, this::shapeName, s -> {
-                    e.shape = s;
-                    changed(e);
-                }));
+                formSection(e);
                 hotkeys(e);
                 check(Tr.t("Залипание (касание — нажать, ещё касание — отпустить)"), e.toggle, v -> e.toggle = v);
                 check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
@@ -422,10 +424,7 @@ final class PadEditor extends FrameLayout {
                 break;
             }
             case "CUSTOM_MENU":
-                choice(Tr.t("Форма"), shapeName(e.shape), () -> pick(Tr.t("Форма"), PadProfile.SHAPES, this::shapeName, v -> {
-                    e.shape = v;
-                    changed(e);
-                }));
+                formSection(e);
                 choice(Tr.t("Открытие"), triggerName(e.trigger), () -> pick(Tr.t("Открытие"), PadProfile.TRIGGERS, this::triggerName, t -> {
                     e.trigger = t;
                     changed(e);
@@ -456,6 +455,14 @@ final class PadEditor extends FrameLayout {
                 changed(e);
             });
         }
+        if (e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) {
+            lookSection(e);
+            return;  // size and visibility are in the form section
+        }
+        sizeAndVisibility(e);
+    }
+
+    private void sizeAndVisibility(PadProfile.Element e) {
         slider(Tr.t("Размер, %"), 25, 300, Math.round(e.scale * 100), v -> {
             e.scale = v / 100f;
             changed(e);
@@ -465,6 +472,128 @@ final class PadEditor extends FrameLayout {
             e.opacity = v / 100f;
             selected.setAlpha(e.opacity);
         });
+    }
+
+    // ---- the free form and the look of a button (PadProfile.Look)
+
+    private void formSection(PadProfile.Element e) {
+        PadProfile.Look l = e.look;
+        header(Tr.t("Форма"));
+        segment(new String[] {"SQUARE", "CIRCLE", "TRIANGLE"}, new String[] {"▢ " + Tr.t("Квадрат"), "◯ " + Tr.t("Круг"),
+            "△ " + Tr.t("Треугольник")}, l.form, v -> {
+                l.form = v;
+                changed(e);
+            });
+        if (!l.form.equals("CIRCLE")) slider(Tr.t("Скругление углов, %"), 0, 100, Math.round(l.corner * 100), v -> {
+            l.corner = v / 100f;
+            changed(e);
+        });
+        slider(Tr.t("Поворот, °"), 0, 359, Math.round(((l.rotation % 360) + 360) % 360), v -> {
+            l.rotation = v;
+            changed(e);
+        });
+        // −100 … 100: flat (wide, low) … stretched (narrow, high); 0 = as wide as high
+        slider(Tr.t("Сплюснуть ↔ растянуть"), -100, 100, Math.round((float) (-Math.log(l.aspect) / Math.log(2) * 50)), v -> {
+            l.aspect = (float) Math.pow(2, -v / 50.0);
+            changed(e);
+        });
+        sizeAndVisibility(e);
+    }
+
+    private void lookSection(PadProfile.Element e) {
+        PadProfile.Look l = e.look;
+        header(Tr.t("Кнопка: неон и эффект"));
+        layerSection(e, l.top);
+        header(Tr.t("Подложка (копия под кнопкой)"));
+        check(Tr.t("Показывать подложку"), l.under, v -> l.under = v);
+        if (!l.under) return;
+        slider(Tr.t("Размер подложки, %"), 50, 200, Math.round(l.underScale * 100), v -> {
+            l.underScale = v / 100f;
+            changed(e);
+        });
+        slider(Tr.t("При нажатии, % (меньше 100 — сжимается, больше — растёт)"), 30, 200, Math.round(l.underPress * 100), v -> {
+            l.underPress = v / 100f;
+            changed(e);
+        });
+        colorRow(Tr.t("Цвет подложки"), l.underColor, c -> {
+            l.underColor = c;
+            changed(e);
+        });
+        slider(Tr.t("Видимость подложки, %"), 0, 100, Math.round(l.underAlpha * 100), v -> {
+            l.underAlpha = v / 100f;
+            changed(e);
+        });
+        header(Tr.t("Подложка: неон и эффект"));
+        layerSection(e, l.bottom);
+    }
+
+    private void layerSection(PadProfile.Element e, PadProfile.Layer y) {
+        check(Tr.t("Неон"), y.neon, v -> y.neon = v);
+        if (y.neon) {
+            colorRow(Tr.t("Цвет неона"), y.neonColor, c -> {
+                y.neonColor = c;
+                changed(e);
+            });
+            slider(Tr.t("Сила неона, %"), 5, 100, Math.round(y.neonSize * 100), v -> {
+                y.neonSize = v / 100f;
+                changed(e);
+            });
+            segment(new String[] {"PRESS", "ALWAYS"}, new String[] {Tr.t("При нажатии"), Tr.t("Всегда")}, y.neonPress ? "PRESS" : "ALWAYS",
+                    v -> {
+                        y.neonPress = v.equals("PRESS");
+                        changed(e);
+                    });
+            segment(new String[] {"UNDER", "OVER"}, new String[] {Tr.t("Под фигурой"), Tr.t("Поверх")}, y.neonOver ? "OVER" : "UNDER", v -> {
+                y.neonOver = v.equals("OVER");
+                changed(e);
+            });
+        }
+        panel.addView(title(Tr.t("Эффект")));
+        segment(PadProfile.FX, new String[] {Tr.t("Нет"), Tr.t("Блум"), Tr.t("Градиент"), Tr.t("Круговой")}, y.fx, v -> {
+            y.fx = v;
+            changed(e);
+        });
+        if (!y.fx.equals("NONE")) {
+            slider(Tr.t("Сила эффекта, %"), 0, 100, Math.round(y.fxStrength * 100), v -> {
+                y.fxStrength = v / 100f;
+                changed(e);
+            });
+            colorRow(y.fx.equals("BLOOM") ? Tr.t("Цвет свечения") : Tr.t("Второй цвет градиента"), y.fxColor, c -> {
+                y.fxColor = c;
+                changed(e);
+            });
+        }
+    }
+
+    /** A bold line between the panel's parts. */
+    private void header(String s) {
+        TextView t = new TextView(a);
+        t.setText(s);
+        t.setTextSize(14);
+        t.setTextColor(0xFFFF9F1C);
+        t.setPadding(0, a.dp(12), 0, a.dp(2));
+        panel.addView(t);
+    }
+
+    /** One choice of a few, as a row of chips (the chosen one lit); a choice makes the panel again. */
+    private void segment(String[] values, String[] names, String current, Got<String> got) {
+        LinearLayout row = new LinearLayout(a);
+        for (int i = 0; i < values.length; i++) {
+            final String v = values[i];
+            TextView c = chip(names[i], () -> {
+                got.got(v);
+                if (reopen != null) reopen.run();
+            });
+            if (v.equals(current)) {
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setColor(0xE0FF9F1C);
+                g.setCornerRadius(a.dp(6f));
+                c.setBackground(g);
+                c.setTextColor(0xFF1E1E1E);
+            }
+            row.addView(c, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        panel.addView(row);
     }
 
     private void changed(PadProfile.Element e) {
@@ -696,17 +825,8 @@ final class PadEditor extends FrameLayout {
         if (keys.isEmpty()) note(Tr.t("Нет клавиш: кнопка ничего не нажимает."));
         for (int i = 0; i < keys.size(); i++) {
             final int at = i;
-            LinearLayout row = new LinearLayout(a);
+            LinearLayout row = new LinearLayout(a);  // the bin, "Выбрать", the key
             row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView name = new TextView(a);
-            name.setText(PadBinding.label(keys.get(i)) + "  (" + keys.get(i) + ")");
-            name.setTextSize(14);
-            name.setTextColor(Color.WHITE);
-            row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            row.addView(chip(Tr.t("Выбрать"), () -> pickBinding(Tr.t("Горячая клавиша"), v -> {
-                keys.set(at, v);
-                setHotkeys(e, keys);
-            })));
             TextView bin = chip("🗑", () -> {
                 keys.remove(at);
                 setHotkeys(e, keys);
@@ -714,6 +834,16 @@ final class PadEditor extends FrameLayout {
             });
             bin.setContentDescription(Tr.t("Удалить"));
             row.addView(bin);
+            row.addView(chip(Tr.t("Выбрать"), () -> pickBinding(Tr.t("Горячая клавиша"), v -> {
+                keys.set(at, v);
+                setHotkeys(e, keys);
+            })));
+            TextView name = new TextView(a);
+            name.setText(PadBinding.label(keys.get(i)) + "  (" + keys.get(i) + ")");
+            name.setTextSize(14);
+            name.setTextColor(Color.WHITE);
+            name.setPadding(a.dp(6), 0, 0, 0);
+            row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             panel.addView(row);
         }
         if (keys.size() < 4) panel.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), v -> {
@@ -927,6 +1057,7 @@ final class PadEditor extends FrameLayout {
             got.got(on);
             if (selected != null) changed(selected.e);
             else redraw();
+            if (reopen != null) post(reopen);  // rows that hang on the box come or go
         });
         panel.addView(cb);
     }
@@ -982,8 +1113,7 @@ final class PadEditor extends FrameLayout {
             sw.setBackground(g);
             sw.setOnClickListener(v -> {
                 got.got(c);
-                if (panelIsElement) openPanel();
-                else stylePanel();
+                if (reopen != null) reopen.run();
             });
             android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
             lp.width = a.dp(40);
@@ -995,7 +1125,7 @@ final class PadEditor extends FrameLayout {
         TextView hex = chip(Tr.t("Свой цвет (#RRGGBB)"), () -> ask(name, String.format("%06X", value & 0xFFFFFF), s -> {
             try {
                 got.got(Integer.parseInt(s.replace("#", "").trim(), 16) & 0xFFFFFF);
-                stylePanel();
+                if (reopen != null) reopen.run();
             } catch (NumberFormatException ex) {
                 toast(Tr.t("Нужен код вида FF9F1C"));
             }

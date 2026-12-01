@@ -167,6 +167,114 @@ final class PadProfile {
         }
     }
 
+    static final String[] FORMS = {"SQUARE", "CIRCLE", "TRIANGLE"};
+    static final String[] FX = {"NONE", "BLOOM", "GRADIENT_L", "GRADIENT_R"};
+
+    /** The glow and the fill effect of one layer (the button, or its under-copy). */
+    static final class Layer {
+        boolean neon, neonPress = true, neonOver;  // neonPress: only while pressed; neonOver: over the shape (else under)
+        int neonColor = 0x00E5FF;
+        float neonSize = 0.5f;  // 0..1
+        String fx = "NONE";
+        float fxStrength = 0.5f;  // 0..1
+        int fxColor = 0xFF9F1C;  // the gradient's second colour, the bloom's colour
+
+        static Layer read(JSONObject o) {
+            Layer l = new Layer();
+            if (o == null) return l;
+            l.neon = o.optBoolean("neon", false);
+            l.neonPress = o.optBoolean("neonPress", true);
+            l.neonOver = o.optBoolean("neonOver", false);
+            l.neonColor = o.optInt("neonColor", 0x00E5FF) & 0xFFFFFF;
+            l.neonSize = (float) o.optDouble("neonSize", 0.5);
+            l.fx = o.optString("fx", "NONE");
+            l.fxStrength = (float) o.optDouble("fxStrength", 0.5);
+            l.fxColor = o.optInt("fxColor", 0xFF9F1C) & 0xFFFFFF;
+            return l;
+        }
+
+        JSONObject json() throws org.json.JSONException {
+            JSONObject o = new JSONObject();
+            o.put("neon", neon);
+            o.put("neonPress", neonPress);
+            o.put("neonOver", neonOver);
+            o.put("neonColor", neonColor);
+            o.put("neonSize", (double) neonSize);
+            o.put("fx", fx);
+            o.put("fxStrength", (double) fxStrength);
+            o.put("fxColor", fxColor);
+            return o;
+        }
+    }
+
+    /**
+     * FNative's own look of a button (JSON "look"; Factory skips it): a free form instead of the four shapes, the
+     * under-copy that grows or shrinks on a press, neon and a fill effect for both. Without it in the file it comes
+     * from the old shape (the same picture as before).
+     */
+    static final class Look {
+        String form = "CIRCLE";
+        float corner, rotation, aspect = 1f;  // corner 0..1; rotation degrees; aspect = width / height
+        float base = 3f;  // half size in steps for scale 1 (the old shapes: 3, 2.5, about 2.83)
+        boolean under;
+        float underScale = 1.12f, underPress = 0.85f, underAlpha = 0.5f;  // underPress: times underScale while pressed
+        int underColor = 0xFFFFFF;
+        Layer top = new Layer(), bottom = new Layer();
+
+        static Look fromShape(String shape) {
+            Look l = new Look();
+            switch (shape) {
+                case "RECT": l.form = "SQUARE"; l.aspect = 2f; l.base = (float) Math.sqrt(8); break;
+                case "ROUND_RECT": l.form = "SQUARE"; l.aspect = 2f; l.corner = 1f; l.base = (float) Math.sqrt(8); break;
+                case "SQUARE": l.form = "SQUARE"; l.corner = 0.3f; l.base = 2.5f; break;
+                default: break;
+            }
+            return l;
+        }
+
+        static Look read(JSONObject o, String shape) {
+            if (o == null) return fromShape(shape);
+            Look l = new Look();
+            l.form = o.optString("form", "CIRCLE");
+            l.corner = (float) o.optDouble("corner", 0);
+            l.rotation = (float) o.optDouble("rotation", 0);
+            l.aspect = Math.max(0.25f, Math.min(4f, (float) o.optDouble("aspect", 1)));
+            l.base = (float) o.optDouble("base", 3);
+            l.under = o.optBoolean("under", false);
+            l.underScale = (float) o.optDouble("underScale", 1.12);
+            l.underPress = (float) o.optDouble("underPress", 0.85);
+            l.underAlpha = (float) o.optDouble("underAlpha", 0.5);
+            l.underColor = o.optInt("underColor", 0xFFFFFF) & 0xFFFFFF;
+            l.top = Layer.read(o.optJSONObject("top"));
+            l.bottom = Layer.read(o.optJSONObject("bottom"));
+            return l;
+        }
+
+        JSONObject json() throws org.json.JSONException {
+            JSONObject o = new JSONObject();
+            o.put("form", form);
+            o.put("corner", (double) corner);
+            o.put("rotation", (double) rotation);
+            o.put("aspect", (double) aspect);
+            o.put("base", (double) base);
+            o.put("under", under);
+            o.put("underScale", (double) underScale);
+            o.put("underPress", (double) underPress);
+            o.put("underAlpha", (double) underAlpha);
+            o.put("underColor", underColor);
+            o.put("top", top.json());
+            o.put("bottom", bottom.json());
+            return o;
+        }
+
+        /** The nearest of Factory's four shapes (written as "shape" too, for Factory). */
+        String shape() {
+            if (form.equals("CIRCLE")) return "CIRCLE";
+            if (Math.abs(aspect - 1) < 0.2f) return "SQUARE";
+            return corner > 0.7f ? "ROUND_RECT" : "RECT";
+        }
+    }
+
     static final class Element {
         String type = "BUTTON", shape = "CIRCLE", text = "";
         String[] bindings = {PadBinding.NONE, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
@@ -188,6 +296,8 @@ final class PadProfile {
         int drawerSide = SIDE_LEFT, gridColumns = 3, gridRows = 3;
         String drawerLayout = "VERTICAL";
         boolean gridByRows, autoClose;
+        /** The look of a button and of an own menu's root (null until read or made). */
+        Look look = new Look();
         // the own menu: the root's buttons (a tree)
         final List<Node> nodes = new ArrayList<>();
         boolean rootAsButton;
@@ -258,6 +368,7 @@ final class PadProfile {
             e.extra = o;
             e.type = o.optString("type", "BUTTON");
             e.shape = o.optString("shape", "CIRCLE");
+            e.look = Look.read(o.optJSONObject("look"), e.shape);
             JSONArray b = o.optJSONArray("bindings");
             if (b != null) {
                 e.bindings = new String[b.length()];
@@ -303,6 +414,10 @@ final class PadProfile {
         JSONObject json() throws org.json.JSONException {
             JSONObject o = new JSONObject(extra.toString());
             o.put("type", type);
+            if (type.equals("BUTTON") || type.equals("CUSTOM_MENU")) {
+                o.put("look", look.json());
+                shape = look.shape();
+            }
             o.put("shape", shape);
             JSONArray b = new JSONArray();
             for (String s : bindings) b.put(s);
