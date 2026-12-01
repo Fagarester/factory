@@ -74,7 +74,6 @@ public class PadTest {
         float sq = (float) Math.sqrt(rect.look.aspect);
         check(Math.abs(rect.look.base * sq - 4) < 1e-3 && Math.abs(rect.look.base / sq - 2) < 1e-3, "old RECT = 4 x 2 steps in the free form");
         PadProfile.Element lk = PadProfile.Element.of("BUTTON");
-        lk.look.form = "TRIANGLE";
         lk.look.rotation = 45;
         lk.look.under = true;
         lk.look.underPress = 1.3f;
@@ -82,12 +81,15 @@ public class PadTest {
         lk.look.top.neonColor = 0xFF00FF;
         lk.look.bottom.fx = "BLOOM";
         PadProfile.Element lk2 = PadProfile.Element.read(lk.json());
-        check(lk2.look.form.equals("TRIANGLE") && lk2.look.rotation == 45 && lk2.look.under && Math.abs(lk2.look.underPress - 1.3f) < 1e-6
+        check(lk2.look.rotation == 45 && lk2.look.under && Math.abs(lk2.look.underPress - 1.3f) < 1e-6
                 && lk2.look.top.neon && lk2.look.top.neonColor == 0xFF00FF && lk2.look.bottom.fx.equals("BLOOM"), "look round trip");
-        lk.look.form = "SQUARE";
         lk.look.aspect = 2;
         lk.look.corner = 1;
         check(lk.json().getString("shape").equals("ROUND_RECT"), "a wide round square is written as Factory's ROUND_RECT");
+        PadProfile.Element old = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"form\":\"CIRCLE\",\"corner\":0}}"));
+        check(old.look.corner == 1f && old.json().getString("shape").equals("CIRCLE"), "0.219 circle = a square rounded all the way");
+        PadProfile.Element circ = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"shape\":\"CIRCLE\"}"));
+        check(circ.look.corner == 1f && circ.json().getString("shape").equals("CIRCLE"), "Factory's circle stays a circle");
         // a new element per type, its JSON round trip
         for (String t : PadProfile.TYPES) {
             PadProfile.Element e = PadProfile.Element.of(t);

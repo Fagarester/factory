@@ -134,7 +134,7 @@ final class PadView extends View {
         halfH = h * u * e.scale;
     }
 
-    // ---- the free form of a button (PadProfile.Look): square, circle or triangle; corners, turn, aspect
+    // ---- the free form of a button (PadProfile.Look): a square, its corners rounded, turned, flattened or stretched
 
     private float shapeHW, shapeHH;
     private final Path shapePath = new Path();
@@ -148,42 +148,14 @@ final class PadView extends View {
     private Path form(float k, Path out) {
         PadProfile.Look l = e.look;
         float cx = getWidth() / 2f, cy = getHeight() / 2f, hw = shapeHW * k, hh = shapeHH * k;
+        float rad = Math.max(0, Math.min(1, l.corner)) * Math.min(hw, hh);
         out.reset();
-        switch (l.form) {
-            case "CIRCLE":
-                out.addOval(cx - hw, cy - hh, cx + hw, cy + hh, Path.Direction.CW);
-                break;
-            case "TRIANGLE": {
-                float[] x = {cx, cx + hw, cx - hw}, y = {cy - hh, cy + hh, cy + hh};
-                float d = Math.max(0, Math.min(1, l.corner)) * Math.min(hw, hh) * 0.6f;
-                for (int i = 0; i < 3; i++) {  // each corner cut at d along both edges and rounded through the corner
-                    int pi = (i + 2) % 3, ni = (i + 1) % 3;
-                    float[] a = toward(x[i], y[i], x[pi], y[pi], d), b = toward(x[i], y[i], x[ni], y[ni], d);
-                    if (i == 0) out.moveTo(a[0], a[1]);
-                    else out.lineTo(a[0], a[1]);
-                    out.quadTo(x[i], y[i], b[0], b[1]);
-                }
-                out.close();
-                break;
-            }
-            default: {
-                float rad = Math.max(0, Math.min(1, l.corner)) * Math.min(hw, hh);
-                out.addRoundRect(cx - hw, cy - hh, cx + hw, cy + hh, rad, rad, Path.Direction.CW);
-                break;
-            }
-        }
+        out.addRoundRect(cx - hw, cy - hh, cx + hw, cy + hh, rad, rad, Path.Direction.CW);
         if (l.rotation != 0) {
             turn.setRotate(l.rotation, cx, cy);
             out.transform(turn);
         }
         return out;
-    }
-
-    private static float[] toward(float x0, float y0, float x1, float y1, float d) {
-        float dx = x1 - x0, dy = y1 - y0, len = (float) Math.hypot(dx, dy);
-        if (len < 1e-3f) return new float[] {x0, y0};
-        float k = Math.min(d, len / 2) / len;
-        return new float[] {x0 + dx * k, y0 + dy * k};
     }
 
     private boolean onForm(float x, float y) {
@@ -209,8 +181,37 @@ final class PadView extends View {
         }
     };
 
+    /** The editor's look at a pressed state: 0 as is, 1 pressed, 2 pressed and let go in turn. */
+    int preview;
+    private boolean blinkOn;
+    private final Runnable blink = new Runnable() {
+        @Override public void run() {
+            if (preview != 2 || !c.editing) {
+                blinkOn = false;
+                return;
+            }
+            blinkOn = !blinkOn;
+            pressLook();
+            invalidate();
+            postDelayed(this, 700);
+        }
+    };
+
+    void setPreview(int mode) {
+        preview = mode;
+        removeCallbacks(blink);
+        blinkOn = false;
+        if (mode == 2) post(blink);
+        pressLook();
+        invalidate();
+    }
+
+    private boolean previewDown() {
+        return c.editing && marked && (preview == 1 || (preview == 2 && blinkOn));
+    }
+
     private float underTarget() {
-        boolean down = pressed || on || (e.type.equals("CUSTOM_MENU") && rootOpen);
+        boolean down = pressed || on || (e.type.equals("CUSTOM_MENU") && rootOpen) || previewDown();
         return e.look.underScale * (down ? e.look.underPress : 1f);
     }
 
@@ -307,17 +308,9 @@ final class PadView extends View {
         }
         if (glow && l.top.neonOver) neon(cv, fp, l.top, 1f);
         float cx = getWidth() / 2f, cy = getHeight() / 2f, bw = shapeHW * 2 - sw * 2, bh = shapeHH * 2 - sw * 2;
-        if (l.form.equals("TRIANGLE")) {  // the content sits low in a triangle, in its wider part
-            double a = Math.toRadians(l.rotation);
-            cx -= (float) Math.sin(a) * shapeHH * 0.3f;
-            cy += (float) Math.cos(a) * shapeHH * 0.3f;
-            bw *= 0.55f;
-            bh *= 0.6f;
-        }
         glow(cv, cx, cy, Math.min(shapeHW, shapeHH));
         boolean dark = down && outlined && !gradient;
-        drawContent(cv, cx, cy, bw, bh, dark ? DARK : content(), label(), e.iconId, !l.form.equals("SQUARE") || Math.abs(l.aspect - 1) < 0.2f,
-                e.scale, e.iconScale);
+        drawContent(cv, cx, cy, bw, bh, dark ? DARK : content(), label(), e.iconId, Math.abs(l.aspect - 1) < 0.2f, e.scale, e.iconScale);
     }
 
     /** Whether the point (view coordinates) is on the element's shape (a round one is round to touch). */
@@ -1204,7 +1197,7 @@ final class PadView extends View {
     }
 
     private int outline() {
-        return marked ? 0xFFFF9F1C : argb(st.outlineColor, st.outlineAlpha);
+        return argb(st.outlineColor, st.outlineAlpha);
     }
 
     private int content() {
@@ -1243,9 +1236,17 @@ final class PadView extends View {
             case "SIDE_DRAWER": drawDrawer(cv, sw); break;
             case "CUSTOM_MENU":
                 drawMenu(cv, sw);
-                drawLooked(cv, sw, rootOpen || pressed);
+                drawLooked(cv, sw, rootOpen || pressed || previewDown());
                 break;
-            default: drawLooked(cv, sw, pressed || on); break;
+            default: drawLooked(cv, sw, pressed || on || previewDown()); break;
+        }
+        if (marked) {  // the editor's selection: a dashed frame around, the element keeps its own colours
+            stroke(0xFFFF9F1C);
+            p.setStrokeWidth(Math.max(2, u * 0.18f));
+            p.setPathEffect(new android.graphics.DashPathEffect(new float[] {u * 0.8f, u * 0.5f}, 0));
+            cv.drawRect(1, 1, w - 1, h - 1, p);
+            p.setPathEffect(null);
+            p.setStrokeWidth(sw);
         }
     }
 

@@ -101,7 +101,7 @@ final class PadEditor extends FrameLayout {
         a.padsForEditor(true);
         select(null);
         closePanel();
-        setBackgroundColor(0x66000000);
+        setBackgroundColor(0x1A000000);  // barely dimmed: colours and glows show as in the game
         setVisibility(VISIBLE);
         bringToFront();
     }
@@ -192,6 +192,7 @@ final class PadEditor extends FrameLayout {
     }
 
     private void select(PadView v) {
+        if (selected != null && selected != v) selected.setPreview(0);
         if (selected != null) {
             selected.marked = false;
             selected.invalidate();
@@ -479,12 +480,7 @@ final class PadEditor extends FrameLayout {
     private void formSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
         header(Tr.t("Форма"));
-        segment(new String[] {"SQUARE", "CIRCLE", "TRIANGLE"}, new String[] {"▢ " + Tr.t("Квадрат"), "◯ " + Tr.t("Круг"),
-            "△ " + Tr.t("Треугольник")}, l.form, v -> {
-                l.form = v;
-                changed(e);
-            });
-        if (!l.form.equals("CIRCLE")) slider(Tr.t("Скругление углов, %"), 0, 100, Math.round(l.corner * 100), v -> {
+        slider(Tr.t("Скругление, % (100 — круг)"), 0, 100, Math.round(l.corner * 100), v -> {
             l.corner = v / 100f;
             changed(e);
         });
@@ -500,20 +496,35 @@ final class PadEditor extends FrameLayout {
         sizeAndVisibility(e);
     }
 
+    /** Which layer the look part of the panel sets: the button (0) or its under-copy (1). */
+    private int layerTab;
+
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
-        header(Tr.t("Кнопка: неон и эффект"));
-        layerSection(e, l.top);
-        header(Tr.t("Подложка (копия под кнопкой)"));
+        header(Tr.t("Вид при нажатии и эффекты"));
+        panel.addView(title(Tr.t("Просмотр (видно сразу, пока открыт редактор):")));
+        segment(new String[] {"0", "1", "2"}, new String[] {Tr.t("Обычная"), Tr.t("Нажата"), Tr.t("Мигает")},
+                String.valueOf(selected.preview), v -> selected.setPreview(Integer.parseInt(v)));
+        panel.addView(title(Tr.t("Настраиваем:")));
+        segment(new String[] {"0", "1"}, new String[] {Tr.t("Кнопка"), Tr.t("Подложка")}, String.valueOf(layerTab),
+                v -> layerTab = Integer.parseInt(v));
+        if (layerTab == 0) {
+            layerHeader(Tr.t("Слой: кнопка"), 0xFF4FC3F7);
+            layerSection(e, l.top);
+            return;
+        }
+        layerHeader(Tr.t("Слой: подложка — копия под кнопкой"), 0xFFBA68C8);
         check(Tr.t("Показывать подложку"), l.under, v -> l.under = v);
         if (!l.under) return;
         slider(Tr.t("Размер подложки, %"), 50, 200, Math.round(l.underScale * 100), v -> {
             l.underScale = v / 100f;
             changed(e);
+            selected.setPreview(selected.preview);
         });
         slider(Tr.t("При нажатии, % (меньше 100 — сжимается, больше — растёт)"), 30, 200, Math.round(l.underPress * 100), v -> {
             l.underPress = v / 100f;
             changed(e);
+            selected.setPreview(selected.preview);
         });
         colorRow(Tr.t("Цвет подложки"), l.underColor, c -> {
             l.underColor = c;
@@ -523,8 +534,20 @@ final class PadEditor extends FrameLayout {
             l.underAlpha = v / 100f;
             changed(e);
         });
-        header(Tr.t("Подложка: неон и эффект"));
         layerSection(e, l.bottom);
+    }
+
+    /** A coloured band with the layer's name: the rows under it set that layer. */
+    private void layerHeader(String s, int color) {
+        TextView t = new TextView(a);
+        t.setText(s);
+        t.setTextSize(14);
+        t.setTextColor(0xFF1E1E1E);
+        t.setBackgroundColor(color);
+        t.setPadding(a.dp(8), a.dp(4), a.dp(8), a.dp(4));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = a.dp(8);
+        panel.addView(t, lp);
     }
 
     private void layerSection(PadProfile.Element e, PadProfile.Layer y) {

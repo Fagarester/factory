@@ -167,7 +167,6 @@ final class PadProfile {
         }
     }
 
-    static final String[] FORMS = {"SQUARE", "CIRCLE", "TRIANGLE"};
     static final String[] FX = {"NONE", "BLOOM", "GRADIENT_L", "GRADIENT_R"};
 
     /** The glow and the fill effect of one layer (the button, or its under-copy). */
@@ -208,13 +207,13 @@ final class PadProfile {
     }
 
     /**
-     * FNative's own look of a button (JSON "look"; Factory skips it): a free form instead of the four shapes, the
+     * FNative's own look of a button (JSON "look"; Factory skips it): a square that its corners round up to a circle
+     * (or a capsule, stretched) instead of the four shapes; turned, flattened or stretched; the
      * under-copy that grows or shrinks on a press, neon and a fill effect for both. Without it in the file it comes
      * from the old shape (the same picture as before).
      */
     static final class Look {
-        String form = "CIRCLE";
-        float corner, rotation, aspect = 1f;  // corner 0..1; rotation degrees; aspect = width / height
+        float corner = 0.25f, rotation, aspect = 1f;  // corner 0..1 (1: round ends); rotation degrees; aspect = width / height
         float base = 3f;  // half size in steps for scale 1 (the old shapes: 3, 2.5, about 2.83)
         boolean under;
         float underScale = 1.12f, underPress = 0.85f, underAlpha = 0.5f;  // underPress: times underScale while pressed
@@ -224,10 +223,10 @@ final class PadProfile {
         static Look fromShape(String shape) {
             Look l = new Look();
             switch (shape) {
-                case "RECT": l.form = "SQUARE"; l.aspect = 2f; l.base = (float) Math.sqrt(8); break;
-                case "ROUND_RECT": l.form = "SQUARE"; l.aspect = 2f; l.corner = 1f; l.base = (float) Math.sqrt(8); break;
-                case "SQUARE": l.form = "SQUARE"; l.corner = 0.3f; l.base = 2.5f; break;
-                default: break;
+                case "RECT": l.aspect = 2f; l.corner = 0; l.base = (float) Math.sqrt(8); break;
+                case "ROUND_RECT": l.aspect = 2f; l.corner = 1f; l.base = (float) Math.sqrt(8); break;
+                case "SQUARE": l.corner = 0.3f; l.base = 2.5f; break;
+                default: l.corner = 1f; break;  // CIRCLE: a square rounded all the way
             }
             return l;
         }
@@ -235,8 +234,8 @@ final class PadProfile {
         static Look read(JSONObject o, String shape) {
             if (o == null) return fromShape(shape);
             Look l = new Look();
-            l.form = o.optString("form", "CIRCLE");
-            l.corner = (float) o.optDouble("corner", 0);
+            // 0.219 had a form: a circle is a square rounded all the way; a triangle becomes a square
+            l.corner = o.optString("form", "SQUARE").equals("CIRCLE") ? 1f : (float) o.optDouble("corner", 0.25);
             l.rotation = (float) o.optDouble("rotation", 0);
             l.aspect = Math.max(0.25f, Math.min(4f, (float) o.optDouble("aspect", 1)));
             l.base = (float) o.optDouble("base", 3);
@@ -252,7 +251,6 @@ final class PadProfile {
 
         JSONObject json() throws org.json.JSONException {
             JSONObject o = new JSONObject();
-            o.put("form", form);
             o.put("corner", (double) corner);
             o.put("rotation", (double) rotation);
             o.put("aspect", (double) aspect);
@@ -269,8 +267,7 @@ final class PadProfile {
 
         /** The nearest of Factory's four shapes (written as "shape" too, for Factory). */
         String shape() {
-            if (form.equals("CIRCLE")) return "CIRCLE";
-            if (Math.abs(aspect - 1) < 0.2f) return "SQUARE";
+            if (Math.abs(aspect - 1) < 0.2f) return corner > 0.9f ? "CIRCLE" : "SQUARE";
             return corner > 0.7f ? "ROUND_RECT" : "RECT";
         }
     }

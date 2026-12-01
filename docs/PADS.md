@@ -22,12 +22,14 @@ the user's profiles (.icp), the user's letters and words (pictures), the id → 
 
 ## Look of a button (0.219)
 
-`PadProfile.Look` (JSON "look", buttons and own-menu roots): form SQUARE / CIRCLE / TRIANGLE, corner 0..1, rotation,
+`PadProfile.Look` (JSON "look", buttons and own-menu roots): a square, corner 0..1 (1 = circle, or a capsule when
+stretched; 0.219's "form" CIRCLE reads as corner 1, TRIANGLE as a square), rotation,
 aspect (width / height, 0.25..4), base half size in steps (old shapes map to it: CIRCLE 3, SQUARE 2.5 with corner 0.3,
 RECT / ROUND_RECT 4 x 2); the under-copy (size, size while pressed — animated, colour, alpha); for the button and for
 the under-copy each a `Layer`: neon (colour, size, only while pressed, over or under the shape) and an effect (bloom,
 linear or radial gradient; strength, second colour). "shape" is still written (the nearest of the four) for Factory.
-The touch follows the turned form (Region of the path, 8 % bigger).
+The touch follows the turned form (Region of the path, 8 % bigger). The editor's "Просмотр" (PadView.preview: as is,
+pressed, blinking) shows the pressed look and the under-copy's animation of the selected element live.
 
 ## Rules
 
