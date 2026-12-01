@@ -147,8 +147,8 @@ final class PadView extends View {
     /** One drawn state of a layer: what a press and an animation make of it, or a mix of two layers (a morph). */
     private static final class V {
         float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fx2A, fx2Strength, wave, waveA;
-        int color, lineColor, lineColor2, neonColor, fxColor, fx2Color, pressColor;
-        float lineA2;
+        int color, color2, lineColor, lineColor2, neonColor, fxColor, fx2Color, pressColor;
+        float lineA2, alpha2;
         float pressA;
         boolean line, neonOver;
         String fx = "NONE", fx2 = "NONE";
@@ -163,6 +163,9 @@ final class PadView extends View {
         v.scale = y.scale;
         v.color = y.color;
         v.alpha = y.alpha;
+        // a plain fill is a gradient of one colour: so a plain and a gradient state flow into each other
+        v.color2 = y.fillGrad ? y.color2 : y.color;
+        v.alpha2 = y.fillGrad ? y.alpha2 : y.alpha;
         v.line = y.line && (st.showOutline || y.lineColor >= 0);
         v.lineColor = y.lineColor >= 0 ? y.lineColor : st.outlineColor;
         v.lineA = y.lineColor >= 0 ? y.lineAlpha : st.outlineAlpha;
@@ -203,8 +206,11 @@ final class PadView extends View {
         v.rot = a.rot + dr * k;
         v.aspect = (float) Math.exp(mix((float) Math.log(a.aspect), (float) Math.log(b.aspect), k));
         v.scale = mix(a.scale, b.scale, k);
-        v.color = seen(a.alpha, b.alpha) ? mixColor(a.color, b.color, k) : a.alpha > 0 ? a.color : b.color;
+        boolean fillA = a.alpha > 0.001f || a.alpha2 > 0.001f, fillB = b.alpha > 0.001f || b.alpha2 > 0.001f;
+        v.color = fillA && fillB ? mixColor(a.color, b.color, k) : fillA ? a.color : b.color;
+        v.color2 = fillA && fillB ? mixColor(a.color2, b.color2, k) : fillA ? a.color2 : b.color2;
         v.alpha = mix(a.alpha, b.alpha, k);
+        v.alpha2 = mix(a.alpha2, b.alpha2, k);
         float la = a.line ? a.lineA : 0, lb = b.line ? b.lineA : 0, la2 = a.line ? a.lineA2 : 0, lb2 = b.line ? b.lineA2 : 0;
         v.line = a.line || b.line;
         boolean lineA = la > 0.001f || la2 > 0.001f, lineB = lb > 0.001f || lb2 > 0.001f;
@@ -377,9 +383,19 @@ final class PadView extends View {
         if (!v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
         if (!v.fx2.equals("BLOOM")) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
         boolean gradient = (v.fx.startsWith("GRADIENT") && v.fxA > 0.5f) || (v.fx2.startsWith("GRADIENT") && v.fx2A > 0.5f);
-        if (v.alpha > 0 && !gradient) {
+        if ((v.alpha > 0 || v.alpha2 > 0) && !gradient) {
             fill(argb(v.color, v.alpha));
+            int c1 = argb(v.color, v.alpha), c2 = argb(v.color2, v.alpha2);
+            if (c1 != c2) {  // round the centre: colour 1 at the top, colour 2 at the bottom, and back (no seam)
+                android.graphics.SweepGradient g = new android.graphics.SweepGradient(getWidth() / 2f, getHeight() / 2f,
+                        new int[] {c1, c2, c1}, null);
+                turn.setRotate(v.rot - 90, getWidth() / 2f, getHeight() / 2f);
+                g.setLocalMatrix(turn);
+                p.setColor(0xFFFFFFFF);
+                p.setShader(g);
+            }
             cv.drawPath(fp, p);
+            p.setShader(null);
         }
         if (v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
         if (v.fx2.equals("BLOOM")) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
@@ -428,8 +444,8 @@ final class PadView extends View {
         float sq = (float) Math.sqrt(rest.aspect), hw = l.base * u * e.scale * sq * rest.scale, hh = l.base * u * e.scale / sq * rest.scale;
         glow(cv, cx, cy, Math.min(hw, hh));
         // on a light fill the text and icon go dark (as a pressed key always did)
-        int fill = v.color;
-        boolean dark = v.alpha > 0.5f && !v.fx.startsWith("GRADIENT")
+        int fill = mixColor(v.color, v.color2, 0.5f);
+        boolean dark = (v.alpha + v.alpha2) / 2 > 0.5f && !v.fx.startsWith("GRADIENT")
                 && (((fill >> 16) & 0xFF) * 299 + ((fill >> 8) & 0xFF) * 587 + (fill & 0xFF) * 114) / 1000 > 140;
         float grow = rest.scale > 0 ? v.scale / rest.scale : 1f;
         cv.save();

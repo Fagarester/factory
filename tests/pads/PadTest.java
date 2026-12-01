@@ -122,6 +122,13 @@ public class PadTest {
         PadProfile.Element gl2 = PadProfile.Element.read(gl.json());
         check(gl2.look.rest.lineGrad && gl2.look.rest.lineColor2 == 0x0000FF && gl2.look.rest.lineAlpha2 == 0.25f
                 && !gl2.look.pressed.lineGrad, "gradient line round trip");
+        PadProfile.Element fg = PadProfile.Element.of("BUTTON");
+        fg.look.pressed.fillGrad = true;
+        fg.look.pressed.color2 = 0x00FF00;
+        fg.look.pressed.alpha2 = 0.5f;
+        PadProfile.Element fg2 = PadProfile.Element.read(fg.json());
+        check(fg2.look.pressed.fillGrad && fg2.look.pressed.color2 == 0x00FF00 && fg2.look.pressed.alpha2 == 0.5f && !fg2.look.rest.fillGrad,
+                "gradient fill round trip");
         // a morph into layer 2 → that layer is the pressed state
         PadProfile.Element mo = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"morph\":2},"
                 + "{\"scale\":1.2},{\"corner\":0,\"rotation\":45}]}}"));

@@ -182,6 +182,10 @@ final class PadProfile {
         // fill and line
         int color = 0xFFFFFF;
         float alpha;  // the fill's alpha, 0 = none
+        // the fill as a gradient round the centre: color (with alpha) to color2 (with alpha2) and back
+        boolean fillGrad;
+        int color2 = 0xFFFFFF;
+        float alpha2;
         boolean line = true;
         int lineColor = -1;  // -1: the profile style's outline colour and alpha
         float lineAlpha = 1f;
@@ -225,6 +229,9 @@ final class PadProfile {
             scale = (float) o.optDouble("scale", scale);
             color = o.optInt("color", color) & 0xFFFFFF;
             alpha = (float) o.optDouble("alpha", alpha);
+            fillGrad = o.optBoolean("fillGrad", fillGrad);
+            color2 = o.optInt("color2", color2) & 0xFFFFFF;
+            alpha2 = (float) o.optDouble("alpha2", alpha2);
             line = o.optBoolean("line", line);
             lineColor = o.has("lineColor") ? o.optInt("lineColor", -1) : lineColor;
             lineAlpha = (float) o.optDouble("lineAlpha", lineAlpha);
@@ -257,6 +264,9 @@ final class PadProfile {
             o.put("scale", (double) scale);
             o.put("color", color);
             o.put("alpha", (double) alpha);
+            o.put("fillGrad", fillGrad);
+            o.put("color2", color2);
+            o.put("alpha2", (double) alpha2);
             o.put("line", line);
             o.put("lineColor", lineColor);
             o.put("lineAlpha", (double) lineAlpha);

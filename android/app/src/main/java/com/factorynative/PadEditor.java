@@ -618,7 +618,20 @@ final class PadEditor extends FrameLayout {
         });
 
         header(Tr.t("Цвет"));
-        colorRowA(Tr.t("Заливка"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
+        panel.addView(title(Tr.t("Заливка")));
+        segment(new String[] {"SOLID", "GRAD"}, new String[] {Tr.t("Цвет"), Tr.t("Градиент")}, y.fillGrad ? "GRAD" : "SOLID", v -> {
+            if (v.equals("GRAD") && !y.fillGrad) {  // the first time: from the fill's colour to its clear self
+                y.color2 = y.color;
+                y.alpha2 = 0;
+                if (y.alpha == 0) y.alpha = 1;
+            }
+            y.fillGrad = v.equals("GRAD");
+            changed(e);
+        });
+        if (y.fillGrad) {
+            colorRowA(Tr.t("Цвет 1"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
+            colorRowA(Tr.t("Цвет 2"), y.color2, y.alpha2, c -> y.color2 = c, v -> y.alpha2 = v);
+        } else colorRowA(Tr.t("Цвет заливки"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
         check(Tr.t("Контур"), y.line, v -> y.line = v);
         if (y.line) {
             // a line of the profile's colour (lineColor -1, files before 0.228) shows that colour; a pick makes it its own
