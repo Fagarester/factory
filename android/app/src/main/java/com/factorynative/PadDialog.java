@@ -1,0 +1,169 @@
+package com.factorynative;
+
+import android.app.Dialog;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * A window of the profile editor in the gear menu's look (PadLook): its frame, a heading, the content (scrolled,
+ * the window at most about 92 % of the screen high) and buttons at the bottom right. Lists, a text to type, a question, any view.
+ */
+final class PadDialog {
+    interface Pick {
+        void got(int i);
+    }
+
+    final GameActivity a;
+    final Dialog d;
+    final LinearLayout root, buttons;
+    private final ScrollView scroll;
+    private final android.widget.FrameLayout body;
+    private Runnable onCancel;
+
+    PadDialog(GameActivity a, String title) {
+        this.a = a;
+        d = new Dialog(a);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        root = new LinearLayout(a);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(PadLook.frame(a));
+        int pad = a.skinned() ? a.skin.px(14) : a.dp(12);
+        root.setPadding(pad, pad, pad, pad);
+        if (title != null) {
+            TextView t = new TextView(a);
+            t.setText(title);
+            t.setTextSize(17);
+            t.setPadding(a.dp(4), 0, a.dp(4), a.dp(8));
+            PadLook.heading(a, t);
+            root.addView(t);
+        }
+        body = new android.widget.FrameLayout(a);
+        scroll = new ScrollView(a) {
+            @Override
+            protected void onMeasure(int w, int h) {  // at most most of the screen: the buttons stay seen
+                int max = Math.round(a.getResources().getDisplayMetrics().heightPixels * 0.92f) - a.dp(90);
+                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(Math.max(a.dp(80), max), View.MeasureSpec.AT_MOST));
+            }
+        };
+        scroll.addView(body);
+        root.addView(scroll);
+        buttons = new LinearLayout(a);
+        buttons.setGravity(Gravity.END);
+        buttons.setPadding(0, a.dp(8), 0, 0);
+        root.addView(buttons);
+        d.setContentView(root);
+        d.setOnCancelListener(x -> {
+            if (onCancel != null) onCancel.run();
+        });
+        if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+    }
+
+    /** The content: rows themed as the gear menu's. */
+    PadDialog content(View v) {
+        body.removeAllViews();
+        body.addView(v);
+        return this;
+    }
+
+    /** A button at the bottom right; it closes the window after its action (null: only closes). */
+    PadDialog button(String name, Runnable r) {
+        TextView t = new TextView(a);
+        t.setText(name);
+        t.setTextSize(14);
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(a.dp(88));
+        t.setPadding(a.dp(14), a.dp(6), a.dp(14), a.dp(6));
+        PadLook.button(a, t);
+        t.setOnClickListener(v -> {
+            d.dismiss();
+            if (r != null) r.run();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, a.dp(40));
+        lp.setMargins(a.dp(6), 0, 0, 0);
+        buttons.addView(t, lp);
+        return this;
+    }
+
+    /** What a cancel (the back key, a tap beside the window) does besides closing. */
+    PadDialog onCancel(Runnable r) {
+        onCancel = r;
+        return this;
+    }
+
+    PadDialog show() {
+        if (buttons.getChildCount() == 0) buttons.setVisibility(View.GONE);
+        PadLook.rows(a, root);
+        d.show();
+        width(420);
+        return this;
+    }
+
+    /** The window's width: most of the screen, at most maxDp. */
+    void width(int maxDp) {
+        if (d.getWindow() == null) return;
+        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+        d.getWindow().setLayout(Math.min(Math.round(dm.widthPixels * 0.92f), a.dp(maxDp)), ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    void dismiss() {
+        d.dismiss();
+    }
+
+    // ---- ready-made windows
+
+    /** A list to pick one of (the current one lit, -1: none); a pick closes the window. */
+    static void list(GameActivity a, String title, String[] names, int current, Pick got) {
+        PadDialog w = new PadDialog(a, title);
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackground(PadLook.page(a));
+        l.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+        for (int i = 0; i < names.length; i++) {
+            final int k = i;
+            TextView t = new TextView(a);
+            t.setText(names[i]);
+            t.setTextSize(14);
+            t.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            t.setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6));
+            PadLook.choice(a, t, i == current);
+            t.setOnClickListener(v -> {
+                w.dismiss();
+                got.got(k);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(40));
+            lp.setMargins(0, a.dp(2), 0, a.dp(2));
+            l.addView(t, lp);
+        }
+        w.content(l).button(Tr.t("Отмена"), null).show();
+    }
+
+    interface Text {
+        void got(String s);
+    }
+
+    /** A line of text to type (OK takes it). */
+    static void ask(GameActivity a, String title, String value, Text got) {
+        PadDialog w = new PadDialog(a, title);
+        EditText e = new EditText(a);
+        e.setText(value);
+        e.setSingleLine(true);
+        e.setSelectAllOnFocus(true);
+        w.content(e).button(Tr.t("Отмена"), null).button("OK", () -> got.got(e.getText().toString())).show();
+        e.requestFocus();
+    }
+
+    /** A question: yes runs on the yes button. */
+    static void confirm(GameActivity a, String question, String yesName, Runnable yes) {
+        PadDialog w = new PadDialog(a, null);
+        TextView t = new TextView(a);
+        t.setText(question);
+        t.setTextSize(15);
+        t.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(8));
+        w.content(t).button(Tr.t("Нет"), null).button(yesName, yes).show();
+    }
+}

@@ -1454,13 +1454,16 @@ public class GameActivity extends SDLActivity {
         java.util.List<PadProfile> list = PadProfile.list();
         if (list.isEmpty()) return;
         String[] names = new String[list.size()];
-        for (int i = 0; i < names.length; i++) names[i] = list.get(i).name;
-        new android.app.AlertDialog.Builder(this).setTitle(Tr.t("Профиль"))
-                .setItems(names, (d, i) -> {
-                    PadControls.choose(this, list.get(i).file);
-                    if (pads != null) pads.apply(list.get(i));
-                    if (after != null) after.run();
-                }).show();
+        int cur = -1;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = list.get(i).name;
+            if (list.get(i).file.equals(PadControls.chosen(this))) cur = i;
+        }
+        PadDialog.list(this, Tr.t("Профиль"), names, cur, i -> {
+            PadControls.choose(this, list.get(i).file);
+            if (pads != null) pads.apply(list.get(i));
+            if (after != null) after.run();
+        });
     }
 
     TextView menuNote(String text) {

@@ -1,6 +1,5 @@
 package com.factorynative;
 
-import android.app.AlertDialog;
 import android.graphics.Color;
 import android.text.InputType;
 import android.view.Gravity;
@@ -272,12 +271,12 @@ final class PadEditor extends FrameLayout {
     private void add() {
         String[] names = new String[PadProfile.TYPES.length];
         for (int i = 0; i < names.length; i++) names[i] = typeName(PadProfile.TYPES[i]);
-        new AlertDialog.Builder(a).setTitle(Tr.t("Новый элемент")).setItems(names, (d, i) -> {
+        PadDialog.list(a, Tr.t("Новый элемент"), names, -1, i -> {
             PadProfile.Element e = PadProfile.Element.of(PadProfile.TYPES[i]);
             work.elements.add(e);
             rebuild(e);
             openPanel();
-        }).show();
+        });
     }
 
     private void duplicate() {
@@ -784,13 +783,15 @@ final class PadEditor extends FrameLayout {
     private void profileMenu() {
         String[] items = {Tr.t("Выбрать другой"), Tr.t("Новый пустой"), Tr.t("Копия этого"), Tr.t("Переименовать"),
             Tr.t("Скорость курсора"), Tr.t("Удалить этот")};
-        new AlertDialog.Builder(a).setTitle(work.name).setItems(items, (d, i) -> {
+        PadDialog.list(a, work.name, items, -1, i -> {
             switch (i) {
                 case 0: {
                     List<PadProfile> list = PadProfile.list();
                     String[] names = new String[list.size()];
                     for (int k = 0; k < names.length; k++) names[k] = list.get(k).name;
-                    new AlertDialog.Builder(a).setTitle(Tr.t("Профиль")).setItems(names, (d2, k) -> switchTo(list.get(k))).show();
+                    int cur = -1;
+                    for (int k = 0; k < names.length; k++) if (list.get(k).file.equals(work.file)) cur = k;
+                    PadDialog.list(a, Tr.t("Профиль"), names, cur, k -> switchTo(list.get(k)));
                     break;
                 }
                 case 1: {
@@ -832,24 +833,22 @@ final class PadEditor extends FrameLayout {
                         @Override public void onStopTrackingTouch(SeekBar s) {}
                     });
                     box.addView(sb);
-                    new AlertDialog.Builder(a).setTitle(Tr.t("Скорость курсора")).setView(box).setPositiveButton("OK", null).show();
+                    new PadDialog(a, Tr.t("Скорость курсора")).content(box).button("OK", null).show();
                     break;
                 }
                 default:
-                    new AlertDialog.Builder(a).setMessage(Tr.t("Удалить профиль «") + work.name + "»?")
-                            .setPositiveButton(Tr.t("Удалить"), (d3, w) -> {
-                                if (!new java.io.File(PadProfile.dir(), work.file).delete()) toast(Tr.t("Не удалён"));
-                                List<PadProfile> rest = PadProfile.list();
-                                if (rest.isEmpty()) {
-                                    PadProfile.installBundled(a);
-                                    rest = PadProfile.list();
-                                }
-                                if (!rest.isEmpty()) switchTo(rest.get(0));
-                            })
-                            .setNegativeButton(Tr.t("Нет"), null).show();
+                    PadDialog.confirm(a, Tr.t("Удалить профиль «") + work.name + "»?", Tr.t("Удалить"), () -> {
+                        if (!new java.io.File(PadProfile.dir(), work.file).delete()) toast(Tr.t("Не удалён"));
+                        List<PadProfile> rest = PadProfile.list();
+                        if (rest.isEmpty()) {
+                            PadProfile.installBundled(a);
+                            rest = PadProfile.list();
+                        }
+                        if (!rest.isEmpty()) switchTo(rest.get(0));
+                    });
                     break;
             }
-        }).show();
+        });
     }
 
     /** The profile p in the editor (the current one's changes are dropped). */
@@ -973,10 +972,10 @@ final class PadEditor extends FrameLayout {
     private void pick(String title, String[] values, java.util.function.Function<String, String> name, Got<String> got) {
         String[] names = new String[values.length];
         for (int i = 0; i < names.length; i++) names[i] = name.apply(values[i]);
-        new AlertDialog.Builder(a).setTitle(title).setItems(names, (d, i) -> {
+        PadDialog.list(a, title, names, -1, i -> {
             got.got(values[i]);
             if (reopen != null && panelBox.getVisibility() == VISIBLE) reopen.run();
-        }).show();
+        });
     }
 
     /** Makes the panel shown now again (after a pick its rows show the new values). */
@@ -1058,7 +1057,7 @@ final class PadEditor extends FrameLayout {
         String[] rows = new String[PadIcons.ROW_NAMES.length];
         rows[0] = Tr.t("— без значка —");
         for (int i = 1; i < PadIcons.ROW_NAMES.length; i++) rows[i] = Tr.t(PadIcons.ROW_NAMES[i]);
-        new AlertDialog.Builder(a).setTitle(Tr.t("Значок")).setItems(rows, (d, i) -> {
+        PadDialog.list(a, Tr.t("Значок"), rows, -1, i -> {
             if (i == 0) {
                 got.got(0);
                 return;
@@ -1070,9 +1069,9 @@ final class PadEditor extends FrameLayout {
             }
             android.widget.GridLayout grid = new android.widget.GridLayout(a);
             grid.setColumnCount(6);
-            ScrollView sv = new ScrollView(a);
-            sv.addView(grid);
-            AlertDialog dlg = new AlertDialog.Builder(a).setTitle(rows[i]).setView(sv).setNegativeButton(Tr.t("Отмена"), null).create();
+            grid.setBackground(PadLook.page(a));
+            grid.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+            PadDialog dlg = new PadDialog(a, rows[i]).content(grid).button(Tr.t("Отмена"), null);
             int size = a.dp(46);
             for (int id : ids) {
                 View cell;
@@ -1090,7 +1089,7 @@ final class PadEditor extends FrameLayout {
                     cell = tv;
                 }
                 cell.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
-                cell.setBackgroundColor(id == current ? 0x66FF9F1C : 0x22000000);
+                cell.setBackgroundColor(id == current ? 0x99FF9F1C : 0x33000000);
                 cell.setOnClickListener(v -> {
                     dlg.dismiss();
                     got.got(id);
@@ -1103,7 +1102,7 @@ final class PadEditor extends FrameLayout {
                 grid.addView(cell, lp);
             }
             dlg.show();
-        }).show();
+        });
     }
 
     private String signName(int id) {
@@ -1183,48 +1182,20 @@ final class PadEditor extends FrameLayout {
 
     // ---- the look of the gear menu (GameActivity: the "Factorio" theme's game sprites, else the key theme's colours)
 
-    /** A button: the game's button (Factorio theme) or a key of the theme. Tagged: the panel's theming leaves it be. */
     private void buttonLook(TextView t) {
-        t.setTag("tab");
-        if (a.skinned()) {
-            t.setBackground(a.skin.button());
-            t.setTypeface(a.skin.semibold);
-            t.setTextColor(0xFF000000);
-            t.setShadowLayer(0, 0, 0, 0);
-        } else {
-            t.setBackground(a.background(a.style, false, false, false));
-            a.styleText(t, a.style, a.style.text, true);
-        }
+        PadLook.button(a, t);
     }
 
-    /** A tab or a choice of a few: the gear menu's tab, chosen or not. */
     private void tabLook(TextView t, boolean on) {
-        t.setTag("tab");
-        a.paintTab(t, on);
+        PadLook.tab(a, t, on);
     }
 
-    /**
-     * One of a few choices inside a page: the game's button, the chosen one lit orange (as a highlighted button of the
-     * gear menu); in another theme a key, the chosen one pressed.
-     */
     private void choiceLook(TextView t, boolean on) {
-        t.setTag("tab");
-        if (a.skinned()) {
-            t.setBackground(a.skin.button());
-            t.setSelected(on);
-            t.setTypeface(a.skin.semibold);
-            t.setTextColor(0xFF000000);
-            t.setShadowLayer(0, 0, 0, 0);
-        } else {
-            t.setBackground(a.background(a.style, on, false, false));
-            a.styleText(t, a.style, on ? a.style.pText : a.style.text, !on);
-        }
+        PadLook.choice(a, t, on);
     }
 
-    /** The panel's widgets in the gear menu's look: texts, check boxes, sliders (buttons and tabs keep theirs). */
     private void themeRows(View root) {
-        if (a.skinned()) a.skin.skin(root);
-        else if (root instanceof android.view.ViewGroup) a.tintGroup((android.view.ViewGroup) root);
+        PadLook.rows(a, root);
     }
 
     /** The panel's frame: the game's window (Factorio theme) or the theme's panel. */
@@ -1239,17 +1210,9 @@ final class PadEditor extends FrameLayout {
         headBox.setBackground(null);
         subHeadBox.setBackground(null);
         // the page under the tabs: the game's tabbed pane, or the theme's panel a shade darker with an edge
-        if (a.skinned()) {
-            pageBox.setBackground(a.skin.tabbed());
-            pageBox.setPadding(a.skin.px(8), a.skin.px(8), a.skin.px(8), a.skin.px(8));
-        } else {
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(darker(a.style.panelBottom));
-            g.setCornerRadius(a.dp(4f));
-            g.setStroke(a.dp(1), a.style.stroke);
-            pageBox.setBackground(g);
-            pageBox.setPadding(a.dp(2), a.dp(2), a.dp(2), a.dp(2));
-        }
+        pageBox.setBackground(PadLook.page(a));
+        int pp = a.skinned() ? a.skin.px(8) : a.dp(2);
+        pageBox.setPadding(pp, pp, pp, pp);
         // the tool bar's strip: the game's window frame, or the theme's panel with an edge
         if (a.skinned()) {
             barStrip.setBackground(a.skin.frame());
@@ -1264,10 +1227,7 @@ final class PadEditor extends FrameLayout {
         }
     }
 
-    private static int darker(int c) {
-        int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
-        return (c & 0xFF000000) | ((r * 4 / 5) << 16) | ((g * 4 / 5) << 8) | (b * 4 / 5);
-    }
+
 
     /** A white bin (the colour of the button's text), drawn: the emoji bin is coloured. */
     private TextView binChip(Runnable r) {
@@ -1450,13 +1410,7 @@ final class PadEditor extends FrameLayout {
     }
 
     private void ask(String title, String value, Got<String> got) {
-        EditText e = new EditText(a);
-        e.setText(value);
-        e.setSingleLine(true);
-        e.setSelectAllOnFocus(true);
-        new AlertDialog.Builder(a).setTitle(title).setView(e)
-                .setPositiveButton("OK", (d, w) -> got.got(e.getText().toString()))
-                .setNegativeButton(Tr.t("Отмена"), null).show();
+        PadDialog.ask(a, title, value, got::got);
     }
 
     private void toast(String s) {

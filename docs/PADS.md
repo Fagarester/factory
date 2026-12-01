@@ -17,6 +17,7 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 | Runtime | `PadControls.java`: one PadView per element straight in the keys' overlay, counted presses, catcher for open menus |
 | Element | `PadView.java`: drawing and touches of all 9 types |
 | Icons | `PadIcons.java`: 1..63 drawn signs (Enter, mouse buttons, menu), 64..999 game icons from the game folder by `assets/pads/game-icons.txt`, 1000+ letters/words in `assets/pads/letters`, `words` |
+| Look and windows | `PadLook.java` (the gear menu's look: Factorio theme sprites or the key theme), `PadDialog.java` (lists, a text, a question, any view in that look) |
 | Colour picker | `PadColor.java`: hue ring, saturation, lightness, transparency, #RRGGBB; applied live, "Отмена" restores |
 | Editor | `PadEditor.java`: a button's panel has two tabs in its fixed head, "Общая" and "Слои"; move (1 % grid), add, copy, delete, element panel, style panel, own-menu buttons, profiles (choose, new, copy, rename, delete) |
 | Bundled profile | `assets/pads/profiles/controls-1.icp` ("control") → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update; controls-2…5 of 0.216–0.220 are removed unless saved) |

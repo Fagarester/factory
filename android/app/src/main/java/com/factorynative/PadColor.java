@@ -1,6 +1,5 @@
 package com.factorynative;
 
-import android.app.AlertDialog;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -77,11 +76,11 @@ final class PadColor {
             }
         };
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(a.dp(16), a.dp(10), a.dp(16), 0);
+        root.setPadding(a.dp(4), 0, a.dp(4), 0);
         TextView name = new TextView(a);
         name.setText(title);
-        name.setTextSize(16);
-        name.setTextColor(0xFFFFFFFF);
+        name.setTextSize(17);
+        PadLook.heading(a, name);
         root.addView(name);
         LinearLayout outer = new LinearLayout(a);
         outer.setGravity(Gravity.CENTER_VERTICAL);
@@ -167,14 +166,10 @@ final class PadColor {
             }
         });
         refresh[0].run();
-        android.widget.ScrollView sv = new android.widget.ScrollView(a);  // a very small screen still reaches all
-        sv.addView(root);
-        AlertDialog.Builder b = new AlertDialog.Builder(a).setView(sv);
-        b
-                .setPositiveButton("OK", null)
-                .setNegativeButton(Tr.t("Отмена"), (d, w) -> got.got(start))
-                .setOnCancelListener(d -> got.got(start));
-        AlertDialog dlg = b.create();
+        // the window in the gear menu's look (its own scroll: a very small screen still reaches all)
+        PadDialog w = new PadDialog(a, null).content(root).button(Tr.t("Отмена"), () -> got.got(start)).button("OK", null)
+                .onCancel(() -> got.got(start));
+        android.app.Dialog dlg = w.d;
         arrange[0] = () -> {
             android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
             boolean wide = dm.widthPixels > dm.heightPixels || dm.heightPixels / dm.density < 520;
@@ -202,7 +197,7 @@ final class PadColor {
         };
         decor.addOnLayoutChangeListener(turned);
         dlg.setOnDismissListener(d -> decor.removeOnLayoutChangeListener(turned));
-        dlg.show();
+        w.show();
         arrange[0].run();  // the window's size is set once it is shown
     }
 
@@ -213,6 +208,7 @@ final class PadColor {
         t.setPadding(0, a.dp(4), 0, 0);
         box.addView(t);
         SeekBar s = new SeekBar(a);
+        s.setTag("noskin");  // its track shows the colours of its range, not the game's bar
         s.setMax(100);
         s.setMinimumHeight(a.dp(28));
         box.addView(s);
