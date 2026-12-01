@@ -343,6 +343,7 @@ final class PadEditor extends FrameLayout {
 
     private void select(PadView v) {
         if (selected != null && selected != v) selected.setTest(false);
+        if (selected != null) selected.showPanel = false;
         if (selected != null) {
             selected.marked = false;
             selected.markedNode = null;
@@ -413,6 +414,10 @@ final class PadEditor extends FrameLayout {
     private boolean panelIsElement;
 
     private void closePanel() {
+        if (selected != null) {
+            selected.showPanel = false;
+            selected.invalidate();
+        }
         panelBox.setVisibility(GONE);
         panel.removeAllViews();
     }
@@ -530,6 +535,7 @@ final class PadEditor extends FrameLayout {
         startPanel(typeName(e.type), true);
         boolean looks = PadProfile.LOOKS.contains(e.type);
         selected.setTest(looks && tabPressed());  // "При нажатии" shows it pressed
+        selected.showPanel = false;
         if (looks && panelTab == 1) {
             lookSection(e);
             return;
@@ -768,7 +774,17 @@ final class PadEditor extends FrameLayout {
                 v -> partTab = Integer.parseInt(v));
         boolean bgPart = partTab == 1;
         PadProfile.Layer y = bgPart ? (layerTab == 0 ? l.bgRest : l.bgPressed) : (layerTab == 0 ? l.rest : l.pressed);
-        if (bgPart) panel.addView(chip("⧉ " + Tr.t("Взять форму") + " «" + parts[0] + "»", () -> {  // the button's corners, turn and aspect
+        // the drawer's panel: it always fits the drawer (no turn, aspect, size); seen only with a fill, a line or a glow
+        boolean drawerPanel = bgPart && e.type.equals("SIDE_DRAWER");
+        if (selected != null && selected.e == e) {
+            selected.showPanel = drawerPanel;
+            selected.invalidate();
+        }
+        if (bgPart && y.alpha <= 0 && y.alpha2 <= 0 && !y.line && !y.neon && y.fx.equals("NONE"))
+            note("⚠ " + Tr.t("Сейчас эта часть прозрачная — её не видно. Задай «Заливку» или включи «Контур» в разделе «Цвет» ниже,")
+                    + " " + Tr.t("тогда станет видно и форму."));
+        if (drawerPanel && layerTab == 1) note(Tr.t("«При нажатии» — вид панели, пока держишь кнопку шторки."));
+        if (bgPart && !drawerPanel) panel.addView(chip("⧉ " + Tr.t("Взять форму") + " «" + parts[0] + "»", () -> {  // the button's corners, turn and aspect
             PadProfile.Layer f = layerTab == 0 ? l.rest : l.pressed;
             y.corner = f.corner;
             y.rotation = f.rotation;
@@ -781,19 +797,21 @@ final class PadEditor extends FrameLayout {
             y.corner = v / 100f;
             changed(e);
         });
-        slider(Tr.t("Поворот, °"), 0, 359, Math.round(((y.rotation % 360) + 360) % 360), v -> {
-            y.rotation = v;
-            changed(e);
-        });
-        // −100 … 100: flat (wide, low) … stretched (narrow, high); 0 = as wide as high
-        slider(Tr.t("Сплюснуть ↔ растянуть"), -100, 100, Math.round((float) (-Math.log(y.aspect) / Math.log(2) * 50)), v -> {
-            y.aspect = (float) Math.pow(2, -v / 50.0);
-            changed(e);
-        });
-        slider(Tr.t("Размер, %"), 25, 250, Math.round(y.scale * 100), v -> {
-            y.scale = v / 100f;
-            changed(e);
-        });
+        if (!drawerPanel) {
+            slider(Tr.t("Поворот, °"), 0, 359, Math.round(((y.rotation % 360) + 360) % 360), v -> {
+                y.rotation = v;
+                changed(e);
+            });
+            // −100 … 100: flat (wide, low) … stretched (narrow, high); 0 = as wide as high
+            slider(Tr.t("Сплюснуть ↔ растянуть"), -100, 100, Math.round((float) (-Math.log(y.aspect) / Math.log(2) * 50)), v -> {
+                y.aspect = (float) Math.pow(2, -v / 50.0);
+                changed(e);
+            });
+            slider(Tr.t("Размер, %"), 25, 250, Math.round(y.scale * 100), v -> {
+                y.scale = v / 100f;
+                changed(e);
+            });
+        }
 
         header(Tr.t("Цвет"));
         panel.addView(title(Tr.t("Заливка")));

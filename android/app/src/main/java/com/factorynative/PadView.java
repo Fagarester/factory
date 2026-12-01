@@ -1207,13 +1207,31 @@ final class PadView extends View {
      * The drawer in its look: the panel is the background ("Фон формы", none at first) stretched to the panel; each
      * button and the handle are the form ("Форма"), a held button pressed; the labels are the keys.
      */
+    /** The editor sets the drawer's panel now ("Слои" → "Панель"): its frame shows where it is. */
+    boolean showPanel;
+
     private void drawDrawer(Canvas cv, float sw) {
         PadProfile.Look l = e.look;
-        // the panel: the background's state at the panel's own proportions
+        // the panel: the background's state at the panel's own proportions (no turn); "pressed" while a button is held
         at(panelR.centerX(), panelR.centerY(), (float) Math.sqrt(panelR.width() * panelR.height()) / 2f);
         oAspect = panelR.width() / Math.max(1, panelR.height());
-        drawState(cv, state(l.bgRest), 0);
+        float pk = drawerCell >= 0 || (c.editing && testDown) ? 1f : 0f;
+        V pv = pk <= 0 ? state(l.bgRest) : morph(state(l.bgRest), state(l.bgPressed), pk);
+        pv.rot = 0;
+        pv.scale = 1;
+        drawState(cv, pv, pk);
         oAspect = Float.NaN;
+        if (c.editing && marked && showPanel) {  // the editor sets the panel now: a running frame round it
+            stroke(0xFFFF9F1C);
+            p.setStrokeWidth(Math.max(2, u * 0.18f));
+            float dash = u * 0.8f, gap = u * 0.5f;
+            p.setPathEffect(new android.graphics.DashPathEffect(new float[] {dash, gap},
+                    -((android.os.SystemClock.uptimeMillis() % 1000) / 1000f) * (dash + gap) * 2));
+            cv.drawRect(panelR, p);
+            p.setPathEffect(null);
+            p.setStrokeWidth(sw);
+            postInvalidateOnAnimation();
+        }
         RectF cell = new RectF();
         for (int i = 0; i < e.bindings.length; i++) {
             cellRect(i, cell);
