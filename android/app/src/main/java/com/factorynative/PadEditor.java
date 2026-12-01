@@ -489,13 +489,11 @@ final class PadEditor extends FrameLayout {
         choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.TYPES, this::typeName, t -> {
             if (t.equals(e.type)) return;
             PadProfile.Element n = PadProfile.Element.of(t);
-            PadProfile.forgetExtras(e);
             n.x = e.x;
             n.y = e.y;
             n.scale = e.scale;
             n.opacity = e.opacity;
             n.style = e.style;
-            n.extra = e.extra;
             work.elements.set(work.elements.indexOf(e), n);
             rebuild(n);
             openPanel();

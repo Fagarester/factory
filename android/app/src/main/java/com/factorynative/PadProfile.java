@@ -10,8 +10,7 @@ import org.json.JSONObject;
 
 /**
  * A profile of the on-screen elements ("Управление" → "Профили"): a name, the common look and the elements (buttons,
- * d-pad, stick, trackpad, a row of keys, the wheel, the radial menu ...). The file format is the one of Factory
- * (.icp, JSON), so its layouts load as they are; the fields this app does not know yet are kept in the file.
+ * d-pad, stick, trackpad, a row of keys, the wheel, the radial menu ...). The file is FNative's .fnp (PadFormat).
  * Places: x, y = the element's centre as a part of the screen (0..1); sizes in steps of 1 % of the screen width
  * (PadView.unit), times the element's scale.
  */
@@ -37,46 +36,6 @@ final class PadProfile {
         boolean hideOnPath;
         final List<Node> children = new ArrayList<>();
         Node parent;
-
-        static List<Node> readAll(JSONArray a, Node parent) {
-            List<Node> l = new ArrayList<>();
-            if (a == null) return l;
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o == null) continue;
-                Node n = new Node();
-                n.parent = parent;
-                n.binding = o.optString("binding", PadBinding.NONE);
-                n.dx = (float) o.optDouble("dx", 0);
-                n.dy = (float) o.optDouble("dy", 0);
-                n.size = Math.max(1f, Math.min(8f, (float) o.optDouble("size", 2.5)));
-                n.shape = o.optString("shape", "CIRCLE");
-                n.text = o.optString("text", "");
-                n.iconId = o.optInt("iconId", 0);
-                n.hideOnPath = o.optBoolean("hideOnPath", false);
-                n.children.addAll(readAll(o.optJSONArray("nodes"), n));
-                l.add(n);
-            }
-            return l;
-        }
-
-        static JSONArray jsonAll(List<Node> l) throws org.json.JSONException {
-            JSONArray a = new JSONArray();
-            for (Node n : l) {
-                JSONObject o = new JSONObject();
-                o.put("binding", n.binding);
-                o.put("dx", (double) n.dx);
-                o.put("dy", (double) n.dy);
-                o.put("size", (double) n.size);
-                o.put("shape", n.shape);
-                if (!n.text.isEmpty()) o.put("text", n.text);
-                if (n.iconId != 0) o.put("iconId", n.iconId);
-                if (n.hideOnPath) o.put("hideOnPath", true);
-                if (!n.children.isEmpty()) o.put("nodes", jsonAll(n.children));
-                a.put(o);
-            }
-            return a;
-        }
     }
 
     /** The look: null fields come from the profile's style, then from the defaults (as Factory's ControlStyle). */
@@ -339,115 +298,7 @@ final class PadProfile {
             }
         }
 
-        static Look fromShape(String shape) {
-            Look l = new Look();
-            Layer t = l.rest;
-            switch (shape) {
-                case "RECT": t.aspect = 2f; t.corner = 0; l.base = (float) Math.sqrt(8); break;
-                case "ROUND_RECT": t.aspect = 2f; t.corner = 1f; l.base = (float) Math.sqrt(8); break;
-                case "SQUARE": t.corner = 0.3f; l.base = 2.5f; break;
-                default: t.corner = 1f; break;  // CIRCLE: a square rounded all the way
-            }
-            l.pressed = pressedOf(t);
-            return l;
-        }
-
-        static Look read(JSONObject o, String shape) {
-            if (o == null) return fromShape(shape);
-            Look l = new Look();
-            l.base = (float) o.optDouble("base", 3);
-            l.morphMs = o.optInt("morphMs", 180);
-            JSONArray states = o.optJSONArray("states");
-            if (states != null && states.length() == 2) {  // 0.232 on
-                l.rest = new Layer().load(states.optJSONObject(0));
-                l.pressed = new Layer().load(states.optJSONObject(1));
-                JSONArray bg = o.optJSONArray("bgStates");  // 0.234 on
-                if (bg != null && bg.length() == 2) {
-                    l.bgRest = background().load(bg.optJSONObject(0));
-                    l.bgPressed = background().load(bg.optJSONObject(1));
-                }
-                return l;
-            }
-            List<Layer> layers = new ArrayList<>();
-            JSONArray all = o.optJSONArray("all");
-            if (all != null && all.length() > 0) {  // 0.222-0.231
-                for (int i = 0; i < all.length(); i++) {
-                    JSONObject y = all.optJSONObject(i);
-                    Layer n = i > 0 ? Layer.copy() : new Layer();  // copies: a copy's defaults (no press fill before 0.229)
-                    layers.add(n.load(y));
-                }
-            } else {  // 0.219-0.221: the form on the look, "top" the button's glow
-                Layer t = new Layer().load(o.optJSONObject("top"));
-                t.corner = o.optString("form", "SQUARE").equals("CIRCLE") ? 1f : (float) o.optDouble("corner", 0.25);
-                t.rotation = (float) o.optDouble("rotation", 0);
-                t.aspect = Math.max(0.25f, Math.min(4f, (float) o.optDouble("aspect", 1)));
-                t.scale = 1f;
-                t.press = 0;
-                t.alpha = 0;
-                t.line = true;
-                t.lineColor = -1;
-                t.morph = -1;
-                layers.add(t);
-                JSONArray ls = o.optJSONArray("layers");  // 0.221: copies under the button, with its form
-                List<JSONObject> copies = new ArrayList<>();
-                if (ls != null) for (int i = 0; i < ls.length(); i++) copies.add(ls.optJSONObject(i));
-                else if (o.optBoolean("under", false)) {  // 0.219-0.220: one under-copy
-                    try {
-                        JSONObject u = new JSONObject(o.optJSONObject("bottom") != null ? o.optJSONObject("bottom").toString() : "{}");
-                        u.put("scale", o.optDouble("underScale", 1.12));
-                        u.put("press", o.optDouble("underPress", 0.85) - 1);
-                        u.put("alpha", o.optDouble("underAlpha", 0.5));
-                        u.put("color", o.optInt("underColor", 0xFFFFFF));
-                        copies.add(u);
-                    } catch (org.json.JSONException ignored) {
-                        // numbers only: no error
-                    }
-                }
-                for (JSONObject c : copies) {
-                    Layer y = Layer.copy();
-                    y.corner = t.corner;
-                    y.rotation = t.rotation;
-                    y.aspect = t.aspect;
-                    layers.add(y.load(c));
-                }
-            }
-            Layer r = layers.get(0);
-            Layer p = r.morph >= 1 && r.morph < layers.size() ? cloneOf(layers.get(r.morph)) : pressedOf(r);
-            for (int i = 1; i < layers.size(); i++) {  // the first copy under the button (not its morph target): the background
-                if (i == r.morph) continue;
-                Layer b = layers.get(i);
-                Layer bp = pressedOf(b);
-                if (b.neon && b.neonPress) b.neon = false;
-                b.morph = -1;
-                bp.morph = -1;
-                l.bgRest = b;
-                l.bgPressed = bp;
-                break;
-            }
-            if (r.neon && r.neonPress) r.neon = false;  // a neon "only while pressed": off at rest, on when pressed
-            r.morph = -1;
-            p.morph = -1;
-            l.rest = r;
-            l.pressed = p;
-            return l;
-        }
-
-        JSONObject json() throws org.json.JSONException {
-            JSONObject o = new JSONObject();
-            o.put("base", (double) base);
-            o.put("morphMs", morphMs);
-            JSONArray st = new JSONArray();
-            st.put(rest.json());
-            st.put(pressed.json());
-            o.put("states", st);
-            JSONArray bg = new JSONArray();
-            bg.put(bgRest.json());
-            bg.put(bgPressed.json());
-            o.put("bgStates", bg);
-            return o;
-        }
-
-        /** The nearest of Factory's four shapes (written as "shape" too, for Factory). */
+        /** The nearest of the four old shapes (an element's shape: a round button is round to touch). */
         String shape() {
             if (Math.abs(rest.aspect - 1) < 0.2f) return rest.corner > 0.9f ? "CIRCLE" : "SQUARE";
             return rest.corner > 0.7f ? "ROUND_RECT" : "RECT";
@@ -481,8 +332,6 @@ final class PadProfile {
         // the own menu: the root's buttons (a tree)
         final List<Node> nodes = new ArrayList<>();
         boolean rootAsButton;
-        /** The element's whole JSON as read: the fields this app does not use stay in the file. */
-        JSONObject extra = new JSONObject();
 
         /** A new element of the type with its defaults (as Factory's ControlElement.reset). */
         static Element of(String type) {
@@ -537,120 +386,10 @@ final class PadProfile {
 
         Element copy() {
             try {
-                return read(json());
+                return PadFormat.readElement(PadFormat.writeElement(this));
             } catch (org.json.JSONException e) {
                 throw new IllegalStateException(e);
             }
-        }
-
-        static Element read(JSONObject o) {
-            Element e = new Element();
-            e.extra = o;
-            e.type = o.optString("type", "BUTTON");
-            e.shape = o.optString("shape", "CIRCLE");
-            e.look = Look.read(o.optJSONObject("look"), e.shape);
-            JSONArray b = o.optJSONArray("bindings");
-            if (b != null) {
-                e.bindings = new String[b.length()];
-                for (int i = 0; i < b.length(); i++) e.bindings[i] = b.optString(i, PadBinding.NONE);
-            }
-            e.scale = (float) o.optDouble("scale", 1);
-            e.opacity = (float) o.optDouble("opacity", 1);
-            e.x = (float) o.optDouble("x", 0.5);
-            e.y = (float) o.optDouble("y", 0.5);
-            e.toggle = o.optBoolean("toggleSwitch", false);
-            e.mouseMoveMode = o.optBoolean("mouseMoveMode", false);
-            e.text = o.optString("text", "");
-            e.iconId = o.optInt("iconId", 0);
-            e.iconScale = (float) o.optDouble("iconScale", 1);
-            e.iconTint = (float) o.optDouble("iconTint", 1);
-            e.style = Style.read(o.optJSONObject("style"));
-            e.range = o.optString("range", "FROM_0_TO_9");
-            e.orientation = o.optInt("orientation", e.type.equals("SCROLL_WHEEL") ? 1 : 0);
-            e.scrollStyle = o.optString("scrollStyle", "STRIP");
-            e.radialStyle = o.optString("radialStyle", "PIE");
-            e.trigger = o.optString("radialTrigger", "TAP");
-            e.radialParts = Math.max(1, o.optInt("radialParts", 1));
-            e.radialPartMask = o.optInt("radialPartMask", 1);
-            JSONArray c = o.optJSONArray("radialPartCounts");
-            if (c != null && c.length() > 0) {
-                e.radialPartCounts = new int[c.length()];
-                for (int i = 0; i < c.length(); i++) e.radialPartCounts[i] = Math.max(1, c.optInt(i, 1));
-            } else {
-                e.radialPartCounts = new int[] {Math.max(1, e.bindings.length)};
-            }
-            e.radialAngle = (float) o.optDouble("radialAngle", 0);
-            e.radialDistance = (float) o.optDouble("radialDistance", 1);
-            e.drawerSide = o.optInt("drawerSide", SIDE_LEFT);
-            e.drawerLayout = o.optString("drawerLayout", "VERTICAL");
-            e.gridColumns = Math.max(1, o.optInt("gridColumns", 3));
-            e.gridRows = Math.max(1, o.optInt("gridRows", 3));
-            e.gridByRows = o.optBoolean("gridByRows", false);
-            e.autoClose = o.optBoolean("drawerAutoClose", e.type.equals("CUSTOM_MENU"));
-            e.nodes.addAll(Node.readAll(o.optJSONArray("nodes"), null));
-            e.rootAsButton = o.optBoolean("rootAsButton", false);
-            return e;
-        }
-
-        JSONObject json() throws org.json.JSONException {
-            JSONObject o = new JSONObject(extra.toString());
-            o.put("type", type);
-            if (type.equals("BUTTON") || type.equals("CUSTOM_MENU")) {
-                o.put("look", look.json());
-                shape = look.shape();
-            }
-            o.put("shape", shape);
-            JSONArray b = new JSONArray();
-            for (String s : bindings) b.put(s);
-            o.put("bindings", b);
-            o.put("scale", (double) scale);
-            if (opacity < 1f) o.put("opacity", (double) opacity);
-            else o.remove("opacity");
-            o.put("x", (double) x);
-            o.put("y", (double) y);
-            o.put("toggleSwitch", toggle);
-            if (mouseMoveMode) o.put("mouseMoveMode", true);
-            else o.remove("mouseMoveMode");
-            o.put("text", text);
-            o.put("iconId", iconId);
-            if (iconScale != 1f) o.put("iconScale", (double) iconScale);
-            else o.remove("iconScale");
-            if (iconTint != 1f) o.put("iconTint", (double) iconTint);
-            else o.remove("iconTint");
-            if (!style.empty()) o.put("style", style.json());
-            else o.remove("style");
-            if (type.equals("RANGE_BUTTON")) {
-                o.put("range", range);
-                o.put("orientation", orientation);
-            }
-            if (type.equals("SCROLL_WHEEL")) {
-                o.put("scrollStyle", scrollStyle);
-                o.put("orientation", orientation);
-            }
-            if (type.equals("RADIAL_MENU")) {
-                o.put("radialStyle", radialStyle);
-                o.put("radialParts", radialParts);
-                o.put("radialPartMask", radialPartMask);
-                JSONArray c = new JSONArray();
-                for (int n : radialPartCounts) c.put(n);
-                o.put("radialPartCounts", c);
-                o.put("radialAngle", (double) radialAngle);
-                o.put("radialDistance", (double) radialDistance);
-            }
-            if (type.equals("RADIAL_MENU") || type.equals("CUSTOM_MENU")) o.put("radialTrigger", trigger);
-            if (type.equals("SIDE_DRAWER")) {
-                o.put("drawerSide", drawerSide);
-                o.put("drawerLayout", drawerLayout);
-                o.put("gridColumns", gridColumns);
-                o.put("gridRows", gridRows);
-                o.put("gridByRows", gridByRows);
-            }
-            if (type.equals("SIDE_DRAWER") || type.equals("CUSTOM_MENU")) o.put("drawerAutoClose", autoClose);
-            if (type.equals("CUSTOM_MENU")) {
-                o.put("nodes", Node.jsonAll(nodes));
-                o.put("rootAsButton", rootAsButton);
-            }
-            return o;
         }
 
         /** The drawer's {columns, rows}: one is the setting, the other follows from the button count. */
@@ -688,42 +427,17 @@ final class PadProfile {
     boolean userModified;
     /** The profile's file name in the profiles folder (bundled ones: the asset's name). */
     String file;
-    private JSONObject extra = new JSONObject();
 
-    /** A profile file: FNative's .fnp (PadFormat), or Factory's .icp (as it was read before 0.249). */
+    /** A profile file (.fnp, PadFormat). */
     static PadProfile parse(String text) throws org.json.JSONException {
         JSONObject o = new JSONObject(text);
-        if (PadFormat.is(o)) return PadFormat.read(o);
-        PadProfile p = new PadProfile();
-        p.extra = o;
-        p.name = o.optString("name", "Профиль");
-        p.cursorSpeed = (float) o.optDouble("cursorSpeed", 1);
-        p.style = Style.read(o.optJSONObject("style"));
-        p.userModified = o.optBoolean("userModified", false);
-        JSONArray els = o.optJSONArray("elements");
-        if (els != null) for (int i = 0; i < els.length(); i++) {
-            JSONObject e = els.optJSONObject(i);
-            if (e != null) p.elements.add(Element.read(e));
-        }
-        return p;
+        if (!PadFormat.is(o)) throw new org.json.JSONException("not an FNative profile");
+        return PadFormat.read(o);
     }
 
-    /** The profile as FNative's file (.fnp, PadFormat). */
+    /** The profile as its file (.fnp, PadFormat). */
     String json() throws org.json.JSONException {
         return PadFormat.write(this);
-    }
-
-    /** The profile as Factory's .icp (for Factory; the app writes .fnp). */
-    String icpJson() throws org.json.JSONException {
-        JSONObject o = new JSONObject(extra.toString());
-        o.put("name", name);
-        o.put("cursorSpeed", (double) cursorSpeed);
-        o.put("style", style.json());
-        if (userModified) o.put("userModified", true);
-        JSONArray els = new JSONArray();
-        for (Element e : elements) els.put(e.json());
-        o.put("elements", els);
-        return o.toString(1);
     }
 
     PadProfile copy() {
@@ -736,15 +450,9 @@ final class PadProfile {
         }
     }
 
-    // ---- the files: Download/FactorioNative/profiles/*.fnp (older *.icp are turned into .fnp, kept in profiles/old);
-    //      the bundled ones come from assets pads/profiles
+    // ---- the files: Download/FactorioNative/profiles/*.fnp; the bundled ones come from assets pads/profiles
 
     static final String EXT = ".fnp";
-
-    /** The .fnp name of a file name (an .icp one keeps its base). */
-    static String fnpName(String file) {
-        return file.endsWith(".icp") ? file.substring(0, file.length() - 4) + EXT : file;
-    }
 
     static File dir() {
         return Dirs.work("profiles");
@@ -754,7 +462,6 @@ final class PadProfile {
     void save() throws Exception {
         File d = dir();
         if (!d.isDirectory() && !d.mkdirs()) throw new java.io.IOException("no folder " + d);
-        file = fnpName(file);
         File f = new File(d, file), t = new File(d, file + ".tmp");
         java.nio.file.Files.write(t.toPath(), json().getBytes("UTF-8"));
         if (!t.renameTo(f)) throw new java.io.IOException("cannot write " + f);
@@ -770,16 +477,6 @@ final class PadProfile {
             if (names == null) return;
             File d = dir();
             if (!d.isDirectory() && !d.mkdirs()) return;
-            // bundled in 0.216-0.220, gone since 0.221 (the user kept one profile): removed unless the player saved them
-            for (String n : RETIRED) {
-                File f = new File(d, n);
-                try {
-                    if (f.isFile() && !parse(read(f)).userModified && !f.delete()) f.deleteOnExit();
-                } catch (Exception broken) {
-                    // a broken file of the player's: left as it is
-                }
-            }
-            convertOld(d);
             for (String n : names) {
                 File f = new File(d, n);
                 if (f.isFile()) {
@@ -798,31 +495,6 @@ final class PadProfile {
         }
     }
 
-    private static final String[] RETIRED = {"controls-2.icp", "controls-3.icp", "controls-4.icp", "controls-5.icp"};
-
-    /**
-     * Every .icp in the folder written again as .fnp (same base name, unless that exists already), the .icp moved into
-     * profiles/old: nothing is lost, the app reads .fnp from then on.
-     */
-    static void convertOld(File d) {
-        File[] old = d.listFiles((dd, n) -> n.endsWith(".icp"));
-        if (old == null) return;
-        File keep = new File(d, "old");
-        for (File f : old) {
-            try {
-                PadProfile p = parse(read(f));
-                p.file = fnpName(f.getName());
-                if (!new File(d, p.file).exists()) p.save();
-                if (!keep.isDirectory() && !keep.mkdirs()) continue;
-                File to = new File(keep, f.getName());
-                if (to.exists() && !to.delete()) continue;
-                if (!f.renameTo(to)) to.delete();
-            } catch (Exception broken) {
-                // a broken file is left where it is
-            }
-        }
-    }
-
     static String read(File f) throws java.io.IOException {
         return new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
     }
@@ -830,7 +502,7 @@ final class PadProfile {
     /** All profiles in the folder, by name; files that do not parse are left out. */
     static List<PadProfile> list() {
         List<PadProfile> l = new ArrayList<>();
-        File[] fs = dir().listFiles((dd, n) -> n.endsWith(EXT) || n.endsWith(".icp"));
+        File[] fs = dir().listFiles((dd, n) -> n.endsWith(EXT));
         if (fs == null) return l;
         for (File f : fs) {
             try {
@@ -848,7 +520,7 @@ final class PadProfile {
     /** The profile by file name, else the first one, else an empty one. */
     static PadProfile load(String file) {
         List<PadProfile> l = list();
-        for (PadProfile p : l) if (p.file.equals(file) || p.file.equals(fnpName(file))) return p;
+        for (PadProfile p : l) if (p.file.equals(file)) return p;
         if (!l.isEmpty()) return l.get(0);
         PadProfile p = new PadProfile();
         p.file = "profile-1" + EXT;
@@ -863,11 +535,4 @@ final class PadProfile {
         }
     }
 
-    /** Drops the fields of one type from the extras when an element changes its type. */
-    static void forgetExtras(Element e) {
-        for (Iterator<String> it = e.extra.keys(); it.hasNext(); ) {
-            String k = it.next();
-            if (!k.equals("type")) it.remove();
-        }
-    }
 }

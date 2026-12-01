@@ -597,75 +597,6 @@
   {
    "type": "button",
    "at": [
-    0.2029,
-    0.4
-   ],
-   "size": 1.01,
-   "keys": [
-    "KEY_E"
-   ],
-   "label": {
-    "text": "🧰"
-   },
-   "look": {
-    "base": 3,
-    "transitionMs": 180,
-    "rest": {
-     "size": 1,
-     "corner": 1,
-     "fill": {
-      "color": "#00FFFFFF"
-     },
-     "line": {
-      "color": "style"
-     }
-    },
-    "pressed": {
-     "size": 1,
-     "corner": 1,
-     "fill": {
-      "color": "#FFFFFFFF"
-     },
-     "line": {
-      "color": "style"
-     }
-    },
-    "background": {
-     "rest": {
-      "size": 1.06,
-      "corner": 1,
-      "fill": {
-       "color": "#8FFFFFFF"
-      },
-      "effect": {
-       "type": "linear",
-       "color": "#FF9F1C",
-       "strength": 0.77
-      }
-     },
-     "pressed": {
-      "size": 1.473,
-      "corner": 1,
-      "fill": {
-       "color": "#8FFFFFFF"
-      },
-      "neon": {
-       "size": 0.33,
-       "color": "#E53935",
-       "over": false
-      },
-      "effect": {
-       "type": "linear",
-       "color": "#FF9F1C",
-       "strength": 0.77
-      }
-     }
-    }
-   }
-  },
-  {
-   "type": "button",
-   "at": [
     0.72,
     0.4222
    ],
@@ -1334,6 +1265,59 @@
     "pressed": {
      "size": 1,
      "corner": 0.3,
+     "fill": {
+      "color": "#FFFFFFFF"
+     },
+     "line": {
+      "color": "style"
+     }
+    },
+    "background": {
+     "rest": {
+      "size": 1.15,
+      "corner": 0.25,
+      "fill": {
+       "color": "#00FFFFFF"
+      }
+     },
+     "pressed": {
+      "size": 1.15,
+      "corner": 0.25,
+      "fill": {
+       "color": "#00FFFFFF"
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "button",
+   "at": [
+    0.21,
+    0.3758
+   ],
+   "keys": [
+    "KEY_Q"
+   ],
+   "label": {
+    "text": "🎒"
+   },
+   "look": {
+    "base": 3,
+    "transitionMs": 180,
+    "rest": {
+     "size": 1,
+     "corner": 1,
+     "fill": {
+      "color": "#00FFFFFF"
+     },
+     "line": {
+      "color": "style"
+     }
+    },
+    "pressed": {
+     "size": 1,
+     "corner": 1,
      "fill": {
       "color": "#FFFFFFFF"
      },

@@ -1,20 +1,17 @@
 package com.factorynative;
 
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * FNative's own profile file (.fnp, "format": "fnative-profile", "version": 2), written for the profile controls since
- * 0.249; Factory's .icp is still read (PadProfile.parse). What it improves on .icp: a version for safe changes later;
- * colours as "#AARRGGBB" text; the settings of each kind of element in their own group ("label", "look", "row",
- * "wheel", "radial", "drawer", "menu"); no padding NONE keys, no duplicated shape; parts that are off (neon, effect,
- * line) simply absent; defaults left out. Fields of Factory's files this app does not use stay in "more".
+ * The profile file (.fnp, "format": "fnative-profile", "version": 2), the only format of the profile controls since
+ * 0.250: a version for safe changes later; colours as "#AARRGGBB" text; the settings of each kind of element in their
+ * own group ("label", "look", "row", "wheel", "radial", "drawer", "menu"); parts that are off (neon, effect, line)
+ * simply absent; defaults left out.
  *
  * <pre>
  * { "format": "fnative-profile", "version": 2, "name": "control", "cursorSpeed": 1, "saved": true,
@@ -42,12 +39,6 @@ final class PadFormat {
     private static final String[][] FX = {{"BLOOM", "bloom"}, {"GRADIENT_L", "linear"}, {"GRADIENT_R", "radial"}};
     private static final String[] SIDES = {"left", "right", "top", "bottom"};
     private static final String[][] LAYOUTS = {{"VERTICAL", "column"}, {"HORIZONTAL", "row"}, {"GRID", "grid"}};
-    /** Factory's element fields this app reads: the rest of a .icp element goes to "more". */
-    private static final Set<String> KNOWN = new HashSet<>(Arrays.asList("type", "shape", "bindings", "scale", "opacity", "x", "y",
-        "toggleSwitch", "mouseMoveMode", "text", "iconId", "iconScale", "iconTint", "style", "range", "orientation", "scrollStyle",
-        "radialStyle", "radialTrigger", "radialParts", "radialPartMask", "radialPartCounts", "radialAngle", "radialDistance",
-        "drawerSide", "drawerLayout", "gridColumns", "gridRows", "gridByRows", "drawerAutoClose", "nodes", "rootAsButton", "look"));
-
     private static String map(String[][] m, String v, int from) {
         for (String[] r : m) if (r[from].equals(v)) return r[1 - from];
         return null;
@@ -104,12 +95,12 @@ final class PadFormat {
         if (p.userModified) o.put("saved", true);
         if (!p.style.empty()) o.put("style", p.style.json());
         JSONArray els = new JSONArray();
-        for (PadProfile.Element e : p.elements) els.put(element(e));
+        for (PadProfile.Element e : p.elements) els.put(writeElement(e));
         o.put("elements", els);
         return o.toString(1);
     }
 
-    private static JSONObject element(PadProfile.Element e) throws JSONException {
+    static JSONObject writeElement(PadProfile.Element e) throws JSONException {
         JSONObject o = new JSONObject();
         String type = map(TYPES, e.type, 0);
         o.put("type", type != null ? type : e.type);
@@ -174,12 +165,6 @@ final class PadFormat {
             default:
                 break;
         }
-        JSONObject more = new JSONObject();  // Factory's fields this app does not use
-        for (java.util.Iterator<String> it = e.extra.keys(); it.hasNext(); ) {
-            String k = it.next();
-            if (!KNOWN.contains(k)) more.put(k, e.extra.get(k));
-        }
-        if (more.length() > 0) o.put("more", more);
         return o;
     }
 
@@ -238,12 +223,12 @@ final class PadFormat {
         JSONArray els = o.optJSONArray("elements");
         if (els != null) for (int i = 0; i < els.length(); i++) {
             JSONObject e = els.optJSONObject(i);
-            if (e != null) p.elements.add(element(e));
+            if (e != null) p.elements.add(readElement(e));
         }
         return p;
     }
 
-    private static PadProfile.Element element(JSONObject o) {
+    static PadProfile.Element readElement(JSONObject o) {
         String t = map(TYPES, o.optString("type", "button"), 1);
         PadProfile.Element e = PadProfile.Element.of(t != null ? t : "BUTTON");
         JSONArray at = o.optJSONArray("at");
@@ -328,8 +313,6 @@ final class PadFormat {
         JSONObject lk = o.optJSONObject("look");
         if (lk != null) e.look = look(lk);
         e.shape = e.look.shape();
-        JSONObject more = o.optJSONObject("more");
-        e.extra = more != null ? more : new JSONObject();
         return e;
     }
 

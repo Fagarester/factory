@@ -6,15 +6,16 @@ Gear menu → "Управление" → "Профили элементов" (on
 
 Origin: the user's layouts and element types of Factory (/root/factory, com.factory.inputcontrols, Winlator-based).
 Factory is GPL-3 with LGPL-2.1 Winlator code, FNative is MIT: the code is written anew, not copied. Copied as data:
-the user's profile "control" (.icp; since 0.221 the only bundled one), the user's letters and words (pictures), the id → game file table of the game icons.
+the user's profile "control" (the only bundled one; since 0.250 as .fnp), the user's letters and words (pictures),
+the id → game file table of the game icons. Factory's own file format (.icp) is not read since 0.250.
 
 ## Parts
 
 | Part | Where |
 |---|---|
-| Model, files | `PadProfile.java`: profile, element, style, own-menu node; reads Factory's .icp, converts old .icp files (profiles/old) |
+| Model, files | `PadProfile.java`: profile, element, style, own-menu node, look; the profiles folder (*.fnp only) |
 | File format | `PadFormat.java`: FNative's .fnp ("fnative-profile", version 2) — its structure is in the class comment |
-| Bindings | `PadBinding.java`: Factory's names (KEY_Q, MOUSE_RIGHT_BUTTON, MOUSE_SCROLL_UP, MOUSE_MOVE_LEFT …) → key codes, mouse, wheel, cursor; GAMEPAD_* kept, inert |
+| Bindings | `PadBinding.java`: names (KEY_Q, MOUSE_RIGHT_BUTTON, MOUSE_SCROLL_UP, MOUSE_MOVE_LEFT …) → key codes, mouse, wheel, cursor; GAMEPAD_* inert |
 | Runtime | `PadControls.java`: one PadView per element straight in the keys' overlay, counted presses, catcher for open menus |
 | Element | `PadView.java`: drawing and touches of all 9 types |
 | Icons | `PadIcons.java`: 1..63 drawn signs (Enter, mouse buttons, menu), 64..999 game icons from the game folder by `assets/pads/game-icons.txt`, 1000+ letters/words in `assets/pads/letters`, `words` |
@@ -25,16 +26,14 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 
 ## Look of a button (0.219–0.232)
 
-`PadProfile.Look` (JSON "look", buttons and own-menu roots): `base` (half size in steps; old shapes: CIRCLE 3, SQUARE
-2.5, RECT / ROUND_RECT 4 x 2), `morphMs`, two states `states` = [rest, pressed] — the editor's tabs "До нажатия" /
-"При нажатии", set alike — and the background shape behind the button in both states `bgStates` (tab "Фон формы",
-the same settings; unseen by default; the first old copy under the button is read into it). Each state (`Layer`): form (corner 0..1 — 1 is a circle or a capsule, rotation, aspect,
-size), fill (colour with alpha), line (own colour; -1 = the profile style's, files before 0.228), neon (colour, size,
-over/under), effect (bloom = light inside from the centre; linear or radial gradient = the fill). A press flows from
-rest into pressed (form, colours, glow mix; two different effects cross-fade); the text and icon follow the size.
-Older looks (0.219 form/under, 0.221 top/layers, 0.222–0.231 layers with press size/colour, neon only while pressed,
-morph) are read into the two states; extra copies under the button are dropped. "shape" is still written (the
-nearest of the four) for Factory. The touch follows the rest state (Region of the path, 8 % bigger).
+`PadProfile.Look` ("look" in the .fnp, buttons and own-menu roots): `base` (half size in steps), the transition time,
+two states — the editor's tabs "До нажатия" / "При нажатии", set alike — and the background shape behind the button in
+both states (tab "Фон формы", the same settings; unseen by default). Each state (`Layer`): form (corner 0..1 — 1 is a
+circle or a capsule, rotation, aspect, size), fill (a colour with alpha, or a radial gradient centre → edge with the
+reach of each), line (own colour, or "style": the profile style's), neon (colour, size, over/under), effect (bloom =
+light inside from the centre; linear or radial gradient = the fill). A press flows from rest into pressed (form,
+colours, glow mix; a part unseen in one state takes its colour from the other; two different effects cross-fade); the
+text and icon follow the size. The touch follows the rest state (Region of the path, 8 % bigger).
 
 ## Rules
 
@@ -50,5 +49,6 @@ nearest of the four) for Factory. The touch follows the rest state (Region of th
 
 ## Tests
 
-`tests/pads/run.sh`: the bundled profile and tests/pads/data/controls-5.icp (Factory's, with a drawer and an own menu) parse, every binding is known, write → read is the same, Factory's fields
-are kept, own menu and drawer read right. Drawing and touches (PadView, PadEditor) are not covered: phone only.
+`tests/pads/run.sh`: the bundled profile and tests/pads/data/controls-5.fnp (a drawer, an own menu, a radial menu, a
+wheel) read, every binding is known, write → read → write is the same, every part of an element and of a look survives a
+round trip, a file that is not .fnp is refused. Drawing and touches (PadView, PadEditor) are not covered: phone only.
