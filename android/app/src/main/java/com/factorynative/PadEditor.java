@@ -661,10 +661,13 @@ final class PadEditor extends FrameLayout {
             if (y.morph >= 0 && l.layers.get(y.morph).morph == i) l.layers.get(y.morph).morph = -1;  // no loop of two
             changed(e);
         });
-        if (cur.equals("-1")) slider(Tr.t("Размер при нажатии, % (минус — сжимается, плюс — растёт)"), -100, 100, Math.round(y.press * 100), v -> {
-            y.press = v / 100f;
-            changed(e);
-        });
+        if (cur.equals("-1")) {
+            colorRowA(Tr.t("Цвет при нажатии (прозрачный — нет)"), y.pressColor, y.pressAlpha, c -> y.pressColor = c, v -> y.pressAlpha = v);
+            slider(Tr.t("Размер при нажатии, % (минус — сжимается, плюс — растёт)"), -100, 100, Math.round(y.press * 100), v -> {
+                y.press = v / 100f;
+                changed(e);
+            });
+        }
         slider(Tr.t("Время нажатия и превращения, мс"), 30, 1000, l.morphMs, v -> l.morphMs = v);
 
         header(Tr.t("Неон и эффект"));

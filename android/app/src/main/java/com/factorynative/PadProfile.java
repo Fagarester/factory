@@ -188,6 +188,9 @@ final class PadProfile {
         float lineAlpha = 1f;
         // pressed: size times (1 + press), -1..1 (below 0 shrinks, above grows); or a morph into layer morph (-1: none)
         float press;
+        // pressed (no morph): the shape filled with this colour as the press goes (alpha 0: no fill)
+        int pressColor = 0xFFFFFF;
+        float pressAlpha = 1f;
         int morph = -1;
         // glow and effect
         boolean neon, neonPress = true, neonOver;  // neonPress: only while pressed; neonOver: over the shape (else under)
@@ -207,6 +210,7 @@ final class PadProfile {
             l.press = -0.15f;
             l.alpha = 0.5f;
             l.line = false;
+            l.pressAlpha = 0;
             return l;
         }
 
@@ -223,6 +227,8 @@ final class PadProfile {
             lineAlpha = (float) o.optDouble("lineAlpha", lineAlpha);
             press = Math.max(-1f, Math.min(1f, (float) o.optDouble("press", press)));
             morph = o.optInt("morph", -1);
+            pressColor = o.optInt("pressColor", pressColor) & 0xFFFFFF;
+            pressAlpha = (float) o.optDouble("pressAlpha", pressAlpha);
             neon = o.optBoolean("neon", false);
             neonPress = o.optBoolean("neonPress", true);
             neonOver = o.optBoolean("neonOver", false);
@@ -250,6 +256,8 @@ final class PadProfile {
             o.put("lineAlpha", (double) lineAlpha);
             o.put("press", (double) press);
             o.put("morph", morph);
+            o.put("pressColor", pressColor);
+            o.put("pressAlpha", (double) pressAlpha);
             o.put("neon", neon);
             o.put("neonPress", neonPress);
             o.put("neonOver", neonOver);
@@ -308,7 +316,12 @@ final class PadProfile {
             JSONArray all = o.optJSONArray("all");
             if (all != null && all.length() > 0) {  // 0.222 on
                 l.layers.clear();
-                for (int i = 0; i < all.length(); i++) l.layers.add(new Layer().load(all.optJSONObject(i)));
+                for (int i = 0; i < all.length(); i++) {
+                    JSONObject y = all.optJSONObject(i);
+                    Layer n = new Layer();
+                    if (i > 0 && (y == null || !y.has("pressAlpha"))) n.pressAlpha = 0;  // 0.222-0.228 copies: no press fill
+                    l.layers.add(n.load(y));
+                }
                 return l;
             }
             // 0.219-0.221: the form on the look, "top" the button's glow, "layers" (or one "under") the copies

@@ -111,6 +111,15 @@ public class PadTest {
                 + "\"layers\":[{\"scale\":1.3,\"press\":0.5}]}}"));
         check(v221.look.layers.size() == 2 && v221.look.top().aspect == 2 && v221.look.top().fx.equals("BLOOM")
                 && v221.look.layers.get(1).scale == 1.3f && v221.look.layers.get(1).aspect == 2, "0.221 layers read with the button's form");
+        PadProfile.Element v222 = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"lineColor\":16711680},"
+                + "{\"scale\":1.2}]}}"));
+        check(v222.look.top().pressAlpha == 1f && v222.look.top().pressColor == 0xFFFFFF && v222.look.layers.get(1).pressAlpha == 0
+                && v222.look.top().lineColor == 0xFF0000, "0.222 button: white press fill (not its red line), copies none");
+        PadProfile.Element pc = PadProfile.Element.of("BUTTON");
+        pc.look.top().pressColor = 0x00FF00;
+        pc.look.top().pressAlpha = 0.5f;
+        PadProfile.Element pc2 = PadProfile.Element.read(pc.json());
+        check(pc2.look.top().pressColor == 0x00FF00 && pc2.look.top().pressAlpha == 0.5f, "press colour round trip");
         // a new element per type, its JSON round trip
         for (String t : PadProfile.TYPES) {
             PadProfile.Element e = PadProfile.Element.of(t);

@@ -148,7 +148,8 @@ final class PadView extends View {
     /** One drawn state of a layer: what a press and an animation make of it, or a mix of two layers (a morph). */
     private static final class V {
         float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fx2A, fx2Strength, wave, waveA;
-        int color, lineColor, neonColor, fxColor, fx2Color;
+        int color, lineColor, neonColor, fxColor, fx2Color, pressColor;
+        float pressA;
         boolean line, neonOver;
         String fx = "NONE", fx2 = "NONE";
     }
@@ -162,6 +163,8 @@ final class PadView extends View {
         v.scale = y.scale * (pressSize ? 1 + y.press * k : 1);
         v.color = y.color;
         v.alpha = y.alpha;
+        v.pressColor = y.pressColor;
+        v.pressA = y.pressAlpha;
         v.line = y.line && (st.showOutline || y.lineColor >= 0);
         v.lineColor = y.lineColor >= 0 ? y.lineColor : st.outlineColor;
         v.lineA = y.lineColor >= 0 ? y.lineAlpha : st.outlineAlpha;
@@ -378,8 +381,8 @@ final class PadView extends View {
             fill(argb(v.color, v.alpha));
             cv.drawPath(fp, p);
         }
-        if (pressedFill && k > 0 && !gradient) {  // the button without a morph: filled while pressed, as before
-            fill(argb(v.lineColor, v.lineA * k));
+        if (pressedFill && k > 0 && v.pressA > 0 && !gradient) {  // a layer without a morph: its press colour as the press goes
+            fill(argb(v.pressColor, v.pressA * k));
             cv.drawPath(fp, p);
         }
         if (v.line && v.lineA > 0.01f) {
@@ -421,7 +424,7 @@ final class PadView extends View {
                 anim |= !to.anim.equals("NONE");
                 v = morph(state(y, 0, t, false), state(to, 1, t, false), k);
             } else v = state(y, k, t, true);
-            drawState(cv, v, k, i == 0 && (m < 0 || m >= l.layers.size()));
+            drawState(cv, v, k, m < 0 || m >= l.layers.size());
         }
         if (marked && !st.showOutline) {  // the editor: a line-less button still shows its place
             V v = state(l.top(), 0, t, false);
@@ -432,7 +435,9 @@ final class PadView extends View {
         V rest = state(l.top(), 0, 0, false);
         float sq = (float) Math.sqrt(rest.aspect), hw = l.base * u * e.scale * sq * rest.scale, hh = l.base * u * e.scale / sq * rest.scale;
         glow(cv, cx, cy, Math.min(hw, hh));
-        boolean dark = k > 0.5f && l.top().morph < 0 && st.showOutline && l.top().line && !l.top().fx.startsWith("GRADIENT");
+        PadProfile.Layer tp = l.top();
+        boolean dark = k > 0.5f && tp.morph < 0 && tp.pressAlpha > 0.5f && !tp.fx.startsWith("GRADIENT")
+                && (((tp.pressColor >> 16) & 0xFF) * 299 + ((tp.pressColor >> 8) & 0xFF) * 587 + (tp.pressColor & 0xFF) * 114) / 1000 > 140;
         drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : content(), label(), e.iconId,
                 Math.abs(rest.aspect - 1) < 0.2f, e.scale, e.iconScale);
         if (anim && isShown()) postInvalidateOnAnimation();  // an idle animation: the next frame
@@ -1365,13 +1370,16 @@ final class PadView extends View {
                 break;
             default: drawLooked(cv, sw, shownDown()); break;
         }
-        if (marked) {  // the editor's selection: a dashed frame around, the element keeps its own colours
+        if (marked) {  // the editor's selection: a dashed frame that runs round, the element keeps its own colours
             stroke(0xFFFF9F1C);
             p.setStrokeWidth(Math.max(2, u * 0.18f));
-            p.setPathEffect(new android.graphics.DashPathEffect(new float[] {u * 0.8f, u * 0.5f}, 0));
+            float dash = u * 0.8f, gap = u * 0.5f;
+            float phase = -((android.os.SystemClock.uptimeMillis() % 1000) / 1000f) * (dash + gap) * 2;
+            p.setPathEffect(new android.graphics.DashPathEffect(new float[] {dash, gap}, phase));
             cv.drawRect(1, 1, w - 1, h - 1, p);
             p.setPathEffect(null);
             p.setStrokeWidth(sw);
+            postInvalidateOnAnimation();
         }
     }
 
