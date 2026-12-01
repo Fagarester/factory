@@ -229,13 +229,41 @@ public class GameActivity extends SDLActivity {
     CustomKeys customKeys;  // the own controls ("Управление" → "Своё управление"), null until switched on
     ControlsEditor controlsEditor;
 
+    PadControls pads;  // the profile controls ("Управление" → "Профили"), null until switched on
+    PadEditor padEditor;
+    private View padAnchor;  // the place of the profile's elements in the keys' overlay; the "key column" of that kind
+
+    static final int KIND_STANDARD = 0, KIND_PROFILE = 1, KIND_LUA = 2;
+
+    /** The kind of on-screen keys of the gear menu (before 0.216 only the "customControls" check box: Lua or standard). */
+    int controlsKind() {
+        android.content.SharedPreferences p = getSharedPreferences("game", MODE_PRIVATE);
+        int k = p.getInt("controlsKind", p.getBoolean("customControls", false) ? KIND_LUA : KIND_STANDARD);
+        return k == KIND_LUA && !CustomKeys.available() ? KIND_STANDARD : k;
+    }
+
     private boolean customOn() {
-        return CustomKeys.available() && getSharedPreferences("game", MODE_PRIVATE).getBoolean("customControls", false);
+        return controlsKind() == KIND_LUA;
     }
 
     /** The own keys instead of the standard column (or back); the layout is built at the first use. */
     void useCustomControls(boolean on) {
+        useControlsKind(on ? KIND_LUA : KIND_STANDARD);
+    }
+
+    /** The keys of the kind instead of the ones in use; a kind's keys are made at its first use. */
+    void useControlsKind(int kind) {
         if (standardColumn == null) return;
+        boolean on = kind == KIND_LUA;
+        if (kind == KIND_PROFILE && pads == null) {
+            android.view.ViewGroup parent = (android.view.ViewGroup) standardColumn.getParent();
+            padAnchor = new View(this);
+            padAnchor.setVisibility(View.GONE);
+            parent.addView(padAnchor, parent.indexOfChild(standardColumn) + 1, new FrameLayout.LayoutParams(0, 0));
+            PadProfile.installBundled(this);
+            pads = new PadControls(this, (FrameLayout) parent, padAnchor);
+            pads.apply(PadProfile.load(PadControls.chosen(this)));
+        }
         if (on && customKeys == null) {
             customKeys = new CustomKeys(this);
             customKeys.layer.setVisibility(View.GONE);
@@ -244,20 +272,81 @@ public class GameActivity extends SDLActivity {
                     new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             customKeys.apply(CustomLayout.load(this));
         }
-        View next = on ? customKeys.layer : standardColumn;
+        View next = on ? customKeys.layer : kind == KIND_PROFILE ? padAnchor : standardColumn;
         if (next == keyColumn) return;
         if (keyColumn != null) {
             keyColumn.animate().cancel();
             keyColumn.setVisibility(View.GONE);
         }
+        if (pads != null) pads.show(false);
         if (customKeys != null) customKeys.releaseAll();
-        rmbButton = on ? null : rmbKeyView instanceof TextView ? (TextView) rmbKeyView : null;
+        rmbButton = kind == KIND_STANDARD && rmbKeyView instanceof TextView ? (TextView) rmbKeyView : null;
         if (on) customKeys.apply(customKeys.layout);  // the own RMB key registers itself again
         keyColumn = next;
         if (keysShown) {
-            next.setVisibility(View.VISIBLE);
-            next.setAlpha(buttonsAlpha);
+            if (next == padAnchor) {
+                pads.setAlpha(buttonsAlpha);
+                pads.show(true);
+            } else {
+                next.setVisibility(View.VISIBLE);
+                next.setAlpha(buttonsAlpha);
+            }
         }
+        // the profiles bring their own stick: the dynamic stick of the left side is off with them
+        if (stickView != null && keysShown) {
+            stickView.animate().cancel();
+            stickView.setVisibility(kind == KIND_PROFILE ? View.GONE : View.VISIBLE);
+            stickView.setAlpha(buttonsAlpha);
+        }
+    }
+
+    private boolean padsInUse() {
+        return pads != null && keyColumn == padAnchor;
+    }
+
+    /** The profile editor over the game (the profiles switched on for it if they are not). */
+    void openPadEditor() {
+        if (!padsInUse()) {
+            getSharedPreferences("game", MODE_PRIVATE).edit().putInt("controlsKind", KIND_PROFILE).apply();
+            useControlsKind(KIND_PROFILE);
+        }
+        if (pads == null) return;
+        if (padEditor == null) {
+            padEditor = new PadEditor(this, pads);
+            mLayout.addView(padEditor, new RelativeLayout.LayoutParams(
+                    RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        }
+        showMenu(false);
+        padEditor.open();
+    }
+
+    /** The profile's elements for its editor: shown whatever the game shows, or null: back to the game's state. */
+    void padsForEditor(Boolean shown) {
+        if (pads == null) return;
+        if (shown != null) {
+            pads.setAlpha(1f);
+            pads.show(shown);
+        } else {
+            pads.setAlpha(buttonsAlpha);
+            pads.show(keysShown && padsInUse());
+        }
+    }
+
+    /** The cursor moved by (dx, dy) view pixels (a profile's trackpad or stick): the game's mouse goes with it. */
+    void moveCursorBy(float dx, float dy) {
+        if (cursorPad == null) return;
+        if (curX < 0) {
+            curX = cursorPad.getWidth() / 2f;
+            curY = cursorPad.getHeight() / 2f;
+        }
+        curX = Math.max(0, Math.min(cursorPad.getWidth() - 1, curX + dx));
+        curY = Math.max(0, Math.min(cursorPad.getHeight() - 1, curY + dy));
+        if (!cursorMode) {  // touch mode: the place the mouse buttons go to (mouseAtGame) moves too
+            lastGameTouchX = curX;
+            lastGameTouchY = curY;
+        } else cameraFollowCursor();
+        sendMouse(MotionEvent.ACTION_MOVE);
+        cursorPad.invalidate();
     }
 
     /**
@@ -292,7 +381,7 @@ public class GameActivity extends SDLActivity {
     }
 
     private boolean editorOpen() {
-        return controlsEditor != null && controlsEditor.shown();
+        return (controlsEditor != null && controlsEditor.shown()) || (padEditor != null && padEditor.shown());
     }
     private boolean keysShown = true;
     // the on-screen controls' opacity (gear menu "Управление": see-through buttons, off by default)
@@ -304,7 +393,8 @@ public class GameActivity extends SDLActivity {
 
     /** The keys, the stick and the on-screen gamepad at the chosen opacity (now, without the fade). */
     private void applyButtonsAlpha() {
-        for (View v : new View[] {keysShown ? keyColumn : null, keysShown ? stickView : null, gamepad})
+        if (keysShown && padsInUse()) pads.setAlpha(buttonsAlpha);
+        for (View v : new View[] {keysShown && !padsInUse() ? keyColumn : null, keysShown && !padsInUse() ? stickView : null, gamepad})
             if (v != null) {
                 v.animate().cancel();
                 v.setAlpha(buttonsAlpha);
@@ -388,7 +478,8 @@ public class GameActivity extends SDLActivity {
         on &= !externalInput && !gamepadMode && !physicalPad;
         if (on == keysShown || keyColumn == null) return;
         keysShown = on;
-        for (View v : new View[] {keyColumn, stickView}) {
+        if (padsInUse()) pads.fade(on);
+        for (View v : padsInUse() ? new View[0] : new View[] {keyColumn, stickView}) {
             if (v == null) continue;
             v.animate().cancel();
             if (on) {
@@ -812,7 +903,8 @@ public class GameActivity extends SDLActivity {
         if (tutorial != null && tutorial.getVisibility() == View.VISIBLE) tutorial.observe(ev);
         if (ev.getActionMasked() == MotionEvent.ACTION_UP && ownKeyboardClosed && !ourUiOpen()) ownKeyboardAfterTap();
         boolean onKeys = keyColumn != null && customKeys != null && keyColumn == customKeys.layer
-                ? customKeys.onKey(ev.getRawX(), ev.getRawY()) : ev.getX() <= dp(80);
+                ? customKeys.onKey(ev.getRawX(), ev.getRawY())
+                : padsInUse() ? pads.onElement(ev.getRawX(), ev.getRawY()) : ev.getX() <= dp(80);
         if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !onKeys && !editorOpen() && keyboardLift == 0
                 && !onView(ownKeyboard, ev.getX(), ev.getY())) {  // typing on the own keyboard is not a touch of the game
             lastGameTouchY = ev.getY();  // a touch of the game (right of the key column): the field typed into
@@ -824,7 +916,10 @@ public class GameActivity extends SDLActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && editorOpen()) {
-            if (event.getAction() == KeyEvent.ACTION_UP) controlsEditor.back();
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (padEditor != null && padEditor.shown()) padEditor.back();
+                else controlsEditor.back();
+            }
             return true;
         }
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && tutorial != null && tutorial.getVisibility() == View.VISIBLE) {
@@ -907,6 +1002,7 @@ public class GameActivity extends SDLActivity {
     protected void onPause() {
         AppLog.i("pause (background run " + (backgroundRunWanted() ? "on" : "off") + ")");
         setBackground(true);
+        if (pads != null) pads.releaseAll();  // nothing stays held while the game is away
         if (netPage != null) netPage.onPause();  // the camera
         if (netChat != null) netChat.onPause();  // the mic
         super.onPause();
@@ -936,6 +1032,7 @@ public class GameActivity extends SDLActivity {
         hudHandler.removeCallbacks(restartTick);  // re-posts itself every 0.5 s: it held this activity after the end
         hudHandler.removeCallbacks(ownKeyboardWatch);
         if (customKeys != null) customKeys.close();
+        if (pads != null) pads.remove();
         if (self == this) self = null;
         AppLog.i("destroy");
         AppLog.stop();
@@ -1333,6 +1430,39 @@ public class GameActivity extends SDLActivity {
         }
     }
 
+    /** A radio button of a controls kind with the pencil of its editor on the right. */
+    private LinearLayout kindRow(android.widget.RadioButton rb, String pencilName, Runnable pencilClick) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(rb, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView pencil = new TextView(this);
+        pencil.setText("✎");
+        pencil.setTextSize(22);
+        pencil.setGravity(Gravity.CENTER);
+        pencil.setContentDescription(pencilName);
+        pencil.setOnClickListener(v -> {
+            if (rb.isEnabled()) pencilClick.run();
+        });
+        row.addView(pencil, new LinearLayout.LayoutParams(dp(48), dp(44)));
+        return row;
+    }
+
+    /** The list of profiles: the chosen one becomes the profile in use. */
+    void choosePadProfile(Runnable after) {
+        PadProfile.installBundled(this);
+        java.util.List<PadProfile> list = PadProfile.list();
+        if (list.isEmpty()) return;
+        String[] names = new String[list.size()];
+        for (int i = 0; i < names.length; i++) names[i] = list.get(i).name;
+        new android.app.AlertDialog.Builder(this).setTitle(Tr.t("Профиль"))
+                .setItems(names, (d, i) -> {
+                    PadControls.choose(this, list.get(i).file);
+                    if (pads != null) pads.apply(list.get(i));
+                    if (after != null) after.run();
+                }).show();
+    }
+
     TextView menuNote(String text) {
         TextView t = new TextView(this);
         t.setText(text);
@@ -1428,39 +1558,55 @@ public class GameActivity extends SDLActivity {
         panel.addView(pages, pp);
         menuPagesBox = pages;
 
-        // Управление: own controls (a check box and the pencil of the editor), then touch / cursor / gamepad
+        // Управление: the kind of keys (standard, a profile of elements, own Lua keys; pencils of the editors),
+        // then touch / cursor / gamepad
         LinearLayout controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout customRow = new LinearLayout(this);
-        customRow.setOrientation(LinearLayout.HORIZONTAL);
-        customRow.setGravity(Gravity.CENTER_VERTICAL);
-        android.widget.CheckBox customBox = new android.widget.CheckBox(this);
-        customBox.setText(Tr.t("Своё управление"));
-        customBox.setTextSize(15);
-        customBox.setChecked(customOn());
-        customBox.setOnCheckedChangeListener((b, on) -> {
-            prefs.edit().putBoolean("customControls", on).apply();
-            useCustomControls(on);
-        });
-        customRow.addView(customBox, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView pencil = new TextView(this);
-        pencil.setText("✎");
-        pencil.setTextSize(22);
-        pencil.setGravity(Gravity.CENTER);
-        pencil.setContentDescription(Tr.t("Редактор управления"));
-        pencil.setOnClickListener(v -> {
-            if (!customBox.isChecked()) customBox.setChecked(true);
+        android.widget.RadioButton stdKind = new android.widget.RadioButton(this), padKind = new android.widget.RadioButton(this),
+                luaKind = new android.widget.RadioButton(this);
+        android.widget.RadioButton[] kinds = {stdKind, padKind, luaKind};
+        stdKind.setText(Tr.t("Стандартные кнопки"));
+        padKind.setText(Tr.t("Профили элементов"));
+        luaKind.setText(Tr.t("Своё управление (Lua)"));
+        TextView padName = menuNote("");
+        padName.setTextSize(14);
+        padName.setPadding(dp(32), dp(2), 0, dp(6));
+        Runnable showPadName = () -> padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name
+                : PadControls.chosen(this).replace(".icp", "")) + "  ▾");
+        showPadName.run();
+        padName.setOnClickListener(v -> choosePadProfile(showPadName));
+        int kindNow = controlsKind();
+        for (int i = 0; i < kinds.length; i++) {
+            final int k = i;
+            kinds[i].setTextSize(15);
+            kinds[i].setChecked(i == kindNow);
+            kinds[i].setOnCheckedChangeListener((b, checked) -> {
+                if (!checked) return;
+                for (android.widget.RadioButton o : kinds) if (o != b) o.setChecked(false);
+                prefs.edit().putInt("controlsKind", k).putBoolean("customControls", k == KIND_LUA).apply();
+                useControlsKind(k);
+                showPadName.run();
+            });
+        }
+        controls.addView(stdKind);
+        controls.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
+        controls.addView(kindRow(padKind, Tr.t("Редактор профилей"), () -> {
+            padKind.setChecked(true);
+            openPadEditor();
+        }));
+        controls.addView(padName);
+        controls.addView(menuNote(Tr.t("Раскладки из элементов, как в Factory: кнопки, стик, крестовина, трекпад, ряд клавиш, "
+                + "колесо, радиальное меню. Несколько профилей, ✎ — расставить и настроить.")));
+        controls.addView(kindRow(luaKind, Tr.t("Редактор управления"), () -> {
+            luaKind.setChecked(true);
             openControlsEditor();
-        });
-        customRow.addView(pencil, new LinearLayout.LayoutParams(dp(48), dp(44)));
-        controls.addView(customRow);
+        }));
         controls.addView(menuNote(CustomKeys.available()
                 ? Tr.t("Свои кнопки: ✎ — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. "
                         + "За основу взяты наши кнопки и их механики.")
                 : Tr.t("Недоступно: в этой сборке нет Lua (libfnlua.so).")));
-        dimOff(CustomKeys.available(), customBox, pencil);
-        customBox.setEnabled(CustomKeys.available());
-        pencil.setEnabled(CustomKeys.available());
+        dimOff(CustomKeys.available(), luaKind);
+        luaKind.setEnabled(CustomKeys.available());
         android.widget.RadioGroup mode = new android.widget.RadioGroup(this);
         mode.setOrientation(LinearLayout.VERTICAL);
         android.widget.RadioButton touchBtn = new android.widget.RadioButton(this), cursorBtn = new android.widget.RadioButton(this),
@@ -1598,7 +1744,7 @@ public class GameActivity extends SDLActivity {
         android.widget.Button learn = menuButton(Tr.t("Начать обучение управлению"));
         learn.setOnClickListener(v -> {
             if (keyColumn != standardColumn) {
-                android.widget.Toast.makeText(this, Tr.t("Обучение показывает стандартные кнопки: выключи «Своё управление»"),
+                android.widget.Toast.makeText(this, Tr.t("Обучение показывает стандартные кнопки: выбери «Стандартные кнопки»"),
                         android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
@@ -2821,7 +2967,7 @@ public class GameActivity extends SDLActivity {
         left.setAlpha(0f);
         stick.setVisibility(View.GONE);
         stick.setAlpha(0f);
-        if (customOn()) useCustomControls(true);
+        useControlsKind(controlsKind());
         gameStateSince = android.os.SystemClock.uptimeMillis();
         hudHandler.post(gameStateTick);
 

@@ -1,0 +1,250 @@
+package com.factorynative;
+
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.libsdl.app.SDLActivity;
+
+/**
+ * The profile controls ("Управление" → "Профили"): the elements of a PadProfile, each its own PadView placed straight
+ * into the keys' overlay (no full-screen layer: a layer that holds one finger would take every further finger off
+ * the game). Holds what the elements press, counted, so two elements on one key let it go only when both let go.
+ */
+final class PadControls {
+    final GameActivity a;
+    private final FrameLayout parent;
+    private final View anchor;  // where the elements go in the parent: right above it
+    PadProfile profile;
+    final List<PadView> views = new ArrayList<>();
+    final PadIcons icons;
+    boolean editing;  // the editor is open: the elements are pictures only
+    private boolean shown;
+    private float alpha = 1f;
+    private final Map<Integer, Integer> keys = new HashMap<>();
+    private final Map<Integer, Integer> buttons = new HashMap<>();
+    private View catcher;  // over everything while a radial menu is open: taps beside its view
+    private PadView openMenu;
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long lastNote;
+
+    PadControls(GameActivity a, FrameLayout parent, View anchor) {
+        this.a = a;
+        this.parent = parent;
+        this.anchor = anchor;
+        icons = new PadIcons(a);
+        parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) v.post(this::place);
+        });
+    }
+
+    static String chosen(android.content.Context c) {
+        return c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).getString("padProfile", "controls-1.icp");
+    }
+
+    static void choose(android.content.Context c, String file) {
+        c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).edit().putString("padProfile", file).apply();
+    }
+
+    /** The elements of p, made anew (what the old ones held is let go first). */
+    void apply(PadProfile p) {
+        releaseAll();
+        for (PadView v : views) parent.removeView(v);
+        views.clear();
+        profile = p;
+        int at = parent.indexOfChild(anchor) + 1;
+        for (PadProfile.Element e : p.elements) {
+            PadView v = new PadView(this, e);
+            v.setVisibility(shown ? View.VISIBLE : View.GONE);
+            v.setAlpha(alpha * e.opacity);
+            parent.addView(v, at++, new FrameLayout.LayoutParams(1, 1));
+            views.add(v);
+        }
+        place();
+    }
+
+    /** The elements' sizes and places for the parent's size now. */
+    void place() {
+        int w = parent.getWidth(), hh = parent.getHeight();
+        if (w == 0 || hh == 0) return;
+        float u = Math.max(1, w / 100);
+        for (PadView v : views) {
+            v.measure(u);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
+            lp.width = Math.max(1, Math.round(v.halfW * 2));
+            lp.height = Math.max(1, Math.round(v.halfH * 2));
+            lp.leftMargin = Math.round(v.e.x * w - v.halfW);
+            lp.topMargin = Math.round(v.e.y * hh - v.halfH);
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
+            v.setLayoutParams(lp);
+            v.invalidate();
+        }
+    }
+
+    void show(boolean on) {
+        shown = on;
+        if (!on) releaseAll();
+        for (PadView v : views) {
+            v.animate().cancel();
+            v.setVisibility(on ? View.VISIBLE : View.GONE);
+            v.setAlpha(alpha * v.e.opacity);
+        }
+    }
+
+    /** Shows (fading in) or hides (fading out) as the keys of the game do. */
+    void fade(boolean on) {
+        shown = on;
+        if (!on) releaseAll();
+        for (PadView v : views) {
+            v.animate().cancel();
+            if (on) {
+                v.setVisibility(View.VISIBLE);
+                v.animate().alpha(alpha * v.e.opacity).setDuration(200).start();
+            } else v.animate().alpha(0f).setDuration(200).withEndAction(() -> v.setVisibility(View.GONE)).start();
+        }
+    }
+
+    boolean shown() {
+        return shown;
+    }
+
+    void setAlpha(float al) {
+        alpha = al;
+        if (shown) for (PadView v : views) {
+            v.animate().cancel();
+            v.setAlpha(al * v.e.opacity);
+        }
+    }
+
+    void remove() {
+        releaseAll();
+        for (PadView v : views) parent.removeView(v);
+        views.clear();
+    }
+
+    /** Everything the elements hold is let go (a profile change, hiding, the menu, the editor). */
+    void releaseAll() {
+        for (PadView v : views) v.cancel();
+        for (int code : keys.keySet()) SDLActivity.onNativeKeyUp(code);
+        keys.clear();
+        if (!buttons.isEmpty()) a.mouseAtGame(0, false);
+        buttons.clear();
+        h.removeCallbacksAndMessages(null);
+    }
+
+    /** Whether the raw screen point is on a shown element (a touch of the game is not then). */
+    boolean onElement(float rawX, float rawY) {
+        if (!shown) return false;
+        int[] at = new int[2];
+        for (PadView v : views) {
+            if (v.getVisibility() != View.VISIBLE) continue;
+            v.getLocationOnScreen(at);
+            if (v.hit(rawX - at[0], rawY - at[1])) return true;
+        }
+        return false;
+    }
+
+    // ---- what the elements send
+
+    void binds(String[] bs, boolean down) {
+        for (String b : bs) bind(b, down);
+    }
+
+    /** A binding pressed or let go (counted: the game gets the first press and the last release). */
+    void bind(String b, boolean down) {
+        if (b == null || b.equals(PadBinding.NONE)) return;
+        int code = PadBinding.keyCode(b);
+        if (code != 0) {
+            if (count(keys, code, down)) {
+                if (down) SDLActivity.onNativeKeyDown(code);
+                else SDLActivity.onNativeKeyUp(code);
+            }
+            return;
+        }
+        int mb = PadBinding.mouseButton(b);
+        if (mb != 0) {
+            if (count(buttons, mb, down)) a.mouseAtGame(down ? mb : 0, down);
+            return;
+        }
+        if (PadBinding.isWheel(b) && down) GameActivity.wheelNotch(b.equals("MOUSE_SCROLL_UP") ? 1 : -1);
+        if (PadBinding.isMouseMove(b) && down) {
+            float s = a.dp(12f) * profile.cursorSpeed;
+            switch (b) {
+                case "MOUSE_MOVE_UP": moveMouse(0, -s); break;
+                case "MOUSE_MOVE_DOWN": moveMouse(0, s); break;
+                case "MOUSE_MOVE_LEFT": moveMouse(-s, 0); break;
+                default: moveMouse(s, 0); break;
+            }
+        }
+    }
+
+    /** Counts a press; true when the game must hear it (the first down, the last up). */
+    private static boolean count(Map<Integer, Integer> m, int k, boolean down) {
+        int n = m.containsKey(k) ? m.get(k) : 0;
+        if (down) {
+            m.put(k, n + 1);
+            return n == 0;
+        }
+        if (n == 0) return false;
+        if (n == 1) m.remove(k);
+        else m.put(k, n - 1);
+        return n == 1;
+    }
+
+    /** Pressed and let go a moment later (a tap of the radial menu, a row of keys, a wheel step that is a key). */
+    void tap(String b) {
+        if (b == null || b.equals(PadBinding.NONE)) return;
+        if (PadBinding.isWheel(b) || PadBinding.isMouseMove(b)) {
+            bind(b, true);
+            return;
+        }
+        bind(b, true);
+        h.postDelayed(() -> bind(b, false), 30);
+    }
+
+    void click(String b) {
+        tap(b);
+    }
+
+    void moveMouse(float dx, float dy) {
+        a.moveCursorBy(dx, dy);
+    }
+
+    void unsupported(PadProfile.Element e) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastNote < 3000) return;
+        lastNote = now;
+        android.widget.Toast.makeText(a, Tr.t("Этот элемент пока не работает в FNative: ") + e.type, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    // ---- a radial menu open: taps beside its view go to it (a tap on a button fires it, elsewhere closes it)
+
+    void menuOpened(PadView v, boolean open) {
+        if (open) {
+            if (openMenu != null && openMenu != v) openMenu.setOpen(false);
+            openMenu = v;
+            v.bringToFront();
+            if (catcher == null) {
+                catcher = new View(a);
+                catcher.setOnTouchListener((cv, ev) -> {
+                    if (ev.getActionMasked() != MotionEvent.ACTION_DOWN || openMenu == null) return false;
+                    int[] at = new int[2];
+                    openMenu.getLocationOnScreen(at);
+                    float x = ev.getRawX() - at[0], y = ev.getRawY() - at[1];
+                    if (openMenu.hit(x, y)) return false;  // the menu's own button takes it
+                    boolean onButton = openMenu.sectorAt(x, y) >= 0;
+                    openMenu.outsideTap(x, y);
+                    return onButton;  // beside the menu: closed, and the touch goes on to what is under it
+                });
+            }
+            if (catcher.getParent() == null) parent.addView(catcher, parent.indexOfChild(v),
+                    new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        } else if (openMenu == v) {
+            openMenu = null;
+            if (catcher != null && catcher.getParent() != null) parent.removeView(catcher);
+        }
+    }
+}

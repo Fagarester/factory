@@ -1,0 +1,814 @@
+package com.factorynative;
+
+import android.app.AlertDialog;
+import android.graphics.Color;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import java.util.List;
+
+/**
+ * The editor of the profile controls (the pencil next to "Профили элементов"), over the running game: the profile's
+ * elements (the live PadViews, inactive while editing) are moved with a finger; "Настроить" opens the element's
+ * panel (type, shape, bindings, text, icon, size, the type's own settings), "Стиль" the look of all elements or of
+ * the selected one; profiles are chosen, made, copied, renamed and deleted here. "Готово" writes the profile file,
+ * "Отмена" brings back the profile as it was when the editor opened.
+ */
+final class PadEditor extends FrameLayout {
+    private final GameActivity a;
+    private final PadControls pads;
+    private PadProfile work, original;
+    private PadView selected;
+    private final LinearLayout bar;
+    private final TextView info;
+    private final ScrollView panelScroll;
+    private final LinearLayout panel;
+    private boolean barBottom;
+    // dragging
+    private PadView dragged;
+    private float downX, downY, startX, startY;
+    private boolean moved;
+
+    private static final int[] PALETTE = {0xFFFFFF, 0xBDBDBD, 0x616161, 0x000000, 0xFF9F1C, 0xFFD54F, 0xE53935, 0x43A047,
+        0x1E88E5, 0x8E24AA, 0x00ACC1, 0x6D4C41};
+
+    PadEditor(GameActivity a, PadControls pads) {
+        super(a);
+        this.a = a;
+        this.pads = pads;
+        setClickable(true);  // the game gets nothing while editing
+        setVisibility(GONE);
+
+        LinearLayout top = new LinearLayout(a);
+        top.setOrientation(LinearLayout.VERTICAL);
+        bar = new LinearLayout(a);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        HorizontalScrollView barScroll = new HorizontalScrollView(a);
+        barScroll.setHorizontalScrollBarEnabled(false);
+        barScroll.addView(bar);
+        top.addView(barScroll);
+        info = new TextView(a);
+        info.setTextSize(12);
+        info.setTextColor(0xFFEEEEEE);
+        info.setShadowLayer(a.dp(2f), 0, a.dp(1f), 0xFF000000);
+        info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
+        top.addView(info);
+        tool("＋ " + Tr.t("Элемент"), this::add);
+        tool(Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
+        tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
+        tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
+        tool(Tr.t("Стиль"), this::stylePanel);
+        tool(Tr.t("Профиль ▾"), this::profileMenu);
+        tool("⇅", () -> {
+            barBottom = !barBottom;
+            ((LayoutParams) top.getLayoutParams()).gravity = (barBottom ? Gravity.BOTTOM : Gravity.TOP) | Gravity.END;
+            top.requestLayout();
+        });
+        tool(Tr.t("Отмена"), this::cancel);
+        tool(Tr.t("Готово"), this::done);
+        addView(top, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+
+        panel = new LinearLayout(a);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(a.dp(10), a.dp(6), a.dp(10), a.dp(10));
+        panelScroll = new ScrollView(a);
+        panelScroll.setBackgroundColor(0xF0202124);
+        panelScroll.addView(panel);
+        panelScroll.setVisibility(GONE);
+        panelScroll.setClickable(true);
+        addView(panelScroll, new LayoutParams(a.dp(330), LayoutParams.MATCH_PARENT, Gravity.END));
+    }
+
+    boolean shown() {
+        return getVisibility() == VISIBLE;
+    }
+
+    void open() {
+        original = pads.profile.copy();
+        work = pads.profile.copy();
+        pads.editing = true;
+        pads.apply(work);
+        a.padsForEditor(true);
+        select(null);
+        closePanel();
+        setBackgroundColor(0x66000000);
+        setVisibility(VISIBLE);
+        bringToFront();
+    }
+
+    /** The back key: the panel closes, else the editor as "Отмена" would. */
+    void back() {
+        if (panelScroll.getVisibility() == VISIBLE) closePanel();
+        else cancel();
+    }
+
+    private void close() {
+        select(null);
+        closePanel();
+        pads.editing = false;
+        setVisibility(GONE);
+        a.padsForEditor(null);
+    }
+
+    private void cancel() {
+        pads.apply(original);
+        close();
+    }
+
+    private void done() {
+        work.userModified = true;
+        try {
+            work.save();
+            PadControls.choose(a, work.file);
+            pads.apply(work);
+            close();
+        } catch (Exception e) {
+            toast(Tr.t("Не записано: ") + e.getMessage());
+        }
+    }
+
+    // ---- elements: pick, move
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                dragged = at(e.getRawX(), e.getRawY());
+                select(dragged);
+                if (dragged != null) {
+                    downX = e.getRawX();
+                    downY = e.getRawY();
+                    startX = dragged.e.x;
+                    startY = dragged.e.y;
+                    moved = false;
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                if (dragged == null) return true;
+                View parent = (View) dragged.getParent();
+                float w = parent.getWidth(), h = parent.getHeight(), u = Math.max(1, w / 100);
+                float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
+                if (!moved && Math.abs(dx) + Math.abs(dy) < a.dp(4)) return true;
+                moved = true;
+                float cx = Math.round((startX * w + dx) / u) * u, cy = Math.round((startY * h + dy) / u) * u;  // on the 1 % grid
+                dragged.e.x = Math.max(0, Math.min(1, cx / w));
+                dragged.e.y = Math.max(0, Math.min(1, cy / h));
+                pads.place();
+                showInfo();
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                dragged = null;
+                return true;
+        }
+        return true;
+    }
+
+    /** The topmost element under the raw screen point (its whole box: also the transparent part of a round one). */
+    private PadView at(float rx, float ry) {
+        int[] loc = new int[2];
+        for (int i = pads.views.size() - 1; i >= 0; i--) {
+            PadView v = pads.views.get(i);
+            v.getLocationOnScreen(loc);
+            if (rx >= loc[0] && rx < loc[0] + v.getWidth() && ry >= loc[1] && ry < loc[1] + v.getHeight()) return v;
+        }
+        return null;
+    }
+
+    private void select(PadView v) {
+        if (selected != null) {
+            selected.marked = false;
+            selected.invalidate();
+        }
+        selected = v;
+        if (v != null) {
+            v.marked = true;
+            v.invalidate();
+        }
+        showInfo();
+        if (panelScroll.getVisibility() == VISIBLE && panelIsElement) {
+            if (v != null) openPanel();
+            else closePanel();
+        }
+    }
+
+    private void showInfo() {
+        if (selected == null) {
+            info.setText(work.name + " — " + Tr.t("коснись элемента, чтобы выбрать; веди, чтобы двигать"));
+            return;
+        }
+        PadProfile.Element e = selected.e;
+        info.setText(work.name + " — " + typeName(e.type) + "  x " + Math.round(e.x * 100) + "%  y " + Math.round(e.y * 100)
+                + "%  ×" + String.format(java.util.Locale.ROOT, "%.2f", e.scale));
+    }
+
+    private boolean needSelected() {
+        if (selected != null) return true;
+        toast(Tr.t("Сначала выбери элемент"));
+        return false;
+    }
+
+    private void rebuild(PadProfile.Element keep) {
+        pads.apply(work);
+        selected = null;
+        for (PadView v : pads.views) if (v.e == keep) select(v);
+        if (keep == null) select(null);
+    }
+
+    private void add() {
+        String[] names = new String[PadProfile.TYPES.length];
+        for (int i = 0; i < names.length; i++) names[i] = typeName(PadProfile.TYPES[i]);
+        new AlertDialog.Builder(a).setTitle(Tr.t("Новый элемент")).setItems(names, (d, i) -> {
+            PadProfile.Element e = PadProfile.Element.of(PadProfile.TYPES[i]);
+            work.elements.add(e);
+            rebuild(e);
+            openPanel();
+        }).show();
+    }
+
+    private void duplicate() {
+        PadProfile.Element e = selected.e.copy();
+        e.x = Math.min(1, e.x + 0.04f);
+        e.y = Math.min(1, e.y + 0.04f);
+        work.elements.add(e);
+        rebuild(e);
+    }
+
+    private void delete() {
+        work.elements.remove(selected.e);
+        rebuild(null);
+    }
+
+    // ---- the element's panel
+
+    private boolean panelIsElement;
+
+    private void closePanel() {
+        panelScroll.setVisibility(GONE);
+        panel.removeAllViews();
+    }
+
+    private void startPanel(String title, boolean element) {
+        panelIsElement = element;
+        panel.removeAllViews();
+        LinearLayout head = new LinearLayout(a);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = new TextView(a);
+        t.setText(title);
+        t.setTextSize(15);
+        t.setTextColor(Color.WHITE);
+        head.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView x = new TextView(a);
+        x.setText("✕");
+        x.setTextSize(20);
+        x.setTextColor(Color.WHITE);
+        x.setGravity(Gravity.CENTER);
+        x.setOnClickListener(v -> closePanel());
+        head.addView(x, new LinearLayout.LayoutParams(a.dp(40), a.dp(40)));
+        panel.addView(head);
+        // the panel stays clear of the selected element: on the left if the element is on the right
+        LayoutParams lp = (LayoutParams) panelScroll.getLayoutParams();
+        lp.gravity = selected != null && element && selected.e.x > 0.55f ? Gravity.START : Gravity.END;
+        panelScroll.setLayoutParams(lp);
+        panelScroll.setVisibility(VISIBLE);
+    }
+
+    private void openPanel() {
+        if (selected == null) return;
+        PadProfile.Element e = selected.e;
+        startPanel(typeName(e.type), true);
+        choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.TYPES, this::typeName, t -> {
+            if (t.equals(e.type)) return;
+            PadProfile.Element n = PadProfile.Element.of(t);
+            PadProfile.forgetExtras(e);
+            n.x = e.x;
+            n.y = e.y;
+            n.scale = e.scale;
+            n.opacity = e.opacity;
+            n.style = e.style;
+            n.extra = e.extra;
+            work.elements.set(work.elements.indexOf(e), n);
+            rebuild(n);
+            openPanel();
+        }));
+        switch (e.type) {
+            case "BUTTON":
+                choice(Tr.t("Форма"), shapeName(e.shape), () -> pick(Tr.t("Форма"), PadProfile.SHAPES, this::shapeName, s -> {
+                    e.shape = s;
+                    changed(e);
+                }));
+                for (int i = 0; i < 4; i++) bindingRow(e, i, (i == 0 ? Tr.t("Клавиша") : Tr.t("и вместе с ней")) + " " + (i + 1));
+                check(Tr.t("Залипание (касание — нажать, ещё касание — отпустить)"), e.toggle, v -> e.toggle = v);
+                check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
+                break;
+            case "D_PAD":
+            case "STICK":
+            case "TRACKPAD": {
+                String[] sides = {Tr.t("Вверх"), Tr.t("Вправо"), Tr.t("Вниз"), Tr.t("Влево")};
+                for (int i = 0; i < 4; i++) bindingRow(e, i, sides[i]);
+                choice(Tr.t("Готовое"), "WASD / " + Tr.t("стрелки") + " / " + Tr.t("мышь"), () -> pick(Tr.t("Готовое"),
+                        new String[] {"WASD", "ARROWS", "MOUSE"}, k -> k.equals("WASD") ? "W A S D" : k.equals("ARROWS") ? Tr.t("Стрелки")
+                                : Tr.t("Движение мыши"), k -> {
+                            e.bindings = k.equals("WASD") ? new String[] {"KEY_W", "KEY_D", "KEY_S", "KEY_A"}
+                                    : k.equals("ARROWS") ? new String[] {"KEY_UP", "KEY_RIGHT", "KEY_DOWN", "KEY_LEFT"}
+                                    : new String[] {"MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"};
+                            changed(e);
+                            openPanel();
+                        }));
+                if (e.type.equals("TRACKPAD")) note(Tr.t("С движением мыши: палец водит курсор, короткое касание — клик."));
+                break;
+            }
+            case "RANGE_BUTTON":
+                choice(Tr.t("Клавиши"), rangeName(e.range), () -> pick(Tr.t("Клавиши"), PadProfile.RANGES, this::rangeName, r -> {
+                    e.range = r;
+                    changed(e);
+                }));
+                slider(Tr.t("Видно клавиш"), 2, 10, e.bindings.length, v -> {
+                    e.bindings = new String[v];
+                    java.util.Arrays.fill(e.bindings, PadBinding.NONE);
+                    changed(e);
+                });
+                check(Tr.t("Вертикально"), e.orientation == 1, v -> e.orientation = v ? 1 : 0);
+                note(Tr.t("Веди по ряду — листать; касание — клавиша; удержание — держать клавишу."));
+                break;
+            case "SCROLL_WHEEL":
+                choice(Tr.t("Вид колеса"), scrollName(e.scrollStyle), () -> pick(Tr.t("Вид колеса"), PadProfile.SCROLL_STYLES,
+                        this::scrollName, sStyle -> {
+                            e.scrollStyle = sStyle;
+                            changed(e);
+                        }));
+                check(Tr.t("Вертикально"), e.orientation == 1, v -> e.orientation = v ? 1 : 0);
+                bindingRow(e, 0, Tr.t("Шаг вверх"));
+                bindingRow(e, 1, Tr.t("Шаг вниз"));
+                break;
+            case "RADIAL_MENU":
+                choice(Tr.t("Открытие"), triggerName(e.trigger), () -> pick(Tr.t("Открытие"), PadProfile.TRIGGERS, this::triggerName, t -> {
+                    e.trigger = t;
+                    changed(e);
+                }));
+                choice(Tr.t("Вид меню"), e.radialStyle.equals("PIE") ? Tr.t("Сектора") : Tr.t("Пузыри"), () -> pick(Tr.t("Вид меню"),
+                        PadProfile.RADIAL_STYLES, s -> s.equals("PIE") ? Tr.t("Сектора") : Tr.t("Пузыри"), s -> {
+                            e.radialStyle = s;
+                            changed(e);
+                        }));
+                if (e.radialParts == 1) {
+                    String[] counts = new String[11];
+                    for (int k = 0; k < counts.length; k++) counts[k] = String.valueOf(k + 2);
+                    choice(Tr.t("Кнопок"), String.valueOf(e.radialPartCounts[0]), () -> pick(Tr.t("Кнопок"), counts, n -> n, n -> {
+                        e.radialPartCounts = new int[] {Integer.parseInt(n)};
+                        e.fitRadialBindings();
+                        changed(e);
+                        openPanel();
+                    }));
+                } else note(Tr.t("Меню из нескольких частей (из Factory): число кнопок меняется только там."));
+                slider(Tr.t("Поворот, °"), 0, 359, Math.round(((e.radialAngle % 360) + 360) % 360), v -> {
+                    e.radialAngle = v;
+                    changed(e);
+                });
+                slider(Tr.t("Отступ, %"), 50, 250, Math.round(e.radialDistance * 100), v -> {
+                    e.radialDistance = v / 100f;
+                    changed(e);
+                });
+                for (int i = 0; i < e.bindings.length; i++) bindingRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
+                break;
+            default:
+                note(Tr.t("Этот вид элемента из Factory пока не работает в FNative: он сохраняется в профиле и виден в редакторе."));
+                break;
+        }
+        if (e.type.equals("BUTTON") || e.type.equals("RADIAL_MENU") || e.type.equals("TRACKPAD")) {
+            text(Tr.t("Надпись (пусто — по клавишам)"), e.text, v -> {
+                e.text = v;
+                changed(e);
+            });
+            choice(Tr.t("Значок"), e.iconId == 0 ? Tr.t("нет") : "№ " + e.iconId, () -> pickIcon(e));
+            slider(Tr.t("Размер значка, %"), 30, 200, Math.round(e.iconScale * 100), v -> {
+                e.iconScale = v / 100f;
+                changed(e);
+            });
+        }
+        slider(Tr.t("Размер, %"), 25, 300, Math.round(e.scale * 100), v -> {
+            e.scale = v / 100f;
+            changed(e);
+            showInfo();
+        });
+        slider(Tr.t("Видимость, %"), 10, 100, Math.round(e.opacity * 100), v -> {
+            e.opacity = v / 100f;
+            selected.setAlpha(e.opacity);
+        });
+    }
+
+    private void changed(PadProfile.Element e) {
+        pads.place();
+        for (PadView v : pads.views) v.invalidate();
+    }
+
+    // ---- the style panel: the whole profile, or the selected element's own (empty fields: the profile's)
+
+    private void stylePanel() {
+        boolean own = selected != null;
+        PadProfile.Style s = own ? selected.e.style : work.style;
+        PadProfile.Style eff = PadProfile.Style.resolve(work.style, own ? s : null);
+        startPanel(own ? Tr.t("Стиль элемента") : Tr.t("Стиль профиля"), false);
+        note(own ? Tr.t("Только для выбранного элемента. Сбросить — взять стиль профиля.")
+                : Tr.t("Для всех элементов. Чтобы менять один элемент — выбери его и нажми «Стиль»."));
+        check(Tr.t("Контур"), eff.showOutline, v -> { s.showOutline = v; redraw(); });
+        colorRow(Tr.t("Цвет контура"), eff.outlineColor, c -> { s.outlineColor = c; redraw(); });
+        slider(Tr.t("Контур, %"), 0, 100, Math.round(eff.outlineAlpha * 100), v -> { s.outlineAlpha = v / 100f; redraw(); });
+        colorRow(Tr.t("Цвет надписи и значка"), eff.contentColor, c -> { s.contentColor = c; redraw(); });
+        slider(Tr.t("Надпись, %"), 0, 100, Math.round(eff.contentAlpha * 100), v -> { s.contentAlpha = v / 100f; redraw(); });
+        check(Tr.t("Значки в цвет надписи"), eff.iconFilter, v -> { s.iconFilter = v; redraw(); });
+        check(Tr.t("Значки чёрно-белые"), eff.iconGray, v -> { s.iconGray = v; redraw(); });
+        colorRow(Tr.t("Цвет подсветки"), eff.glowColor, c -> { s.glowColor = c; redraw(); });
+        slider(Tr.t("Подсветка, %"), 0, 100, Math.round(eff.glowStrength * 100), v -> { s.glowStrength = v / 100f; redraw(); });
+        if (!own) slider(Tr.t("Скорость курсора, %"), 25, 400, Math.round(work.cursorSpeed * 100), v -> work.cursorSpeed = v / 100f);
+        TextView reset = chip(own ? Tr.t("Сбросить к стилю профиля") : Tr.t("Сбросить стиль профиля"), () -> {
+            if (own) selected.e.style = new PadProfile.Style();
+            else work.style = new PadProfile.Style();
+            redraw();
+            stylePanel();
+        });
+        panel.addView(reset);
+    }
+
+    private void redraw() {
+        for (PadView v : pads.views) v.invalidate();
+    }
+
+    // ---- profiles
+
+    private void profileMenu() {
+        String[] items = {Tr.t("Выбрать другой"), Tr.t("Новый пустой"), Tr.t("Копия этого"), Tr.t("Переименовать"), Tr.t("Удалить этот")};
+        new AlertDialog.Builder(a).setTitle(work.name).setItems(items, (d, i) -> {
+            switch (i) {
+                case 0: {
+                    List<PadProfile> list = PadProfile.list();
+                    String[] names = new String[list.size()];
+                    for (int k = 0; k < names.length; k++) names[k] = list.get(k).name;
+                    new AlertDialog.Builder(a).setTitle(Tr.t("Профиль")).setItems(names, (d2, k) -> switchTo(list.get(k))).show();
+                    break;
+                }
+                case 1: {
+                    PadProfile p = new PadProfile();
+                    p.name = Tr.t("Новый профиль");
+                    p.file = PadProfile.freeFile();
+                    saveNew(p);
+                    break;
+                }
+                case 2: {
+                    PadProfile p = work.copy();
+                    p.name = work.name + " " + Tr.t("(копия)");
+                    p.file = PadProfile.freeFile();
+                    saveNew(p);
+                    break;
+                }
+                case 3:
+                    ask(Tr.t("Имя профиля"), work.name, n -> {
+                        if (!n.trim().isEmpty()) work.name = n.trim();
+                        showInfo();
+                    });
+                    break;
+                default:
+                    new AlertDialog.Builder(a).setMessage(Tr.t("Удалить профиль «") + work.name + "»?")
+                            .setPositiveButton(Tr.t("Удалить"), (d3, w) -> {
+                                if (!new java.io.File(PadProfile.dir(), work.file).delete()) toast(Tr.t("Не удалён"));
+                                List<PadProfile> rest = PadProfile.list();
+                                if (rest.isEmpty()) {
+                                    PadProfile.installBundled(a);
+                                    rest = PadProfile.list();
+                                }
+                                if (!rest.isEmpty()) switchTo(rest.get(0));
+                            })
+                            .setNegativeButton(Tr.t("Нет"), null).show();
+                    break;
+            }
+        }).show();
+    }
+
+    /** The profile p in the editor (the current one's changes are dropped). */
+    private void switchTo(PadProfile p) {
+        PadControls.choose(a, p.file);
+        original = p.copy();
+        work = p.copy();
+        pads.apply(work);
+        select(null);
+        closePanel();
+    }
+
+    private void saveNew(PadProfile p) {
+        p.userModified = true;
+        try {
+            p.save();
+            switchTo(p);
+        } catch (Exception e) {
+            toast(Tr.t("Не записано: ") + e.getMessage());
+        }
+    }
+
+    // ---- pickers
+
+    private interface Got<T> {
+        void got(T v);
+    }
+
+    private void pick(String title, String[] values, java.util.function.Function<String, String> name, Got<String> got) {
+        String[] names = new String[values.length];
+        for (int i = 0; i < names.length; i++) names[i] = name.apply(values[i]);
+        new AlertDialog.Builder(a).setTitle(title).setItems(names, (d, i) -> got.got(values[i])).show();
+    }
+
+    private void bindingRow(PadProfile.Element e, int i, String title) {
+        String b = e.binding(i);
+        choice(title, b.equals(PadBinding.NONE) ? Tr.t("нет") : PadBinding.label(b) + "  (" + b + ")", () -> {
+            List<String> all = PadBinding.all();
+            String[] vals = all.toArray(new String[0]);
+            pick(title, vals, v -> v.equals(PadBinding.NONE) ? Tr.t("— нет —") : PadBinding.label(v) + "   " + v, v -> {
+                if (i >= e.bindings.length) {
+                    String[] nb = java.util.Arrays.copyOf(e.bindings, i + 1);
+                    for (int k = e.bindings.length; k < nb.length; k++) nb[k] = PadBinding.NONE;
+                    e.bindings = nb;
+                }
+                e.bindings[i] = v;
+                changed(e);
+                openPanel();
+            });
+        });
+    }
+
+    private void pickIcon(PadProfile.Element e) {
+        String[] rows = new String[PadIcons.ROW_NAMES.length + 1];
+        rows[0] = Tr.t("— без значка —");
+        for (int i = 0; i < PadIcons.ROW_NAMES.length; i++) rows[i + 1] = Tr.t(PadIcons.ROW_NAMES[i]);
+        new AlertDialog.Builder(a).setTitle(Tr.t("Значок")).setItems(rows, (d, i) -> {
+            if (i == 0) {
+                e.iconId = 0;
+                changed(e);
+                openPanel();
+                return;
+            }
+            List<Integer> ids = pads.icons.row(i - 1);
+            if (ids.isEmpty()) {
+                toast(Tr.t("Значков нет: игра не найдена"));
+                return;
+            }
+            android.widget.GridLayout grid = new android.widget.GridLayout(a);
+            grid.setColumnCount(6);
+            ScrollView sv = new ScrollView(a);
+            sv.addView(grid);
+            AlertDialog dlg = new AlertDialog.Builder(a).setTitle(rows[i]).setView(sv).setNegativeButton(Tr.t("Отмена"), null).create();
+            int size = a.dp(46);
+            for (int id : ids) {
+                View cell;
+                android.graphics.Bitmap bm = pads.icons.get(id);
+                if (bm != null) {
+                    android.widget.ImageView iv = new android.widget.ImageView(a);
+                    iv.setImageBitmap(bm);
+                    iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    cell = iv;
+                } else {
+                    TextView tv = new TextView(a);
+                    tv.setText(signName(id));
+                    tv.setTextSize(10);
+                    tv.setGravity(Gravity.CENTER);
+                    cell = tv;
+                }
+                cell.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+                cell.setBackgroundColor(id == e.iconId ? 0x66FF9F1C : 0x22000000);
+                cell.setOnClickListener(v -> {
+                    e.iconId = id;
+                    changed(e);
+                    dlg.dismiss();
+                    openPanel();
+                });
+                android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+                lp.width = PadIcons.isWide(id) ? size * 2 : size;
+                lp.height = size;
+                lp.setMargins(a.dp(2), a.dp(2), a.dp(2), a.dp(2));
+                if (PadIcons.isWide(id)) lp.columnSpec = android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 2);
+                grid.addView(cell, lp);
+            }
+            dlg.show();
+        }).show();
+    }
+
+    private String signName(int id) {
+        switch (id) {
+            case PadIcons.SIGN_ENTER: return "Enter";
+            case PadIcons.SIGN_MOUSE_LEFT: return "ЛКМ";
+            case PadIcons.SIGN_MOUSE_RIGHT: return "ПКМ";
+            case PadIcons.SIGN_MOUSE_MIDDLE: return "СКМ";
+            case PadIcons.SIGN_MENU: return "☰";
+            default: return "№" + id;
+        }
+    }
+
+    // ---- names
+
+    String typeName(String t) {
+        switch (t) {
+            case "BUTTON": return Tr.t("Кнопка");
+            case "D_PAD": return Tr.t("Крестовина");
+            case "STICK": return Tr.t("Стик");
+            case "TRACKPAD": return Tr.t("Трекпад");
+            case "RANGE_BUTTON": return Tr.t("Ряд клавиш");
+            case "SCROLL_WHEEL": return Tr.t("Колесо прокрутки");
+            case "RADIAL_MENU": return Tr.t("Радиальное меню");
+            case "SIDE_DRAWER": return Tr.t("Боковая шторка (скоро)");
+            case "CUSTOM_MENU": return Tr.t("Своё меню (скоро)");
+            default: return t;
+        }
+    }
+
+    private String shapeName(String s) {
+        switch (s) {
+            case "CIRCLE": return Tr.t("Круг");
+            case "RECT": return Tr.t("Прямоугольник");
+            case "ROUND_RECT": return Tr.t("Капсула");
+            default: return Tr.t("Квадрат");
+        }
+    }
+
+    private String rangeName(String r) {
+        switch (r) {
+            case "FROM_A_TO_Z": return "A … Z";
+            case "FROM_F1_TO_F12": return "F1 … F12";
+            case "FROM_NP0_TO_NP9": return Tr.t("Цифры справа (Num)");
+            default: return "1 … 0";
+        }
+    }
+
+    private String scrollName(String s) {
+        switch (s) {
+            case "DIAL": return Tr.t("Ручка (крутить)");
+            case "BUTTONS": return Tr.t("Две кнопки");
+            default: return Tr.t("Лента (вести)");
+        }
+    }
+
+    private String triggerName(String t) {
+        switch (t) {
+            case "HOLD": return Tr.t("Держать и вести");
+            case "HYBRID": return Tr.t("Касание или удержание");
+            default: return Tr.t("Касание");
+        }
+    }
+
+    // ---- widgets of the panels
+
+    private void tool(String text, Runnable r) {
+        bar.addView(chip(text, r));
+    }
+
+    private TextView chip(String text, Runnable r) {
+        TextView t = new TextView(a);
+        t.setText(text);
+        t.setTextSize(13);
+        t.setTextColor(Color.WHITE);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(a.dp(36));
+        t.setPadding(a.dp(10), a.dp(4), a.dp(10), a.dp(4));
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(0xE0383A3F);
+        g.setCornerRadius(a.dp(6f));
+        g.setStroke(a.dp(1), 0xFF5F6368);
+        t.setBackground(g);
+        t.setOnClickListener(v -> r.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private TextView title(String s) {
+        TextView t = new TextView(a);
+        t.setText(s);
+        t.setTextSize(11);
+        t.setTextColor(0xFF9E9E9E);
+        t.setPadding(0, a.dp(6), 0, 0);
+        return t;
+    }
+
+    private void note(String s) {
+        TextView t = title(s);
+        t.setTextSize(12);
+        panel.addView(t);
+    }
+
+    private void choice(String name, String value, Runnable click) {
+        panel.addView(title(name));
+        TextView v = chip(value + "  ▾", click);
+        v.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        panel.addView(v);
+    }
+
+    private void check(String name, boolean value, Got<Boolean> got) {
+        CheckBox cb = new CheckBox(a);
+        cb.setText(name);
+        cb.setTextSize(13);
+        cb.setTextColor(Color.WHITE);
+        cb.setChecked(value);
+        cb.setOnCheckedChangeListener((b, on) -> {
+            got.got(on);
+            if (selected != null) changed(selected.e);
+            else redraw();
+        });
+        panel.addView(cb);
+    }
+
+    private void slider(String name, int min, int max, int value, Got<Integer> got) {
+        TextView t = title(name + ": " + value);
+        panel.addView(t);
+        SeekBar sb = new SeekBar(a);
+        sb.setMax(max - min);
+        sb.setProgress(Math.max(0, Math.min(max - min, value - min)));
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                t.setText(name + ": " + (p + min));
+                if (user) got.got(p + min);
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        panel.addView(sb);
+    }
+
+    private void text(String name, String value, Got<String> got) {
+        panel.addView(title(name));
+        EditText e = new EditText(a);
+        e.setText(value);
+        e.setTextSize(14);
+        e.setTextColor(Color.WHITE);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_ACTION_DONE);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int c, int af) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
+            @Override public void afterTextChanged(android.text.Editable s) {
+                got.got(s.toString());
+            }
+        });
+        panel.addView(e);
+    }
+
+    /** A row of colour swatches and the colour's hex code. */
+    private void colorRow(String name, int value, Got<Integer> got) {
+        TextView t = title(name + ": #" + String.format("%06X", value & 0xFFFFFF));
+        panel.addView(t);
+        android.widget.GridLayout row = new android.widget.GridLayout(a);
+        row.setColumnCount(6);
+        for (int c : PALETTE) {
+            View sw = new View(a);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(0xFF000000 | c);
+            g.setCornerRadius(a.dp(4f));
+            g.setStroke(a.dp(c == (value & 0xFFFFFF) ? 3 : 1), c == (value & 0xFFFFFF) ? 0xFFFF9F1C : 0xFF757575);
+            sw.setBackground(g);
+            sw.setOnClickListener(v -> {
+                got.got(c);
+                if (panelIsElement) openPanel();
+                else stylePanel();
+            });
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+            lp.width = a.dp(40);
+            lp.height = a.dp(30);
+            lp.setMargins(a.dp(2), a.dp(2), a.dp(2), a.dp(2));
+            row.addView(sw, lp);
+        }
+        panel.addView(row);
+        TextView hex = chip(Tr.t("Свой цвет (#RRGGBB)"), () -> ask(name, String.format("%06X", value & 0xFFFFFF), s -> {
+            try {
+                got.got(Integer.parseInt(s.replace("#", "").trim(), 16) & 0xFFFFFF);
+                stylePanel();
+            } catch (NumberFormatException ex) {
+                toast(Tr.t("Нужен код вида FF9F1C"));
+            }
+        }));
+        panel.addView(hex);
+    }
+
+    private void ask(String title, String value, Got<String> got) {
+        EditText e = new EditText(a);
+        e.setText(value);
+        e.setSingleLine(true);
+        e.setSelectAllOnFocus(true);
+        new AlertDialog.Builder(a).setTitle(title).setView(e)
+                .setPositiveButton("OK", (d, w) -> got.got(e.getText().toString()))
+                .setNegativeButton(Tr.t("Отмена"), null).show();
+    }
+
+    private void toast(String s) {
+        android.widget.Toast.makeText(a, s, android.widget.Toast.LENGTH_SHORT).show();
+    }
+}
