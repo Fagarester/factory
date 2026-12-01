@@ -148,7 +148,7 @@ final class PadView extends View {
     private static final class V {
         float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fx2A, fx2Strength, wave, waveA;
         int color, color2, lineColor, lineColor2, neonColor, fxColor, fx2Color, pressColor;
-        float lineA2, alpha2;
+        float lineA2, alpha2, gradIn, gradOut;
         float pressA;
         boolean line, neonOver;
         String fx = "NONE", fx2 = "NONE";
@@ -166,12 +166,14 @@ final class PadView extends View {
         // a plain fill is a gradient of one colour: so a plain and a gradient state flow into each other
         v.color2 = y.fillGrad ? y.color2 : y.color;
         v.alpha2 = y.fillGrad ? y.alpha2 : y.alpha;
+        v.gradIn = y.gradIn;
+        v.gradOut = y.gradOut;
         v.line = y.line && (st.showOutline || y.lineColor >= 0);
         v.lineColor = y.lineColor >= 0 ? y.lineColor : st.outlineColor;
         v.lineA = y.lineColor >= 0 ? y.lineAlpha : st.outlineAlpha;
         // a plain line is a gradient of one colour: so a plain and a gradient state flow into each other
-        v.lineColor2 = y.lineGrad ? y.lineColor2 : v.lineColor;
-        v.lineA2 = y.lineGrad ? y.lineAlpha2 : v.lineA;
+        v.lineColor2 = v.lineColor;  // the line is one colour (its gradient of 0.237-0.239 is no more)
+        v.lineA2 = v.lineA;
         v.neonA = y.neon ? 1f : 0f;
         v.neonColor = y.neonColor;
         v.neonSize = y.neonSize;
@@ -211,6 +213,8 @@ final class PadView extends View {
         v.color2 = fillA && fillB ? mixColor(a.color2, b.color2, k) : fillA ? a.color2 : b.color2;
         v.alpha = mix(a.alpha, b.alpha, k);
         v.alpha2 = mix(a.alpha2, b.alpha2, k);
+        v.gradIn = mix(a.gradIn, b.gradIn, k);
+        v.gradOut = mix(a.gradOut, b.gradOut, k);
         float la = a.line ? a.lineA : 0, lb = b.line ? b.lineA : 0, la2 = a.line ? a.lineA2 : 0, lb2 = b.line ? b.lineA2 : 0;
         v.line = a.line || b.line;
         boolean lineA = la > 0.001f || la2 > 0.001f, lineB = lb > 0.001f || lb2 > 0.001f;
@@ -389,8 +393,10 @@ final class PadView extends View {
             if (c1 != c2) {  // from the centre (colour 1) out to the edge (colour 2): rings stretched to the form
                 float sq = (float) Math.sqrt(v.aspect), hw = e.look.base * u * e.scale * sq * v.scale,
                         hh = e.look.base * u * e.scale / sq * v.scale;
-                android.graphics.RadialGradient g = new android.graphics.RadialGradient(0, 0, 1, c1, c2,
-                        android.graphics.Shader.TileMode.CLAMP);
+                // the centre colour solid out to gradIn, the edge colour solid in from 1 - gradOut, a blend between
+                float in = Math.max(0, Math.min(1, v.gradIn)), out = Math.max(in, Math.min(1, 1 - v.gradOut));
+                android.graphics.RadialGradient g = new android.graphics.RadialGradient(0, 0, 1, new int[] {c1, c1, c2, c2},
+                        new float[] {0, in, out, 1}, android.graphics.Shader.TileMode.CLAMP);
                 android.graphics.Matrix m = new android.graphics.Matrix();
                 m.setScale(Math.max(1, hw), Math.max(1, hh));
                 m.postRotate(v.rot);

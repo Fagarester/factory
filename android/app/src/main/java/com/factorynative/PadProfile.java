@@ -186,10 +186,11 @@ final class PadProfile {
         boolean fillGrad;
         int color2 = 0xFFFFFF;
         float alpha2;
+        float gradIn, gradOut;  // the centre colour solid out to gradIn, the edge colour solid in from 1 - gradOut (0..1)
         boolean line = true;
         int lineColor = -1;  // -1: the profile style's outline colour and alpha
         float lineAlpha = 1f;
-        // the line as a gradient round the shape: lineColor (with lineAlpha) to lineColor2 (with lineAlpha2) and back
+        // the line as a gradient round the shape (0.237-0.239; no longer drawn, kept in the file)
         boolean lineGrad;
         int lineColor2 = 0xFFFFFF;
         float lineAlpha2;
@@ -232,6 +233,8 @@ final class PadProfile {
             fillGrad = o.optBoolean("fillGrad", fillGrad);
             color2 = o.optInt("color2", color2) & 0xFFFFFF;
             alpha2 = (float) o.optDouble("alpha2", alpha2);
+            gradIn = (float) o.optDouble("gradIn", gradIn);
+            gradOut = (float) o.optDouble("gradOut", gradOut);
             line = o.optBoolean("line", line);
             lineColor = o.has("lineColor") ? o.optInt("lineColor", -1) : lineColor;
             lineAlpha = (float) o.optDouble("lineAlpha", lineAlpha);
@@ -267,6 +270,8 @@ final class PadProfile {
             o.put("fillGrad", fillGrad);
             o.put("color2", color2);
             o.put("alpha2", (double) alpha2);
+            o.put("gradIn", (double) gradIn);
+            o.put("gradOut", (double) gradOut);
             o.put("line", line);
             o.put("lineColor", lineColor);
             o.put("lineAlpha", (double) lineAlpha);

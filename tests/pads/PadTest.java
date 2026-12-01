@@ -126,8 +126,11 @@ public class PadTest {
         fg.look.pressed.fillGrad = true;
         fg.look.pressed.color2 = 0x00FF00;
         fg.look.pressed.alpha2 = 0.5f;
+        fg.look.pressed.gradIn = 0.85f;
+        fg.look.pressed.gradOut = 0.05f;
         PadProfile.Element fg2 = PadProfile.Element.read(fg.json());
-        check(fg2.look.pressed.fillGrad && fg2.look.pressed.color2 == 0x00FF00 && fg2.look.pressed.alpha2 == 0.5f && !fg2.look.rest.fillGrad,
+        check(fg2.look.pressed.fillGrad && fg2.look.pressed.color2 == 0x00FF00 && fg2.look.pressed.alpha2 == 0.5f && !fg2.look.rest.fillGrad
+                && fg2.look.pressed.gradIn == 0.85f && fg2.look.pressed.gradOut == 0.05f,
                 "gradient fill round trip");
         // a morph into layer 2 → that layer is the pressed state
         PadProfile.Element mo = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"morph\":2},"

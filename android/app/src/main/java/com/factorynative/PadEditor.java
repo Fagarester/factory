@@ -631,6 +631,15 @@ final class PadEditor extends FrameLayout {
         if (y.fillGrad) {
             colorRowA(Tr.t("Центр"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
             colorRowA(Tr.t("Край"), y.color2, y.alpha2, c -> y.color2 = c, v -> y.alpha2 = v);
+            // how far each colour reaches solid: the centre outwards, the edge inwards; the blend is what is left between
+            slider(Tr.t("Центр, % (сплошной от центра наружу)"), 0, 100, Math.round(y.gradIn * 100), v -> {
+                y.gradIn = v / 100f;
+                changed(e);
+            });
+            slider(Tr.t("Край, % (сплошной от края внутрь)"), 0, 100, Math.round(y.gradOut * 100), v -> {
+                y.gradOut = v / 100f;
+                changed(e);
+            });
         } else colorRowA(Tr.t("Цвет заливки"), y.color, y.alpha, c -> y.color = c, v -> y.alpha = v);
         check(Tr.t("Контур"), y.line, v -> y.line = v);
         if (y.line) {
@@ -638,22 +647,7 @@ final class PadEditor extends FrameLayout {
             PadProfile.Style ps = PadProfile.Style.resolve(work.style, e.style);
             int lc = y.lineColor >= 0 ? y.lineColor : ps.outlineColor;
             float la = y.lineColor >= 0 ? y.lineAlpha : ps.outlineAlpha;
-            segment(new String[] {"SOLID", "GRAD"}, new String[] {Tr.t("Цвет"), Tr.t("Градиент")}, y.lineGrad ? "GRAD" : "SOLID", v -> {
-                if (v.equals("GRAD") && !y.lineGrad) {  // the first time: from the line's colour to its clear self
-                    if (y.lineColor < 0) {
-                        y.lineColor = lc;
-                        y.lineAlpha = la;
-                    }
-                    y.lineColor2 = y.lineColor;
-                    y.lineAlpha2 = 0;
-                }
-                y.lineGrad = v.equals("GRAD");
-                changed(e);
-            });
-            if (y.lineGrad) {
-                colorRowA(Tr.t("Цвет 1"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
-                colorRowA(Tr.t("Цвет 2"), y.lineColor2, y.lineAlpha2, c -> y.lineColor2 = c, v -> y.lineAlpha2 = v);
-            } else colorRowA(Tr.t("Цвет контура"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
+            colorRowA(Tr.t("Цвет контура"), lc, la, c -> y.lineColor = c, v -> y.lineAlpha = v);
         }
 
         header(Tr.t("Неон и эффект"));
