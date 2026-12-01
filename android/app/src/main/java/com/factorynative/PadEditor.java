@@ -291,7 +291,7 @@ final class PadEditor extends FrameLayout {
 
     private void startPanel(String title, boolean element) {
         panelIsElement = element;
-        String key = title + (element ? "/" + panelTab + "/" + layerTab + "/" + partTab : "");  // another tab: from the top
+        String key = title + (element ? "/" + panelTab + "/" + layerTab : "");  // another tab: from the top
         int keep = key.equals(panelTitle) && panelBox.getVisibility() == VISIBLE ? panelScroll.getScrollY() : 0;
         panelTitle = key;
         panel.removeAllViews();
@@ -564,25 +564,15 @@ final class PadEditor extends FrameLayout {
 
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
-        // the state tabs and the part tabs, fixed under the head (as "Общая / Слои"); the rows below scroll
-        String[] names = {Tr.t("До нажатия"), Tr.t("При нажатии"), Tr.t("Форма"), Tr.t("Фон формы")};
-        for (int k = 0; k < 4; k++) {
+        // the state tabs, fixed under the head (as "Общая / Слои"); the rows below scroll
+        String[] names = {Tr.t("До нажатия"), Tr.t("При нажатии")};
+        for (int k = 0; k < 2; k++) {
             final int tab = k;
             TextView c = chip(names[k], () -> {
-                if (tab < 2) layerTab = tab;
-                else partTab = tab - 2;
+                layerTab = tab;
                 openPanel();
             });
-            c.setTextSize(12);
-            c.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
-            if (k == 2) {  // a gap between the two pairs
-                View gap = new View(a);
-                gap.setBackgroundColor(0xFF5F6368);
-                LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(a.dp(1), LinearLayout.LayoutParams.MATCH_PARENT);
-                gp.setMargins(a.dp(3), a.dp(8), a.dp(3), a.dp(8));
-                subHeadBox.addView(gap, gp);
-            }
-            if (k == layerTab || k == partTab + 2) {
+            if (k == layerTab) {
                 android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
                 g.setColor(0xE0FF9F1C);
                 g.setCornerRadius(a.dp(6f));
@@ -595,6 +585,9 @@ final class PadEditor extends FrameLayout {
         }
         subHeadBox.setVisibility(VISIBLE);
         slider(Tr.t("Время перехода, мс"), 30, 1000, l.morphMs, v -> l.morphMs = v);
+        // the parts of the state: the button's shape and the background shape behind it (they scroll with the rows)
+        segment(new String[] {"0", "1"}, new String[] {Tr.t("Форма"), Tr.t("Фон формы")}, String.valueOf(partTab),
+                v -> partTab = Integer.parseInt(v));
         boolean bgPart = partTab == 1;
         PadProfile.Layer y = bgPart ? (layerTab == 0 ? l.bgRest : l.bgPressed) : (layerTab == 0 ? l.rest : l.pressed);
         if (bgPart) panel.addView(chip("⧉ " + Tr.t("Взять форму кнопки"), () -> {  // the button's corners, turn and aspect
@@ -606,7 +599,6 @@ final class PadEditor extends FrameLayout {
             openPanel();
         }));
 
-        header(Tr.t("Форма"));
         slider(Tr.t("Скругление, % (100 — круг)"), 0, 100, Math.round(y.corner * 100), v -> {
             y.corner = v / 100f;
             changed(e);
