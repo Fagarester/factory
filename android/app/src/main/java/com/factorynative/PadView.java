@@ -187,7 +187,11 @@ final class PadView extends View {
         return (r << 16) | (g << 8) | bl;
     }
 
-    /** Layer a flowing into layer b by k: the form, the colours and the glow mix; two different effects cross-fade. */
+    /**
+     * State a flowing into state b by k: the form, the colours and the glow mix; two different effects cross-fade. A
+     * part unseen in one state (no fill, no line, no neon) takes its colour wholly from the other one, so an unseen
+     * colour (a default) never tints the flow.
+     */
     private static V morph(V a, V b, float k) {
         V v = new V();
         v.corner = mix(a.corner, b.corner, k);
@@ -195,21 +199,23 @@ final class PadView extends View {
         v.rot = a.rot + dr * k;
         v.aspect = (float) Math.exp(mix((float) Math.log(a.aspect), (float) Math.log(b.aspect), k));
         v.scale = mix(a.scale, b.scale, k);
-        v.color = mixColor(a.color, b.color, k);
+        v.color = seen(a.alpha, b.alpha) ? mixColor(a.color, b.color, k) : a.alpha > 0 ? a.color : b.color;
         v.alpha = mix(a.alpha, b.alpha, k);
+        float la = a.line ? a.lineA : 0, lb = b.line ? b.lineA : 0;
         v.line = a.line || b.line;
-        v.lineColor = mixColor(a.lineColor, b.lineColor, k);
-        v.lineA = mix(a.line ? a.lineA : 0, b.line ? b.lineA : 0, k);
-        v.neonColor = mixColor(a.neonColor, b.neonColor, k);
-        v.neonSize = mix(a.neonSize, b.neonSize, k);
+        v.lineColor = seen(la, lb) ? mixColor(a.lineColor, b.lineColor, k) : la > 0 ? a.lineColor : b.lineColor;
+        v.lineA = mix(la, lb, k);
+        boolean both = seen(a.neonA, b.neonA);
+        v.neonColor = both ? mixColor(a.neonColor, b.neonColor, k) : a.neonA > 0 ? a.neonColor : b.neonColor;
+        v.neonSize = both ? mix(a.neonSize, b.neonSize, k) : a.neonA > 0 ? a.neonSize : b.neonSize;
         v.neonA = mix(a.neonA, b.neonA, k);
-        v.neonOver = k < 0.5f ? a.neonOver : b.neonOver;
+        v.neonOver = both ? (k < 0.5f ? a.neonOver : b.neonOver) : a.neonA > 0 ? a.neonOver : b.neonOver;
         if (a.fx.equals(b.fx)) {
             v.fx = a.fx;
             v.fxA = 1;
             v.fxStrength = mix(a.fxStrength, b.fxStrength, k);
             v.fxColor = mixColor(a.fxColor, b.fxColor, k);
-        } else {
+        } else {  // NONE on one side: the other one fades in or out in its own colour
             v.fx = a.fx;
             v.fxA = 1 - k;
             v.fxStrength = a.fxStrength;
@@ -219,9 +225,13 @@ final class PadView extends View {
             v.fx2Strength = b.fxStrength;
             v.fx2Color = b.fxColor;
         }
-        v.wave = k < 0.5f ? a.wave : b.wave;
-        v.waveA = k < 0.5f ? a.waveA : b.waveA;
+        v.wave = -1;
         return v;
+    }
+
+    /** Both sides seen (a colour to mix from): else the seen side's colour is used alone. */
+    private static boolean seen(float a, float b) {
+        return a > 0.001f && b > 0.001f;
     }
 
     /** The form of a state around the view's centre. */
