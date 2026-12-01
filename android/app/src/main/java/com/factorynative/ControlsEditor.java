@@ -45,12 +45,9 @@ final class ControlsEditor extends FrameLayout {
     private final LinearLayout paramsBox;
     private final EditText labelField, idField, widthField, heightField;
     private final ScrollView consoleScroll;
-    private String codeFor;  // a key's ID, LIB for the library, null: closed
-    private String backTo;  // the library opened by a key's "Справка": that key (its unapplied text in draft)
-    private String[] draft;  // code, label, ID, width, height as typed
-    private TextView helpChip, moreHelpChip, backChip, copyChip, clearChip;
+    private String codeFor;  // the key's ID, null: closed
+    private TextView clearChip;
 
-    private static final String LIB = "\u0000lib";
     private static final int GRID = 1;  // dp
 
     /** The new key's templates: name, label, file in assets controls/templates (full code, no library calls). */
@@ -119,10 +116,6 @@ final class ControlsEditor extends FrameLayout {
         tool(Tr.t("Редактировать"), () -> { if (needSelected()) openCode(selected); });
         tool(Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
         tool(Tr.t("Удалить"), () -> { if (needSelected()) delete(); });
-        tool(Tr.t("Библиотека"), () -> {
-            backTo = null;
-            openCode(LIB);
-        });
         tool(Tr.t("Проба"), () -> test(true));
         tool(Tr.t("Сброс"), this::reset);
         tool("⇅", () -> {
@@ -161,17 +154,10 @@ final class ControlsEditor extends FrameLayout {
         HorizontalScrollView codeBarScroll = new HorizontalScrollView(a);
         codeBarScroll.setHorizontalScrollBarEnabled(false);
         codeBarScroll.addView(codeBar);
-        // a key: Применить, Копировать, Справка (its mechanic in the library, or the API); the library: ← К кнопке,
-        // Применить, Копировать, Доп. справка (the API); ✕ alone in the corner
-        backChip = chip("← " + Tr.t("К кнопке"), this::backToKey);
-        codeBar.addView(backChip);
+        // Применить, Копировать (the code), Справка (functions and the library, two tabs); ✕ alone in the corner
         codeBar.addView(chip(Tr.t("Применить"), this::applyCode));
-        copyChip = chip(Tr.t("Копировать"), this::copyCode);
-        codeBar.addView(copyChip);
-        helpChip = chip(Tr.t("Справка"), this::showMechanic);
-        codeBar.addView(helpChip);
-        moreHelpChip = chip(Tr.t("Доп. справка"), this::help);
-        codeBar.addView(moreHelpChip);
+        codeBar.addView(chip(Tr.t("Копировать"), this::copyCode));
+        codeBar.addView(chip(Tr.t("Справка"), this::keyHelp));
         titleRow.addView(codeBarScroll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.6f));
         TextView closeX = new TextView(a);
         closeX.setText("✕");
@@ -372,10 +358,6 @@ final class ControlsEditor extends FrameLayout {
 
     /** Back: the code panel closes, testing ends, else the editor asks what to do with the changes. */
     void back() {
-        if (backTo != null && LIB.equals(codeFor)) {
-            backToKey();
-            return;
-        }
         if (codeFor != null) {
             closeCode();
             return;
@@ -619,26 +601,14 @@ final class ControlsEditor extends FrameLayout {
     // ---- the code panel
 
     private void openCode(String id) {
-        if (!LIB.equals(id)) backTo = null;
         codeFor = id;
-        boolean lib = LIB.equals(id);
-        helpChip.setVisibility(lib ? GONE : VISIBLE);
-        moreHelpChip.setVisibility(lib ? VISIBLE : GONE);
-        backChip.setVisibility(lib && backTo != null ? VISIBLE : GONE);
-        if (lib) {
-            codeTitle.setText(Tr.t("Библиотека механик (mech.lua)"));
-            code.setText(work.libCode(a));
-            paramsBox.setVisibility(GONE);
-        } else {
-            CustomLayout.Spec s = work.find(id);
-            codeTitle.setText(Tr.t("Параметры кнопки: ") + s.label.replace("\n", " "));
-            code.setText(s.code);
-            labelField.setText(s.label.replace("\n", "\\n"));
-            idField.setText(s.id);
-            widthField.setText(String.valueOf(Math.round(s.w)));
-            heightField.setText(String.valueOf(Math.round(s.h)));
-            paramsBox.setVisibility(VISIBLE);
-        }
+        CustomLayout.Spec s = work.find(id);
+        codeTitle.setText(Tr.t("Параметры кнопки: ") + s.label.replace("\n", " "));
+        code.setText(s.code);
+        labelField.setText(s.label.replace("\n", "\\n"));
+        idField.setText(s.id);
+        widthField.setText(String.valueOf(Math.round(s.w)));
+        heightField.setText(String.valueOf(Math.round(s.h)));
         codeScroll.scrollTo(0, 0);
         showStatus();
         placeCodePanel();
@@ -651,14 +621,14 @@ final class ControlsEditor extends FrameLayout {
     private void closeCode() {
         if (codeFor == null) return;
         codeFor = null;
-        backTo = null;
         codePanel.setVisibility(GONE);
         ((InputMethodManager) a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE))
                 .hideSoftInputFromWindow(code.getWindowToken(), 0);
     }
 
     private void showStatus() {
-        String err = codeFor == null ? null : LIB.equals(codeFor) ? keys.errors.get("lib") : keys.errors.get(codeFor);
+        String err = codeFor == null ? null : keys.errors.get(codeFor);
+        if (err == null && keys.errors.containsKey("lib")) err = "mech: " + keys.errors.get("lib");
         codeStatus.setTextColor(err != null ? 0xFFFF6E6E : 0xFF7BD88F);
         codeStatus.setText(err != null ? "⚠ " + err : Tr.t("✓ работает"));
     }
@@ -667,15 +637,13 @@ final class ControlsEditor extends FrameLayout {
     private void applyCode() {
         if (codeFor == null) return;
         String text = code.getText().toString();
-        String err = keys.check(LIB.equals(codeFor) ? "mech" : codeFor, text);
+        String err = keys.check(codeFor, text);
         if (err != null) {
             codeStatus.setTextColor(0xFFFF6E6E);
             codeStatus.setText("⚠ " + err);
             return;
         }
-        if (LIB.equals(codeFor)) {
-            work.lib = text.equals(CustomLayout.asset(a, "mech.lua")) ? null : text;
-        } else {
+        {
             CustomLayout.Spec s = work.find(codeFor);
             String newId = idField.getText().toString().trim();
             if (!newId.matches("[A-Za-z_][A-Za-z0-9_]*")) {
@@ -714,84 +682,92 @@ final class ControlsEditor extends FrameLayout {
         }
     }
 
-    /**
-     * "Справка" of a key: the library at the mechanic its code calls (mech.xxx), the key's unapplied text kept for
-     * "← К кнопке"; a key with its whole mechanic in its code (the default ones): the list of what it may call.
-     */
-    private void showMechanic() {
-        if (codeFor == null || LIB.equals(codeFor)) return;
+    /** "Справка" of a key: the library tab at the mechanic its code calls (mech.xxx), else the functions. */
+    private void keyHelp() {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("mech\\.([A-Za-z_]+)").matcher(code.getText());
-        String fn = m.find() ? m.group(1) : null;
-        if (fn == null) {  // the key's whole mechanic is in its own code: the list of what it may call
-            help();
-            return;
-        }
-        draft = new String[] {code.getText().toString(), labelField.getText().toString(), idField.getText().toString(),
-                widthField.getText().toString(), heightField.getText().toString()};
-        backTo = codeFor;
-        openCode(LIB);
-        if (fn == null) return;
-        int at = code.getText().toString().indexOf("function mech." + fn + "(");
-        if (at < 0) return;
-        // the comment above the function too
-        String t = code.getText().toString();
-        int start = at;
-        while (start > 0) {
-            int prev = t.lastIndexOf('\n', start - 2);
-            if (prev < 0 || !t.startsWith("--", prev + 1)) break;
-            start = prev + 1;
-        }
-        final int s = start;
-        code.post(() -> {
-            code.setSelection(s);
-            android.text.Layout l = code.getLayout();
-            if (l != null) codeScroll.scrollTo(0, Math.max(0, l.getLineTop(l.getLineForOffset(s)) - a.dp(8)));
-        });
+        help(m.find() ? m.group(1) : null);
     }
 
-    /** From the library back to the key whose "Справка" opened it, with what was typed there. */
-    private void backToKey() {
-        String id = backTo;
-        if (id == null || work.find(id) == null) {
-            closeCode();
-            return;
-        }
-        String[] d = draft;
-        openCode(id);
-        if (d == null) return;
-        code.setText(d[0]);
-        labelField.setText(d[1]);
-        idField.setText(d[2]);
-        widthField.setText(d[3]);
-        heightField.setText(d[4]);
-        draft = null;
-    }
-
-    /** The help for writing a key's code (assets controls/help.txt): for people, and to paste into an AI chat. */
-    private void help() {
-        final String text = CustomLayout.asset(a, "help.txt");
-        TextView t = new TextView(a);
-        t.setText(text);
-        t.setTypeface(Typeface.MONOSPACE);
-        t.setTextSize(11);
-        t.setTextIsSelectable(true);
-        t.setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8));
+    /**
+     * The help, two tabs: "Функции" (assets controls/help.txt: for people, and to paste into an AI chat) and
+     * "Библиотека" (mech.lua, read-only; at the function fn if not null). "Копировать" copies the open tab.
+     */
+    private void help(String fn) {
+        final String[] texts = {CustomLayout.asset(a, "help.txt"), work.libCode(a)};
+        final TextView body = new TextView(a);
+        body.setTypeface(Typeface.MONOSPACE);
+        body.setTextSize(11);
+        body.setTextIsSelectable(true);
+        body.setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8));
         HorizontalScrollView hs = new HorizontalScrollView(a);
-        hs.addView(t);
-        ScrollView sv = new ScrollView(a);
+        hs.addView(body);
+        final ScrollView sv = new ScrollView(a);
         sv.addView(hs);
+        LinearLayout head = new LinearLayout(a);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(4));
+        TextView title = new TextView(a);
+        title.setText(Tr.t("Справка"));
+        title.setTextSize(18);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        head.addView(title);
+        LinearLayout tabs = new LinearLayout(a);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        final TextView[] tab = {chip(Tr.t("Функции")), chip(Tr.t("Библиотека"))};
+        final int[] open = {fn != null ? 1 : 0};
+        final Runnable show = () -> {
+            body.setText(texts[open[0]]);
+            for (int i = 0; i < 2; i++) {
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setColor(i == open[0] ? 0xFF4A3A1C : 0xE0383A3F);
+                g.setCornerRadius(a.dp(6f));
+                g.setStroke(a.dp(i == open[0] ? 2 : 1), i == open[0] ? 0xFFFF9F1C : 0xFF5F6368);
+                tab[i].setBackground(g);
+            }
+            int at = open[0] == 1 && fn != null ? functionStart(texts[1], fn) : 0;
+            body.post(() -> {
+                android.text.Layout l = body.getLayout();
+                sv.scrollTo(0, l != null && at > 0 ? Math.max(0, l.getLineTop(l.getLineForOffset(at))) : 0);
+            });
+        };
+        for (int i = 0; i < 2; i++) {
+            final int n = i;
+            tab[i].setOnClickListener(v -> {
+                open[0] = n;
+                show.run();
+            });
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tl.setMargins(0, a.dp(8), a.dp(6), 0);
+            tabs.addView(tab[i], tl);
+        }
+        head.addView(tabs);
+        show.run();
         android.app.AlertDialog d = new android.app.AlertDialog.Builder(a)
-                .setTitle(Tr.t("Справка: функции для кода кнопки"))
+                .setCustomTitle(head)
                 .setView(sv)
                 .setNeutralButton(Tr.t("Копировать"), null)
                 .setPositiveButton("OK", null)
                 .show();
         // copying keeps the help open
-        d.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> copy(text, Tr.t("Справка скопирована")));
+        d.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
+                copy(texts[open[0]], open[0] == 0 ? Tr.t("Справка скопирована") : Tr.t("Библиотека скопирована")));
+    }
+
+    /** Where "function mech.fn(" begins in the library, with the comment lines above it; 0 if not there. */
+    private static int functionStart(String lib, String fn) {
+        int at = lib.indexOf("function mech." + fn + "(");
+        if (at < 0) return 0;
+        int start = at;
+        while (start > 0) {
+            int prev = lib.lastIndexOf('\n', start - 2);
+            if (prev < 0 || !lib.startsWith("--", prev + 1)) break;
+            start = prev + 1;
+        }
+        return start;
     }
 
     private void copyCode() {
-        copy(code.getText().toString(), LIB.equals(codeFor) ? Tr.t("Библиотека скопирована") : Tr.t("Код скопирован"));
+        copy(code.getText().toString(), Tr.t("Код скопирован"));
     }
 
     /** The text into the clipboard (the user's tap only), said on screen. */

@@ -12,12 +12,12 @@ GameActivity, unchanged. On: the keys of a layout, each run by its Lua code. Sin
 | Script API (read-only) | `assets/controls/api.lua`: keys, mouse, wheel, timers, stick, ring, quick bar, card, key looks |
 | Mechanics library | `assets/controls/mech.lua`: key, toggle, chord, mouse, macro, tap_hold, rmb, r_wheel, alt_space, modifier — optional for own code; the default keys and templates do not use it (since 0.212) |
 | Default keys | `assets/controls/keys/*.lua`: the standard column (Q, E, ПКМ, R, Alt, Shift, Ctrl), each with its whole mechanic in its own code (the user's wish 2026-12-01: open a key, see all of it) |
-| Help | `assets/controls/help.txt`: the help of the editor (functions, key names, limits, an example), copyable for an AI chat |
+| Help | `assets/controls/help.txt`: the "Функции" tab of the help (functions, key names, limits, an example), copyable for an AI chat |
 | Templates | `assets/controls/templates/*.lua`: full code of the new key's templates |
 | Old short codes | `assets/controls/old-short/*.lua`: 0.209–0.211 defaults (one library call); an untouched one in controls.json is replaced by the full code on load |
 | Layout | `CustomLayout.java`: `Download/FactorioNative/controls.json` (keys: id, label, x, y, w, h in dp, code; lib) |
 | Runtime | `CustomKeys.java`: the key views, touches → `__event`, `host` calls → the game, errors, console |
-| Editor | `ControlsEditor.java`: move, resize, add (templates), copy, delete, "Параметры" panel (label, ID, size and the code; "Справка" = the key's mechanic in the library, there "Доп. справка" = the API), library, test |
+| Editor | `ControlsEditor.java`: move, resize, add (templates), copy, delete, "Редактировать" panel (label, ID, size and the code; "Справка" = two tabs: functions (help.txt) and the library, read-only), test |
 | Code view | `CodeScroller.java`: scrolls both ways at once with a fling, two fingers zoom the text (7..28 sp, remembered) |
 
 ## Rules

@@ -84,6 +84,6 @@ self — эта кнопка. x, y — палец в пикселях экран
     if x - x0 > dp(40) then press("f") else press("g") end
   end
 
-Библиотека mech (кнопка «Библиотека» в редакторе) — готовые механики, их можно вызывать:
+Библиотека mech (вкладка «Библиотека» этой справки) — готовые механики, их можно вызывать из своего кода:
   return mech.tap_hold{tap = "q", hold = "enter"}
   mech.key, mech.toggle, mech.chord, mech.mouse, mech.macro, mech.r_wheel, mech.alt_space, mech.rmb, mech.modifier
