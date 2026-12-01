@@ -102,6 +102,18 @@ public class PadTest {
         PadProfile.Layer pr = v222.look.pressed, rs = v222.look.rest;
         check(Math.abs(pr.scale - 0.6f) < 1e-6 && pr.color == 0x0000FF && Math.abs(pr.alpha - 0.8f) < 1e-6 && pr.neon && !rs.neon
                 && rs.lineColor == 0xFF0000 && pr.lineColor == 0xFF0000, "0.222 press size, colour, neon → the pressed state");
+        check(v222.look.bgRest.scale == 1.2f && v222.look.bgRest.alpha == 0.5f, "0.222 copy under the button → the background shape");
+        PadProfile.Element fresh = PadProfile.Element.of("BUTTON");
+        check(fresh.look.bgRest.alpha == 0 && !fresh.look.bgRest.line && !fresh.look.bgRest.neon && fresh.look.bgRest.fx.equals("NONE"),
+                "a new button's background is unseen");
+        fresh.look.bgPressed.alpha = 0.7f;
+        fresh.look.bgPressed.neon = true;
+        PadProfile.Element fresh2 = PadProfile.Element.read(fresh.json());
+        check(fresh2.look.bgPressed.alpha == 0.7f && fresh2.look.bgPressed.neon && fresh2.look.bgRest.alpha == 0, "background states round trip");
+        PadProfile.Element v232 = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"states\":[{},{\"alpha\":1}]}}"));
+        check(v232.look.bgRest.alpha == 0 && v232.look.pressed.alpha == 1, "0.232 look without a background reads");
+        PadProfile.Element v219u = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"under\":true,\"underScale\":1.3}}"));
+        check(v219u.look.bgRest.scale == 1.3f && v219u.look.bgRest.alpha == 0.5f, "0.219 under-copy → the background shape");
         // a morph into layer 2 → that layer is the pressed state
         PadProfile.Element mo = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"all\":[{\"morph\":2},"
                 + "{\"scale\":1.2},{\"corner\":0,\"rotation\":45}]}}"));

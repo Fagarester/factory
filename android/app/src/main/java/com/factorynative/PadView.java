@@ -393,6 +393,8 @@ final class PadView extends View {
     private void drawLooked(Canvas cv, float sw, boolean down) {
         PadProfile.Look l = e.look;
         float k = pressK;
+        V bg = k <= 0 ? state(l.bgRest) : morph(state(l.bgRest), state(l.bgPressed), k);
+        drawState(cv, bg, k);  // the background shape behind the button
         V rest = state(l.rest), v = k <= 0 ? rest : morph(rest, state(l.pressed), k);
         drawState(cv, v, k);
         float cx = getWidth() / 2f, cy = getHeight() / 2f;

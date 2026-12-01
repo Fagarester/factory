@@ -282,6 +282,17 @@ final class PadProfile {
         float base = 3f;  // half size in steps for scale 1 (the old shapes: 3, 2.5, about 2.83)
         int morphMs = 180;  // how long the flow between the states takes
         Layer rest = new Layer(), pressed = pressedOf(rest);
+        // the background shape behind the button, in both states (unseen until it gets a fill, a line or a glow)
+        Layer bgRest = background(), bgPressed = background();
+
+        static Layer background() {
+            Layer b = new Layer();
+            b.scale = 1.15f;
+            b.alpha = 0;
+            b.line = false;
+            b.pressAlpha = 0;
+            return b;
+        }
 
         /** The pressed state as a press used to look: the rest one filled with its press colour, its press size. */
         static Layer pressedOf(Layer r) {
@@ -325,6 +336,11 @@ final class PadProfile {
             if (states != null && states.length() == 2) {  // 0.232 on
                 l.rest = new Layer().load(states.optJSONObject(0));
                 l.pressed = new Layer().load(states.optJSONObject(1));
+                JSONArray bg = o.optJSONArray("bgStates");  // 0.234 on
+                if (bg != null && bg.length() == 2) {
+                    l.bgRest = background().load(bg.optJSONObject(0));
+                    l.bgPressed = background().load(bg.optJSONObject(1));
+                }
                 return l;
             }
             List<Layer> layers = new ArrayList<>();
@@ -332,8 +348,7 @@ final class PadProfile {
             if (all != null && all.length() > 0) {  // 0.222-0.231
                 for (int i = 0; i < all.length(); i++) {
                     JSONObject y = all.optJSONObject(i);
-                    Layer n = new Layer();
-                    if (i > 0 && (y == null || !y.has("pressAlpha"))) n.pressAlpha = 0;  // 0.222-0.228 copies: no press fill
+                    Layer n = i > 0 ? Layer.copy() : new Layer();  // copies: a copy's defaults (no press fill before 0.229)
                     layers.add(n.load(y));
                 }
             } else {  // 0.219-0.221: the form on the look, "top" the button's glow
@@ -348,9 +363,42 @@ final class PadProfile {
                 t.lineColor = -1;
                 t.morph = -1;
                 layers.add(t);
+                JSONArray ls = o.optJSONArray("layers");  // 0.221: copies under the button, with its form
+                List<JSONObject> copies = new ArrayList<>();
+                if (ls != null) for (int i = 0; i < ls.length(); i++) copies.add(ls.optJSONObject(i));
+                else if (o.optBoolean("under", false)) {  // 0.219-0.220: one under-copy
+                    try {
+                        JSONObject u = new JSONObject(o.optJSONObject("bottom") != null ? o.optJSONObject("bottom").toString() : "{}");
+                        u.put("scale", o.optDouble("underScale", 1.12));
+                        u.put("press", o.optDouble("underPress", 0.85) - 1);
+                        u.put("alpha", o.optDouble("underAlpha", 0.5));
+                        u.put("color", o.optInt("underColor", 0xFFFFFF));
+                        copies.add(u);
+                    } catch (org.json.JSONException ignored) {
+                        // numbers only: no error
+                    }
+                }
+                for (JSONObject c : copies) {
+                    Layer y = Layer.copy();
+                    y.corner = t.corner;
+                    y.rotation = t.rotation;
+                    y.aspect = t.aspect;
+                    layers.add(y.load(c));
+                }
             }
             Layer r = layers.get(0);
             Layer p = r.morph >= 1 && r.morph < layers.size() ? cloneOf(layers.get(r.morph)) : pressedOf(r);
+            for (int i = 1; i < layers.size(); i++) {  // the first copy under the button (not its morph target): the background
+                if (i == r.morph) continue;
+                Layer b = layers.get(i);
+                Layer bp = pressedOf(b);
+                if (b.neon && b.neonPress) b.neon = false;
+                b.morph = -1;
+                bp.morph = -1;
+                l.bgRest = b;
+                l.bgPressed = bp;
+                break;
+            }
             if (r.neon && r.neonPress) r.neon = false;  // a neon "only while pressed": off at rest, on when pressed
             r.morph = -1;
             p.morph = -1;
@@ -367,6 +415,10 @@ final class PadProfile {
             st.put(rest.json());
             st.put(pressed.json());
             o.put("states", st);
+            JSONArray bg = new JSONArray();
+            bg.put(bgRest.json());
+            bg.put(bgPressed.json());
+            o.put("bgStates", bg);
             return o;
         }
 

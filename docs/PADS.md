@@ -24,8 +24,9 @@ the user's profile "control" (.icp; since 0.221 the only bundled one), the user'
 ## Look of a button (0.219–0.232)
 
 `PadProfile.Look` (JSON "look", buttons and own-menu roots): `base` (half size in steps; old shapes: CIRCLE 3, SQUARE
-2.5, RECT / ROUND_RECT 4 x 2), `morphMs` and two states `states` = [rest, pressed] — the editor's tabs "До нажатия" /
-"При нажатии", set alike. Each state (`Layer`): form (corner 0..1 — 1 is a circle or a capsule, rotation, aspect,
+2.5, RECT / ROUND_RECT 4 x 2), `morphMs`, two states `states` = [rest, pressed] — the editor's tabs "До нажатия" /
+"При нажатии", set alike — and the background shape behind the button in both states `bgStates` (tab "Фон формы",
+the same settings; unseen by default; the first old copy under the button is read into it). Each state (`Layer`): form (corner 0..1 — 1 is a circle or a capsule, rotation, aspect,
 size), fill (colour with alpha), line (own colour; -1 = the profile style's, files before 0.228), neon (colour, size,
 over/under), effect (bloom = light inside from the centre; linear or radial gradient = the fill). A press flows from
 rest into pressed (form, colours, glow mix; two different effects cross-fade); the text and icon follow the size.

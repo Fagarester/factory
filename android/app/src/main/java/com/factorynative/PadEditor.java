@@ -291,7 +291,7 @@ final class PadEditor extends FrameLayout {
 
     private void startPanel(String title, boolean element) {
         panelIsElement = element;
-        String key = title + (element ? "/" + panelTab + "/" + layerTab : "");  // another tab: from the top
+        String key = title + (element ? "/" + panelTab + "/" + layerTab + "/" + partTab : "");  // another tab: from the top
         int keep = key.equals(panelTitle) && panelBox.getVisibility() == VISIBLE ? panelScroll.getScrollY() : 0;
         panelTitle = key;
         panel.removeAllViews();
@@ -559,20 +559,30 @@ final class PadEditor extends FrameLayout {
 
     // ---- the look of a button (PadProfile.Look): two state tabs, "До нажатия" and "При нажатии", set alike
 
-    /** The state the "Слои" tab sets: 0 at rest, 1 pressed. */
-    private int layerTab;
+    /** The state the "Слои" tab sets: 0 at rest, 1 pressed; and its part: 0 the shape, 1 the background shape. */
+    private int layerTab, partTab;
 
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
-        // the state tabs, fixed under the head (as "Общая / Слои"); the rows below scroll
-        String[] names = {Tr.t("До нажатия"), Tr.t("При нажатии")};
-        for (int k = 0; k < 2; k++) {
+        // the state tabs and the part tabs, fixed under the head (as "Общая / Слои"); the rows below scroll
+        String[] names = {Tr.t("До нажатия"), Tr.t("При нажатии"), Tr.t("Форма"), Tr.t("Фон формы")};
+        for (int k = 0; k < 4; k++) {
             final int tab = k;
             TextView c = chip(names[k], () -> {
-                layerTab = tab;
+                if (tab < 2) layerTab = tab;
+                else partTab = tab - 2;
                 openPanel();
             });
-            if (k == layerTab) {
+            c.setTextSize(12);
+            c.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+            if (k == 2) {  // a gap between the two pairs
+                View gap = new View(a);
+                gap.setBackgroundColor(0xFF5F6368);
+                LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(a.dp(1), LinearLayout.LayoutParams.MATCH_PARENT);
+                gp.setMargins(a.dp(3), a.dp(8), a.dp(3), a.dp(8));
+                subHeadBox.addView(gap, gp);
+            }
+            if (k == layerTab || k == partTab + 2) {
                 android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
                 g.setColor(0xE0FF9F1C);
                 g.setCornerRadius(a.dp(6f));
@@ -585,7 +595,16 @@ final class PadEditor extends FrameLayout {
         }
         subHeadBox.setVisibility(VISIBLE);
         slider(Tr.t("Время перехода, мс"), 30, 1000, l.morphMs, v -> l.morphMs = v);
-        PadProfile.Layer y = layerTab == 0 ? l.rest : l.pressed;
+        boolean bgPart = partTab == 1;
+        PadProfile.Layer y = bgPart ? (layerTab == 0 ? l.bgRest : l.bgPressed) : (layerTab == 0 ? l.rest : l.pressed);
+        if (bgPart) panel.addView(chip("⧉ " + Tr.t("Взять форму кнопки"), () -> {  // the button's corners, turn and aspect
+            PadProfile.Layer f = layerTab == 0 ? l.rest : l.pressed;
+            y.corner = f.corner;
+            y.rotation = f.rotation;
+            y.aspect = f.aspect;
+            changed(e);
+            openPanel();
+        }));
 
         header(Tr.t("Форма"));
         slider(Tr.t("Скругление, % (100 — круг)"), 0, 100, Math.round(y.corner * 100), v -> {
@@ -620,10 +639,12 @@ final class PadEditor extends FrameLayout {
         header(Tr.t("Неон и эффект"));
         layerSection(e, y);
 
-        PadProfile.Layer other = layerTab == 0 ? l.pressed : l.rest;
         panel.addView(chip("⧉ " + (layerTab == 0 ? Tr.t("Скопировать в «При нажатии»") : Tr.t("Скопировать в «До нажатия»")), () -> {
             PadProfile.Layer c = PadProfile.Look.cloneOf(y);
-            if (layerTab == 0) l.pressed = c;
+            if (bgPart) {
+                if (layerTab == 0) l.bgPressed = c;
+                else l.bgRest = c;
+            } else if (layerTab == 0) l.pressed = c;
             else l.rest = c;
             changed(e);
             toast(Tr.t("Скопировано"));
