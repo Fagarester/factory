@@ -43,6 +43,7 @@ final class PadEditor extends FrameLayout {
 
     PadEditor(GameActivity a, PadControls pads) {
         super(a);
+        setWillNotDraw(false);  // the grid is drawn under the tools a while after it is chosen
         this.a = a;
         this.pads = pads;
         setClickable(true);  // the game gets nothing while editing
@@ -67,6 +68,7 @@ final class PadEditor extends FrameLayout {
         info.setShadowLayer(a.dp(2f), 0, a.dp(1f), 0xFF000000);
         info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
         top.addView(info);
+        iconTool("▦", Tr.t("Сетка"), this::gridMenu);
         iconTool("＋", Tr.t("Элемент"), this::add);
         iconTool("⚙", Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
         iconTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
@@ -115,6 +117,73 @@ final class PadEditor extends FrameLayout {
         pageBox.addView(panelScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         panelBox.addView(pageBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         addView(panelBox, new LayoutParams(a.dp(330), LayoutParams.MATCH_PARENT, Gravity.END));
+    }
+
+    // ---- the grid the elements move on: its step a part of the screen width (pref "padGrid", per mille; 0 free)
+
+    private static final int[] GRID = {0, 25, 50, 100, 200, 400};  // 1/10000 of the width: free, 0.25 … 4 %
+    private long gridShownUntil;
+
+    private int gridSetting() {
+        return a.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).getInt("padGrid", 100);
+    }
+
+    /** The grid's step in pixels for the screen width w (0: free, pixel by pixel). */
+    private float gridStep(float w) {
+        int g = gridSetting();
+        return g <= 0 ? 0 : Math.max(1, w * g / 10000f);
+    }
+
+    private String gridName(int g) {
+        if (g <= 0) return Tr.t("Свободно (без сетки)");
+        String pct = g % 100 == 0 ? String.valueOf(g / 100) : String.valueOf(g / 100f).replace('.', ',');
+        return Tr.t("Шаг") + " " + pct + " %" + (g == 100 ? "  (" + Tr.t("обычная") + ")" : "");
+    }
+
+    private void gridMenu() {
+        String[] names = new String[GRID.length];
+        int cur = -1;
+        for (int i = 0; i < GRID.length; i++) {
+            names[i] = gridName(GRID[i]);
+            if (GRID[i] == gridSetting()) cur = i;
+        }
+        PadDialog.list(a, Tr.t("Плотность сетки"), names, cur, i -> {
+            a.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).edit().putInt("padGrid", GRID[i]).apply();
+            gridShownUntil = android.os.SystemClock.uptimeMillis() + 2000;  // shown for 2 s, then it fades
+            invalidate();
+        });
+    }
+
+    @Override
+    protected void onDraw(android.graphics.Canvas c) {
+        super.onDraw(c);
+        long left = gridShownUntil - android.os.SystemClock.uptimeMillis();
+        if (left <= 0) return;
+        float w = getWidth(), h = getHeight(), step = gridStep(w);
+        android.graphics.Paint p = new android.graphics.Paint();
+        float fade = Math.min(1f, left / 400f);  // the last 0.4 s fade out
+        if (step <= 0) {  // free: no lines, a word in the middle
+            p.setAntiAlias(true);
+            p.setColor((Math.round(220 * fade) << 24) | 0xFFFFFF);
+            p.setTextSize(a.dp(16f));
+            p.setTextAlign(android.graphics.Paint.Align.CENTER);
+            p.setShadowLayer(a.dp(2f), 0, a.dp(1f), 0xFF000000);
+            c.drawText(Tr.t("Свободно: без сетки"), w / 2, h / 2, p);
+        } else {
+            while (step < a.dp(3f)) step *= 2;  // a very fine grid: every second line, still readable
+            p.setStrokeWidth(Math.max(1, a.dp(0.6f)));
+            for (int i = 0; i * step <= w; i++) {
+                boolean major = i % 5 == 0;
+                p.setColor((Math.round((major ? 150 : 70) * fade) << 24) | 0xFF9F1C);
+                c.drawLine(i * step, 0, i * step, h, p);
+            }
+            for (int i = 0; i * step <= h; i++) {
+                boolean major = i % 5 == 0;
+                p.setColor((Math.round((major ? 150 : 70) * fade) << 24) | 0xFF9F1C);
+                c.drawLine(0, i * step, w, i * step, p);
+            }
+        }
+        postInvalidateOnAnimation();
     }
 
     boolean shown() {
@@ -197,11 +266,15 @@ final class PadEditor extends FrameLayout {
             case MotionEvent.ACTION_MOVE: {
                 if (dragged == null) return true;
                 View parent = (View) dragged.getParent();
-                float w = parent.getWidth(), h = parent.getHeight(), u = Math.max(1, w / 100);
+                float w = parent.getWidth(), h = parent.getHeight(), step = gridStep(w);
                 float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                 if (!moved && Math.abs(dx) + Math.abs(dy) < a.dp(4)) return true;
                 moved = true;
-                float cx = Math.round((startX * w + dx) / u) * u, cy = Math.round((startY * h + dy) / u) * u;  // on the 1 % grid
+                float cx = startX * w + dx, cy = startY * h + dy;
+                if (step > 0) {  // on the grid
+                    cx = Math.round(cx / step) * step;
+                    cy = Math.round(cy / step) * step;
+                }
                 dragged.e.x = Math.max(0, Math.min(1, cx / w));
                 dragged.e.y = Math.max(0, Math.min(1, cy / h));
                 pads.place();
