@@ -66,13 +66,33 @@ final class PadColor {
         rgbToHsl(argb, hsl);
         final float[] st = {hsl[0], hsl[1], hsl[2], alpha ? Color.alpha(argb) / 255f : 1f};
         final int start = argb;
+        // landscape (a low screen): the ring on the left, the bars on the right, all seen without scrolling
+        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+        boolean wide = dm.heightPixels / dm.density < 520 || dm.widthPixels > dm.heightPixels;
+        LinearLayout outer = new LinearLayout(a);
+        outer.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        outer.setPadding(a.dp(16), a.dp(wide ? 4 : 8), a.dp(16), 0);
+        outer.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(a.dp(16), a.dp(8), a.dp(16), 0);
         final int[] now = {argb};
         Runnable[] refresh = new Runnable[1];
         Ring ring = new Ring(a, st, start, () -> refresh[0].run());
-        box.addView(ring, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(200)));
+        if (wide) {
+            int side = Math.min(a.dp(180), Math.round(dm.heightPixels * 0.55f));
+            outer.addView(ring, new LinearLayout.LayoutParams(side, side));
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            bp.leftMargin = a.dp(16);
+            outer.addView(box, bp);
+            TextView name = new TextView(a);
+            name.setText(title);
+            name.setTextSize(14);
+            name.setTextColor(0xFFFFFFFF);
+            box.addView(name);
+        } else {
+            outer.addView(ring, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, a.dp(200)));
+            outer.addView(box, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
         SeekBar sat = bar(a, box, Tr.t("Насыщенность"));
         SeekBar lig = bar(a, box, Tr.t("Яркость: тёмный … светлый"));
         SeekBar alp = alpha ? bar(a, box, Tr.t("Прозрачность … видимость")) : null;
@@ -133,18 +153,24 @@ final class PadColor {
             }
         });
         refresh[0].run();
-        new AlertDialog.Builder(a).setTitle(title).setView(box)
+        android.widget.ScrollView sv = new android.widget.ScrollView(a);  // a very small screen still reaches all
+        sv.addView(outer);
+        AlertDialog.Builder b = new AlertDialog.Builder(a).setView(sv);
+        if (!wide) b.setTitle(title);
+        b
                 .setPositiveButton("OK", null)
                 .setNegativeButton(Tr.t("Отмена"), (d, w) -> got.got(start))
-                .setOnCancelListener(d -> got.got(start))
-                .show();
+                .setOnCancelListener(d -> got.got(start));
+        AlertDialog dlg = b.show();
+        if (wide && dlg.getWindow() != null)  // side by side needs width: most of the screen, at most 600 dp
+            dlg.getWindow().setLayout(Math.min(Math.round(dm.widthPixels * 0.9f), a.dp(600)), android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
     private static SeekBar bar(GameActivity a, LinearLayout box, String name) {
         TextView t = new TextView(a);
         t.setText(name);
         t.setTextSize(12);
-        t.setPadding(0, a.dp(8), 0, 0);
+        t.setPadding(0, a.dp(4), 0, 0);
         box.addView(t);
         SeekBar s = new SeekBar(a);
         s.setMax(100);
@@ -189,6 +215,7 @@ final class PadColor {
             for (int i = 0; i < 13; i++) hues[i] = hslToRgb((i * 30) % 360, 1, 0.5f) | 0xFF000000;
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(thick());
+            p.setColor(0xFFFFFFFF);  // opaque: the paint's alpha (the last colour drawn) would fade the ring away
             android.graphics.SweepGradient sg = new android.graphics.SweepGradient(cx(), cy(), hues, null);
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.setRotate(-90, cx(), cy());  // red at the top
