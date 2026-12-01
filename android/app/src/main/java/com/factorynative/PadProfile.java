@@ -169,7 +169,10 @@ final class PadProfile {
 
     static final String[] FX = {"NONE", "BLOOM", "GRADIENT_L", "GRADIENT_R"};
 
-    /** The glow and the fill effect of one layer (the button, or its under-copy). */
+    /**
+     * A layer of a button's look: the button itself (only its glow and effect are used) or one of the copies under it,
+     * which has its own size, colour and change of size while the button is pressed.
+     */
     static final class Layer {
         boolean neon, neonPress = true, neonOver;  // neonPress: only while pressed; neonOver: over the shape (else under)
         int neonColor = 0x00E5FF;
@@ -177,22 +180,30 @@ final class PadProfile {
         String fx = "NONE";
         float fxStrength = 0.5f;  // 0..1
         int fxColor = 0xFF9F1C;  // the gradient's second colour, the bloom's colour
+        // a copy under the button
+        float scale = 1.12f;  // its size, times the button's
+        float press = -0.15f;  // while pressed: size times (1 + press); -1..1 (below 0 shrinks, above grows)
+        float alpha = 0.5f;
+        int color = 0xFFFFFF;
 
-        static Layer read(JSONObject o) {
-            Layer l = new Layer();
-            if (o == null) return l;
-            l.neon = o.optBoolean("neon", false);
-            l.neonPress = o.optBoolean("neonPress", true);
-            l.neonOver = o.optBoolean("neonOver", false);
-            l.neonColor = o.optInt("neonColor", 0x00E5FF) & 0xFFFFFF;
-            l.neonSize = (float) o.optDouble("neonSize", 0.5);
-            l.fx = o.optString("fx", "NONE");
-            l.fxStrength = (float) o.optDouble("fxStrength", 0.5);
-            l.fxColor = o.optInt("fxColor", 0xFF9F1C) & 0xFFFFFF;
-            return l;
+        Layer load(JSONObject o) {
+            if (o == null) return this;
+            neon = o.optBoolean("neon", false);
+            neonPress = o.optBoolean("neonPress", true);
+            neonOver = o.optBoolean("neonOver", false);
+            neonColor = o.optInt("neonColor", 0x00E5FF) & 0xFFFFFF;
+            neonSize = (float) o.optDouble("neonSize", 0.5);
+            fx = o.optString("fx", "NONE");
+            fxStrength = (float) o.optDouble("fxStrength", 0.5);
+            fxColor = o.optInt("fxColor", 0xFF9F1C) & 0xFFFFFF;
+            scale = (float) o.optDouble("scale", 1.12);
+            press = Math.max(-1f, Math.min(1f, (float) o.optDouble("press", -0.15)));
+            alpha = (float) o.optDouble("alpha", 0.5);
+            color = o.optInt("color", 0xFFFFFF) & 0xFFFFFF;
+            return this;
         }
 
-        JSONObject json() throws org.json.JSONException {
+        JSONObject json(boolean copy) throws org.json.JSONException {
             JSONObject o = new JSONObject();
             o.put("neon", neon);
             o.put("neonPress", neonPress);
@@ -202,23 +213,27 @@ final class PadProfile {
             o.put("fx", fx);
             o.put("fxStrength", (double) fxStrength);
             o.put("fxColor", fxColor);
+            if (copy) {
+                o.put("scale", (double) scale);
+                o.put("press", (double) press);
+                o.put("alpha", (double) alpha);
+                o.put("color", color);
+            }
             return o;
         }
     }
 
     /**
      * FNative's own look of a button (JSON "look"; Factory skips it): a square that its corners round up to a circle
-     * (or a capsule, stretched) instead of the four shapes; turned, flattened or stretched; the
-     * under-copy that grows or shrinks on a press, neon and a fill effect for both. Without it in the file it comes
-     * from the old shape (the same picture as before).
+     * (or a capsule, stretched), turned, flattened or stretched; the button's glow and effect; any number of copies
+     * under it (layers 1, 2 … from the button down), each growing or shrinking on a press. Without "look" in the file
+     * it comes from the old shape (the same picture as before).
      */
     static final class Look {
         float corner = 0.25f, rotation, aspect = 1f;  // corner 0..1 (1: round ends); rotation degrees; aspect = width / height
         float base = 3f;  // half size in steps for scale 1 (the old shapes: 3, 2.5, about 2.83)
-        boolean under;
-        float underScale = 1.12f, underPress = 0.85f, underAlpha = 0.5f;  // underPress: times underScale while pressed
-        int underColor = 0xFFFFFF;
-        Layer top = new Layer(), bottom = new Layer();
+        Layer top = new Layer();
+        final List<Layer> layers = new ArrayList<>();
 
         static Look fromShape(String shape) {
             Look l = new Look();
@@ -239,13 +254,18 @@ final class PadProfile {
             l.rotation = (float) o.optDouble("rotation", 0);
             l.aspect = Math.max(0.25f, Math.min(4f, (float) o.optDouble("aspect", 1)));
             l.base = (float) o.optDouble("base", 3);
-            l.under = o.optBoolean("under", false);
-            l.underScale = (float) o.optDouble("underScale", 1.12);
-            l.underPress = (float) o.optDouble("underPress", 0.85);
-            l.underAlpha = (float) o.optDouble("underAlpha", 0.5);
-            l.underColor = o.optInt("underColor", 0xFFFFFF) & 0xFFFFFF;
-            l.top = Layer.read(o.optJSONObject("top"));
-            l.bottom = Layer.read(o.optJSONObject("bottom"));
+            l.top = new Layer().load(o.optJSONObject("top"));
+            JSONArray ls = o.optJSONArray("layers");
+            if (ls != null) {
+                for (int i = 0; i < ls.length(); i++) l.layers.add(new Layer().load(ls.optJSONObject(i)));
+            } else if (o.optBoolean("under", false)) {  // 0.219-0.220: one under-copy
+                Layer u = new Layer().load(o.optJSONObject("bottom"));
+                u.scale = (float) o.optDouble("underScale", 1.12);
+                u.press = Math.max(-1f, Math.min(1f, (float) o.optDouble("underPress", 0.85) - 1f));
+                u.alpha = (float) o.optDouble("underAlpha", 0.5);
+                u.color = o.optInt("underColor", 0xFFFFFF) & 0xFFFFFF;
+                l.layers.add(u);
+            }
             return l;
         }
 
@@ -255,13 +275,10 @@ final class PadProfile {
             o.put("rotation", (double) rotation);
             o.put("aspect", (double) aspect);
             o.put("base", (double) base);
-            o.put("under", under);
-            o.put("underScale", (double) underScale);
-            o.put("underPress", (double) underPress);
-            o.put("underAlpha", (double) underAlpha);
-            o.put("underColor", underColor);
-            o.put("top", top.json());
-            o.put("bottom", bottom.json());
+            o.put("top", top.json(false));
+            JSONArray ls = new JSONArray();
+            for (Layer l : layers) ls.put(l.json(true));
+            o.put("layers", ls);
             return o;
         }
 
@@ -567,6 +584,15 @@ final class PadProfile {
             if (names == null) return;
             File d = dir();
             if (!d.isDirectory() && !d.mkdirs()) return;
+            // bundled in 0.216-0.220, gone since 0.221 (the user kept one profile): removed unless the player saved them
+            for (String n : RETIRED) {
+                File f = new File(d, n);
+                try {
+                    if (f.isFile() && !parse(read(f)).userModified && !f.delete()) f.deleteOnExit();
+                } catch (Exception broken) {
+                    // a broken file of the player's: left as it is
+                }
+            }
             for (String n : names) {
                 File f = new File(d, n);
                 if (f.isFile()) {
@@ -584,6 +610,8 @@ final class PadProfile {
             // no folder access yet: the profiles come at the next start
         }
     }
+
+    private static final String[] RETIRED = {"controls-2.icp", "controls-3.icp", "controls-4.icp", "controls-5.icp"};
 
     static String read(File f) throws java.io.IOException {
         return new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");

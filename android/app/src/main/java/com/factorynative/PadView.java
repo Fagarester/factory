@@ -165,62 +165,46 @@ final class PadView extends View {
         return rg.contains(Math.round(x), Math.round(y));
     }
 
-    // the under-copy's size now: it grows or shrinks to its pressed size and back
-    private float underNow = -1;
-    private long underAt;
-    private final Runnable underAnim = new Runnable() {
+    // how far the press is now (0 let go … 1 pressed): the layers grow or shrink with it, smoothly
+    private float pressK;
+    private long pressAt;
+    private final Runnable pressAnim = new Runnable() {
         @Override public void run() {
-            float target = underTarget();
+            float target = pressTarget();
             long now = android.os.SystemClock.uptimeMillis();
-            float step = Math.abs(e.look.underScale * (1 - e.look.underPress)) * Math.min(1f, (now - underAt) / 120f);
-            underAt = now;
-            if (step <= 0 || Math.abs(target - underNow) <= step) underNow = target;
-            else underNow += Math.signum(target - underNow) * step;
+            float step = Math.min(1f, (now - pressAt) / 120f);
+            pressAt = now;
+            pressK = Math.abs(target - pressK) <= step ? target : pressK + Math.signum(target - pressK) * step;
             invalidate();
-            if (underNow != target) postOnAnimation(this);
+            if (pressK != target) postOnAnimation(this);
         }
     };
 
-    /** The editor's look at a pressed state: 0 as is, 1 pressed, 2 pressed and let go in turn. */
-    int preview;
-    private boolean blinkOn;
-    private final Runnable blink = new Runnable() {
-        @Override public void run() {
-            if (preview != 2 || !c.editing) {
-                blinkOn = false;
-                return;
-            }
-            blinkOn = !blinkOn;
-            pressLook();
-            invalidate();
-            postDelayed(this, 700);
-        }
-    };
+    /** The editor's "Тест": the selected element drawn pressed. */
+    boolean testDown;
 
-    void setPreview(int mode) {
-        preview = mode;
-        removeCallbacks(blink);
-        blinkOn = false;
-        if (mode == 2) post(blink);
+    private boolean shownDown() {
+        return pressed || on || (e.type.equals("CUSTOM_MENU") && rootOpen) || (c.editing && testDown);
+    }
+
+    private float pressTarget() {
+        return shownDown() ? 1f : 0f;
+    }
+
+    void setTest(boolean down) {
+        testDown = down;
         pressLook();
         invalidate();
     }
 
-    private boolean previewDown() {
-        return c.editing && marked && (preview == 1 || (preview == 2 && blinkOn));
-    }
-
-    private float underTarget() {
-        boolean down = pressed || on || (e.type.equals("CUSTOM_MENU") && rootOpen) || previewDown();
-        return e.look.underScale * (down ? e.look.underPress : 1f);
-    }
-
     private void pressLook() {
-        if (!looked() || !e.look.under) return;
-        if (underNow < 0) underNow = e.look.underScale;
-        underAt = android.os.SystemClock.uptimeMillis();
-        removeCallbacks(underAnim);
-        postOnAnimation(underAnim);
+        if (!looked() || e.look.layers.isEmpty()) {
+            pressK = pressTarget();
+            return;
+        }
+        pressAt = android.os.SystemClock.uptimeMillis();
+        removeCallbacks(pressAnim);
+        postOnAnimation(pressAnim);
     }
 
     private final java.util.Map<Integer, android.graphics.BlurMaskFilter> blurs = new java.util.HashMap<>();
@@ -275,22 +259,22 @@ final class PadView extends View {
         }
     }
 
-    /** A button in its free form: the under-copy, then the button, each with its neon and effect. */
+    /** A button in its free form: its layers (the last one lowest), then the button, each with its neon and effect. */
     private void drawLooked(Canvas cv, float sw, boolean down) {
         PadProfile.Look l = e.look;
         boolean outlined = st.showOutline || marked;
         int ink = outline();
-        if (l.under) {
-            if (underNow < 0) underNow = underTarget();
-            Path up = form(underNow, new Path());
-            boolean glow = l.bottom.neon && (!l.bottom.neonPress || down);
-            if (glow && !l.bottom.neonOver) neon(cv, up, l.bottom, 1f);
-            effect(cv, up, l.bottom, l.underColor, l.underAlpha, down);
-            if (!l.bottom.fx.startsWith("GRADIENT")) {
-                fill(argb(l.underColor, l.underAlpha));
+        for (int i = l.layers.size() - 1; i >= 0; i--) {
+            PadProfile.Layer y = l.layers.get(i);
+            Path up = form(Math.max(0.01f, y.scale * (1 + y.press * pressK)), new Path());
+            boolean glow = y.neon && (!y.neonPress || down);
+            if (glow && !y.neonOver) neon(cv, up, y, 1f);
+            effect(cv, up, y, y.color, y.alpha, down);
+            if (!y.fx.startsWith("GRADIENT")) {
+                fill(argb(y.color, y.alpha));
                 cv.drawPath(up, p);
             }
-            if (glow && l.bottom.neonOver) neon(cv, up, l.bottom, 1f);
+            if (glow && y.neonOver) neon(cv, up, y, 1f);
         }
         Path fp = form(1f, shapePath);
         boolean glow = l.top.neon && (!l.top.neonPress || down);
@@ -565,8 +549,8 @@ final class PadView extends View {
         half = -1;
         if (open) setOpen(false);
         pointer = -1;
-        removeCallbacks(underAnim);
-        underNow = -1;
+        removeCallbacks(pressAnim);
+        pressK = 0;
         invalidate();
     }
 
@@ -1236,9 +1220,9 @@ final class PadView extends View {
             case "SIDE_DRAWER": drawDrawer(cv, sw); break;
             case "CUSTOM_MENU":
                 drawMenu(cv, sw);
-                drawLooked(cv, sw, rootOpen || pressed || previewDown());
+                drawLooked(cv, sw, shownDown());
                 break;
-            default: drawLooked(cv, sw, pressed || on || previewDown()); break;
+            default: drawLooked(cv, sw, shownDown()); break;
         }
         if (marked) {  // the editor's selection: a dashed frame around, the element keeps its own colours
             stroke(0xFFFF9F1C);

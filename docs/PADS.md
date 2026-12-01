@@ -6,7 +6,7 @@ Gear menu → "Управление" → "Профили элементов" (on
 
 Origin: the user's layouts and element types of Factory (/root/factory, com.factory.inputcontrols, Winlator-based).
 Factory is GPL-3 with LGPL-2.1 Winlator code, FNative is MIT: the code is written anew, not copied. Copied as data:
-the user's profiles (.icp), the user's letters and words (pictures), the id → game file table of the game icons.
+the user's profile "control" (.icp; since 0.221 the only bundled one), the user's letters and words (pictures), the id → game file table of the game icons.
 
 ## Parts
 
@@ -18,18 +18,18 @@ the user's profiles (.icp), the user's letters and words (pictures), the id → 
 | Element | `PadView.java`: drawing and touches of all 9 types |
 | Icons | `PadIcons.java`: 1..63 drawn signs (Enter, mouse buttons, menu), 64..999 game icons from the game folder by `assets/pads/game-icons.txt`, 1000+ letters/words in `assets/pads/letters`, `words` |
 | Editor | `PadEditor.java`: move (1 % grid), add, copy, delete, element panel, style panel, own-menu buttons, profiles (choose, new, copy, rename, delete) |
-| Bundled profiles | `assets/pads/profiles/controls-1..5.icp` → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update) |
+| Bundled profile | `assets/pads/profiles/controls-1.icp` ("control") → `Download/FactorioNative/profiles/` (a file the player saved, `userModified`, is kept on update; controls-2…5 of 0.216–0.220 are removed unless saved) |
 
 ## Look of a button (0.219)
 
 `PadProfile.Look` (JSON "look", buttons and own-menu roots): a square, corner 0..1 (1 = circle, or a capsule when
 stretched; 0.219's "form" CIRCLE reads as corner 1, TRIANGLE as a square), rotation,
 aspect (width / height, 0.25..4), base half size in steps (old shapes map to it: CIRCLE 3, SQUARE 2.5 with corner 0.3,
-RECT / ROUND_RECT 4 x 2); the under-copy (size, size while pressed — animated, colour, alpha); for the button and for
-the under-copy each a `Layer`: neon (colour, size, only while pressed, over or under the shape) and an effect (bloom,
+RECT / ROUND_RECT 4 x 2); the button's `Layer` (`top`) and any number of copies under it (`layers`, 1 nearest): size,
+change while pressed −1..1 (animated), colour, alpha; each `Layer`: neon (colour, size, only while pressed, over or under the shape) and an effect (bloom,
 linear or radial gradient; strength, second colour). "shape" is still written (the nearest of the four) for Factory.
-The touch follows the turned form (Region of the path, 8 % bigger). The editor's "Просмотр" (PadView.preview: as is,
-pressed, blinking) shows the pressed look and the under-copy's animation of the selected element live.
+The touch follows the turned form (Region of the path, 8 % bigger). The editor's "Тест" by the ✕ (PadView.setTest) shows the pressed look
+and the layers' animation of the selected element live.
 
 ## Rules
 
@@ -45,5 +45,5 @@ pressed, blinking) shows the pressed look and the under-copy's animation of the 
 
 ## Tests
 
-`tests/pads/run.sh`: the bundled profiles parse, every binding is known, write → read is the same, Factory's fields
+`tests/pads/run.sh`: the bundled profile and tests/pads/data/controls-5.icp (Factory's, with a drawer and an own menu) parse, every binding is known, write → read is the same, Factory's fields
 are kept, own menu and drawer read right. Drawing and touches (PadView, PadEditor) are not covered: phone only.

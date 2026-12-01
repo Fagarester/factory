@@ -18,9 +18,14 @@ public class PadTest {
     }
 
     public static void main(String[] args) throws Exception {
-        Path dir = Paths.get(args[0]);
-        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.icp")) {
-            for (Path f : ds) {
+        Path dir = Paths.get(args[0]), data = Paths.get(args[1]);
+        List<Path> files = new ArrayList<>();
+        for (Path d : new Path[] {dir, data})
+            try (DirectoryStream<Path> ds = Files.newDirectoryStream(d, "*.icp")) {
+                for (Path f : ds) files.add(f);
+            }
+        {
+            for (Path f : files) {
                 String text = new String(Files.readAllBytes(f), "UTF-8");
                 PadProfile p = PadProfile.parse(text);
                 JSONObject src = new JSONObject(text);
@@ -49,7 +54,7 @@ public class PadTest {
             }
         }
         // Factory's own menu and drawer (controls-5): their buttons and the drawer's grid
-        PadProfile five = PadProfile.parse(new String(Files.readAllBytes(dir.resolve("controls-5.icp")), "UTF-8"));
+        PadProfile five = PadProfile.parse(new String(Files.readAllBytes(data.resolve("controls-5.icp")), "UTF-8"));
         for (PadProfile.Element e : five.elements) {
             if (e.type.equals("CUSTOM_MENU")) check(e.nodes.size() == 4 && e.nodes.get(0).binding.equals("KEY_T") && e.nodes.get(0).dx == -9,
                     "own menu: 4 buttons, the first T at dx -9");
@@ -75,14 +80,22 @@ public class PadTest {
         check(Math.abs(rect.look.base * sq - 4) < 1e-3 && Math.abs(rect.look.base / sq - 2) < 1e-3, "old RECT = 4 x 2 steps in the free form");
         PadProfile.Element lk = PadProfile.Element.of("BUTTON");
         lk.look.rotation = 45;
-        lk.look.under = true;
-        lk.look.underPress = 1.3f;
+        PadProfile.Layer y1 = new PadProfile.Layer(), y2 = new PadProfile.Layer();
+        y1.press = 0.3f;
+        y2.press = -0.5f;
+        y2.fx = "BLOOM";
+        lk.look.layers.add(y1);
+        lk.look.layers.add(y2);
         lk.look.top.neon = true;
         lk.look.top.neonColor = 0xFF00FF;
-        lk.look.bottom.fx = "BLOOM";
         PadProfile.Element lk2 = PadProfile.Element.read(lk.json());
-        check(lk2.look.rotation == 45 && lk2.look.under && Math.abs(lk2.look.underPress - 1.3f) < 1e-6
-                && lk2.look.top.neon && lk2.look.top.neonColor == 0xFF00FF && lk2.look.bottom.fx.equals("BLOOM"), "look round trip");
+        check(lk2.look.rotation == 45 && lk2.look.layers.size() == 2 && Math.abs(lk2.look.layers.get(0).press - 0.3f) < 1e-6
+                && lk2.look.layers.get(1).press == -0.5f && lk2.look.top.neon && lk2.look.top.neonColor == 0xFF00FF
+                && lk2.look.layers.get(1).fx.equals("BLOOM"), "look with two layers round trip");
+        PadProfile.Element v219 = PadProfile.Element.read(new JSONObject("{\"type\":\"BUTTON\",\"look\":{\"under\":true,\"underPress\":0.85,"
+                + "\"underScale\":1.2,\"bottom\":{\"neon\":true}}}"));
+        check(v219.look.layers.size() == 1 && Math.abs(v219.look.layers.get(0).press + 0.15f) < 1e-6 && v219.look.layers.get(0).scale == 1.2f
+                && v219.look.layers.get(0).neon, "0.219 under-copy becomes layer 1 (press 0.85 = -15 %)");
         lk.look.aspect = 2;
         lk.look.corner = 1;
         check(lk.json().getString("shape").equals("ROUND_RECT"), "a wide round square is written as Factory's ROUND_RECT");

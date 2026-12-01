@@ -192,7 +192,7 @@ final class PadEditor extends FrameLayout {
     }
 
     private void select(PadView v) {
-        if (selected != null && selected != v) selected.setPreview(0);
+        if (selected != null && selected != v) selected.setTest(false);
         if (selected != null) {
             selected.marked = false;
             selected.invalidate();
@@ -266,6 +266,11 @@ final class PadEditor extends FrameLayout {
     }
 
     private String panelTitle;
+    private PadView testView;
+    private final Runnable testUp = () -> {
+        if (testView != null) testView.setTest(false);
+        testView = null;
+    };
 
     private void startPanel(String title, boolean element) {
         panelIsElement = element;
@@ -280,6 +285,29 @@ final class PadEditor extends FrameLayout {
         t.setTextSize(15);
         t.setTextColor(Color.WHITE);
         head.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (element && selected != null && (selected.e.type.equals("BUTTON") || selected.e.type.equals("CUSTOM_MENU"))) {
+            TextView test = chip(Tr.t("Тест"), () -> { });
+            test.setOnClickListener(null);
+            final PadView tv = selected;
+            test.setOnTouchListener((v, ev) -> {  // held: pressed; a tap: pressed for half a second
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        removeCallbacks(testUp);
+                        testView = tv;
+                        tv.setTest(true);
+                        v.setAlpha(0.6f);
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        v.setAlpha(1f);
+                        long held = ev.getEventTime() - ev.getDownTime();
+                        postDelayed(testUp, held < 400 ? 500 - held : 0);
+                        return true;
+                }
+                return true;
+            });
+            head.addView(test);
+        }
         TextView x = new TextView(a);
         x.setText("✕");
         x.setTextSize(20);
@@ -316,7 +344,6 @@ final class PadEditor extends FrameLayout {
         }));
         switch (e.type) {
             case "BUTTON":
-                formSection(e);
                 hotkeys(e);
                 check(Tr.t("Залипание (касание — нажать, ещё касание — отпустить)"), e.toggle, v -> e.toggle = v);
                 check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
@@ -425,7 +452,6 @@ final class PadEditor extends FrameLayout {
                 break;
             }
             case "CUSTOM_MENU":
-                formSection(e);
                 choice(Tr.t("Открытие"), triggerName(e.trigger), () -> pick(Tr.t("Открытие"), PadProfile.TRIGGERS, this::triggerName, t -> {
                     e.trigger = t;
                     changed(e);
@@ -457,6 +483,7 @@ final class PadEditor extends FrameLayout {
             });
         }
         if (e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) {
+            formSection(e);
             lookSection(e);
             return;  // size and visibility are in the form section
         }
@@ -496,58 +523,95 @@ final class PadEditor extends FrameLayout {
         sizeAndVisibility(e);
     }
 
-    /** Which layer the look part of the panel sets: the button (0) or its under-copy (1). */
+    /** Which layer the look part of the panel sets: 0 the button, 1.. the layers under it. */
     private int layerTab;
+
+    private static final int[] LAYER_COLORS = {0xFF4FC3F7, 0xFFBA68C8, 0xFF81C784, 0xFFFFB74D, 0xFFF06292, 0xFF90A4AE};
 
     private void lookSection(PadProfile.Element e) {
         PadProfile.Look l = e.look;
-        header(Tr.t("Вид при нажатии и эффекты"));
-        panel.addView(title(Tr.t("Просмотр (видно сразу, пока открыт редактор):")));
-        segment(new String[] {"0", "1", "2"}, new String[] {Tr.t("Обычная"), Tr.t("Нажата"), Tr.t("Мигает")},
-                String.valueOf(selected.preview), v -> selected.setPreview(Integer.parseInt(v)));
-        panel.addView(title(Tr.t("Настраиваем:")));
-        segment(new String[] {"0", "1"}, new String[] {Tr.t("Кнопка"), Tr.t("Подложка")}, String.valueOf(layerTab),
-                v -> layerTab = Integer.parseInt(v));
+        header(Tr.t("Слои: неон, эффекты, нажатие"));
+        if (layerTab > l.layers.size()) layerTab = l.layers.size();
+        // the tabs: the button, layer 1, 2 … (under it, 1 nearest), and "+" for a new layer
+        LinearLayout tabs = new LinearLayout(a);
+        HorizontalScrollView ts = new HorizontalScrollView(a);
+        ts.setHorizontalScrollBarEnabled(false);
+        ts.addView(tabs);
+        for (int i = 0; i <= l.layers.size(); i++) {
+            final int k = i;
+            TextView t = chip(i == 0 ? Tr.t("Кнопка") : Tr.t("Слой") + " " + i, () -> {
+                layerTab = k;
+                openPanel();
+            });
+            if (i == layerTab) {
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setColor(LAYER_COLORS[i % LAYER_COLORS.length]);
+                g.setCornerRadius(a.dp(6f));
+                t.setBackground(g);
+                t.setTextColor(0xFF1E1E1E);
+            }
+            tabs.addView(t);
+        }
+        tabs.addView(chip("＋ " + Tr.t("Слой"), () -> {
+            PadProfile.Layer n = new PadProfile.Layer();
+            if (!l.layers.isEmpty()) n.scale = l.layers.get(l.layers.size() - 1).scale + 0.12f;  // a bit bigger than the lowest
+            l.layers.add(n);
+            layerTab = l.layers.size();
+            changed(e);
+            openPanel();
+        }));
+        panel.addView(ts);
+        int color = LAYER_COLORS[layerTab % LAYER_COLORS.length];
         if (layerTab == 0) {
-            layerHeader(Tr.t("Слой: кнопка"), 0xFF4FC3F7);
+            layerHeader(Tr.t("Кнопка"), color, null);
             layerSection(e, l.top);
             return;
         }
-        layerHeader(Tr.t("Слой: подложка — копия под кнопкой"), 0xFFBA68C8);
-        check(Tr.t("Показывать подложку"), l.under, v -> l.under = v);
-        if (!l.under) return;
-        slider(Tr.t("Размер подложки, %"), 50, 200, Math.round(l.underScale * 100), v -> {
-            l.underScale = v / 100f;
+        PadProfile.Layer y = l.layers.get(layerTab - 1);
+        layerHeader(Tr.t("Слой") + " " + layerTab + " — " + Tr.t("копия под кнопкой"), color, () -> {
+            l.layers.remove(y);
+            layerTab = Math.min(layerTab, l.layers.size());
             changed(e);
-            selected.setPreview(selected.preview);
+            openPanel();
         });
-        slider(Tr.t("При нажатии, % (меньше 100 — сжимается, больше — растёт)"), 30, 200, Math.round(l.underPress * 100), v -> {
-            l.underPress = v / 100f;
-            changed(e);
-            selected.setPreview(selected.preview);
-        });
-        colorRow(Tr.t("Цвет подложки"), l.underColor, c -> {
-            l.underColor = c;
+        slider(Tr.t("Размер слоя, %"), 50, 250, Math.round(y.scale * 100), v -> {
+            y.scale = v / 100f;
             changed(e);
         });
-        slider(Tr.t("Видимость подложки, %"), 0, 100, Math.round(l.underAlpha * 100), v -> {
-            l.underAlpha = v / 100f;
+        slider(Tr.t("При нажатии, % (минус — сжимается, плюс — растёт)"), -100, 100, Math.round(y.press * 100), v -> {
+            y.press = v / 100f;
             changed(e);
         });
-        layerSection(e, l.bottom);
+        colorRow(Tr.t("Цвет слоя"), y.color, c -> {
+            y.color = c;
+            changed(e);
+        });
+        slider(Tr.t("Видимость слоя, %"), 0, 100, Math.round(y.alpha * 100), v -> {
+            y.alpha = v / 100f;
+            changed(e);
+        });
+        layerSection(e, y);
     }
 
-    /** A coloured band with the layer's name: the rows under it set that layer. */
-    private void layerHeader(String s, int color) {
+    /** A coloured band with the layer's name (and its bin): the rows under it set that layer. */
+    private void layerHeader(String s, int color, Runnable delete) {
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackgroundColor(color);
         TextView t = new TextView(a);
         t.setText(s);
         t.setTextSize(14);
         t.setTextColor(0xFF1E1E1E);
-        t.setBackgroundColor(color);
         t.setPadding(a.dp(8), a.dp(4), a.dp(8), a.dp(4));
+        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (delete != null) {
+            TextView bin = chip("🗑", delete);
+            bin.setContentDescription(Tr.t("Удалить слой"));
+            row.addView(bin);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = a.dp(8);
-        panel.addView(t, lp);
+        panel.addView(row, lp);
     }
 
     private void layerSection(PadProfile.Element e, PadProfile.Layer y) {

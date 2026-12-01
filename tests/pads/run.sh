@@ -1,5 +1,6 @@
 #!/bin/sh
-# Host test of the profile controls' files: PadProfile and PadBinding against the bundled profiles (assets pads/profiles).
+# Host test of the profile controls' files: PadProfile and PadBinding against the bundled profile (assets pads/profiles)
+# and Factory's profile with a drawer and an own menu (tests/pads/data).
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 J=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-arm64}/bin
@@ -13,4 +14,4 @@ cp "$S/PadProfile.java" "$S/PadBinding.java" "$ROOT/tests/pads/PadTest.java" "$T
 printf 'package com.factorynative;\nfinal class Dirs { static java.io.File work(String n) { return new java.io.File(n); } }\n' > "$T/src/com/factorynative/Dirs.java"
 "$J/javac" -nowarn -encoding UTF-8 -cp "$JSON:$SDK" -d "$T/cls" "$T"/src/com/factorynative/*.java
 # org.json before android.jar: the SDK's org.json is stubs
-exec "$J/java" -cp "$T/cls:$JSON:$SDK" com.factorynative.PadTest "$ROOT/android/app/src/main/assets/pads/profiles"
+exec "$J/java" -cp "$T/cls:$JSON:$SDK" com.factorynative.PadTest "$ROOT/android/app/src/main/assets/pads/profiles" "$ROOT/tests/pads/data"
