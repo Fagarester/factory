@@ -94,6 +94,20 @@ final class PadDialog {
         return this;
     }
 
+    /** The content without the window's scroll (it scrolls itself; two scrolls in one another fight over the finger). */
+    PadDialog noScroll() {
+        scroll.removeView(body);
+        int at = root.indexOfChild(scroll);
+        root.removeView(scroll);
+        root.addView(body, at);
+        return this;
+    }
+
+    /** The height the content may have in a window without the scroll: the screen less the title and the buttons. */
+    int contentRoom() {
+        return Math.round(a.getResources().getDisplayMetrics().heightPixels * 0.92f) - a.dp(130);
+    }
+
     /** What a cancel (the back key, a tap beside the window) does besides closing. */
     PadDialog onCancel(Runnable r) {
         onCancel = r;

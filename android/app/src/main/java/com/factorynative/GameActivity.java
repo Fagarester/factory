@@ -1438,8 +1438,9 @@ public class GameActivity extends SDLActivity {
         PadDialog w = new PadDialog(this, Tr.t("Темы кнопок"));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        int h = Math.round(getResources().getDisplayMetrics().heightPixels * 0.6f);
-        box.addView(picker.stylePicker(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h));  // its own scroll
+        w.noScroll();  // the themes' list scrolls itself, the tabs stay put
+        box.addView(picker.stylePicker(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                Math.max(dp(160), w.contentRoom())));
         w.content(box).button("OK", null).show();
         w.width(520);
     }
