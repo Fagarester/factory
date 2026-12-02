@@ -681,7 +681,7 @@ final class PadEditor extends FrameLayout {
             v.e.look = shared;
             v.e.scale = 1f;
             v.e.opacity = 1f;
-            v.setAlpha(1f);
+            v.seen(1f);
             v.marked = true;
             v.invalidate();
         }
@@ -733,7 +733,7 @@ final class PadEditor extends FrameLayout {
         slider(Tr.t("Общая видимость, %"), 10, 100, Math.round(e.opacity * 100), v -> {
             for (PadView m : multi) {
                 m.e.opacity = v / 100f;
-                m.setAlpha(m.e.opacity);
+                m.seen(m.e.opacity);
             }
             edited();
         });
@@ -1120,7 +1120,7 @@ final class PadEditor extends FrameLayout {
             });
             slider(Tr.t("Общая видимость, %"), 10, 100, Math.round(e.opacity * 100), v -> {
                 e.opacity = v / 100f;
-                selected.setAlpha(e.opacity);
+                selected.seen(e.opacity);
             });
             return;  // size and visibility are in the form section
         }
@@ -1177,7 +1177,7 @@ final class PadEditor extends FrameLayout {
         });
         slider(Tr.t("Видимость, %"), 10, 100, Math.round(e.opacity * 100), v -> {
             e.opacity = v / 100f;
-            selected.setAlpha(e.opacity);
+            selected.seen(e.opacity);
         });
     }
 

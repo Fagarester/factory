@@ -1521,6 +1521,36 @@ final class PadView extends View {
 
     private static final int DARK = 0xFF1E1E1E;
 
+    /**
+     * How much the element is seen (the gear menu's see-through buttons times its own opacity). Not the view's alpha:
+     * Android draws a see-through view into a layer cut to the view's box, and what is drawn past the box (a big
+     * circle, the neon, a turned form) would be cut square. draw() makes its own layer, wide enough.
+     */
+    private float seen = 1f;
+    android.animation.ValueAnimator fading;  // PadControls.fade under way
+
+    void seen(float al) {
+        if (seen == al) return;
+        seen = al;
+        invalidate();
+    }
+
+    float seen() {
+        return seen;
+    }
+
+    @Override
+    public void draw(Canvas cv) {
+        if (seen >= 1f) {
+            super.draw(cv);
+            return;
+        }
+        float w = getWidth(), h = getHeight(), m = Math.max(w, h) * 2;
+        int s = cv.saveLayerAlpha(-m, -m, w + m, h + m, Math.round(Math.max(0f, seen) * 255));
+        super.draw(cv);
+        cv.restoreToCount(s);
+    }
+
     @Override
     protected void onDraw(Canvas cv) {
         st = PadProfile.Style.resolve(c.profile.style, e.style);

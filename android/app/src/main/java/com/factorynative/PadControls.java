@@ -62,7 +62,7 @@ final class PadControls {
         for (PadProfile.Element e : order) {
             PadView v = new PadView(this, e);
             v.setVisibility(shown ? View.VISIBLE : View.GONE);
-            v.setAlpha(alpha * e.opacity);
+            v.seen(alpha * e.opacity);
             parent.addView(v, at++, new FrameLayout.LayoutParams(1, 1));
             views.add(v);
         }
@@ -92,9 +92,9 @@ final class PadControls {
         shown = on;
         if (!on) releaseAll();
         for (PadView v : views) {
-            v.animate().cancel();
+            stopFade(v);
             v.setVisibility(on ? View.VISIBLE : View.GONE);
-            v.setAlpha(alpha * v.e.opacity);
+            v.seen(alpha * v.e.opacity);
         }
     }
 
@@ -103,12 +103,25 @@ final class PadControls {
         shown = on;
         if (!on) releaseAll();
         for (PadView v : views) {
-            v.animate().cancel();
-            if (on) {
-                v.setVisibility(View.VISIBLE);
-                v.animate().alpha(alpha * v.e.opacity).setDuration(200).start();
-            } else v.animate().alpha(0f).setDuration(200).withEndAction(() -> v.setVisibility(View.GONE)).start();
+            stopFade(v);
+            if (on) v.setVisibility(View.VISIBLE);
+            android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(v.seen(), on ? alpha * v.e.opacity : 0f);
+            an.setDuration(200);
+            an.addUpdateListener(x -> v.seen((Float) x.getAnimatedValue()));
+            if (!on) an.addListener(new android.animation.AnimatorListenerAdapter() {
+                private boolean cancelled;
+                @Override public void onAnimationCancel(android.animation.Animator x) { cancelled = true; }
+                @Override public void onAnimationEnd(android.animation.Animator x) { if (!cancelled) v.setVisibility(View.GONE); }
+            });
+            v.fading = an;
+            an.start();
         }
+    }
+
+    /** A fade of v under way stopped where it is (the element's own seen(), not the view's alpha: see PadView). */
+    private static void stopFade(PadView v) {
+        if (v.fading != null) v.fading.cancel();
+        v.fading = null;
     }
 
     boolean shown() {
@@ -118,8 +131,8 @@ final class PadControls {
     void setAlpha(float al) {
         alpha = al;
         if (shown) for (PadView v : views) {
-            v.animate().cancel();
-            v.setAlpha(al * v.e.opacity);
+            stopFade(v);
+            v.seen(al * v.e.opacity);
         }
     }
 
