@@ -729,7 +729,7 @@ final class PadEditor extends FrameLayout {
         }
         // the turn of the icon (and the text): bound to the button's turn, plus its own
         check(Tr.t("Значок привязан к кнопке (вращается вместе с ней)"), f.iconBound, v -> f.iconBound = v);
-        slider(Tr.t("Поворот значка, °"), 0, 359, Math.round(((f.iconRotation % 360) + 360) % 360), v -> {
+        slider(Tr.t("Поворот значка, ° (минус — против часовой)"), -360, 360, Math.round(Math.max(-360, Math.min(360, f.iconRotation))), v -> {
             f.iconRotation = v;
             changed(f);
         });
@@ -808,7 +808,8 @@ final class PadEditor extends FrameLayout {
             changed(e);
         });
         if (!drawerPanel) {
-            slider(Tr.t("Поворот, °"), 0, 359, Math.round(((y.rotation % 360) + 360) % 360), v -> {
+            // −720 … 720: a press turns from one state's angle to the other's all the way (360 = a whole turn)
+            slider(Tr.t("Поворот, ° (минус — против часовой)"), -720, 720, Math.round(Math.max(-720, Math.min(720, y.rotation))), v -> {
                 y.rotation = v;
                 changed(e);
             });

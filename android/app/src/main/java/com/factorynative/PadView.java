@@ -201,8 +201,7 @@ final class PadView extends View {
     private static V morph(V a, V b, float k) {
         V v = new V();
         v.corner = mix(a.corner, b.corner, k);
-        float dr = ((b.rot - a.rot) % 360 + 540) % 360 - 180;  // the short way round
-        v.rot = a.rot + dr * k;
+        v.rot = a.rot + (b.rot - a.rot) * k;  // all the way: 0 → 360 is a whole turn clockwise, minus turns back
         v.aspect = (float) Math.exp(mix((float) Math.log(a.aspect), (float) Math.log(b.aspect), k));
         v.scale = mix(a.scale, b.scale, k);
         boolean fillA = a.alpha > 0.001f || a.alpha2 > 0.001f, fillB = b.alpha > 0.001f || b.alpha2 > 0.001f;
