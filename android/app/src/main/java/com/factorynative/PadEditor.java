@@ -29,6 +29,7 @@ final class PadEditor extends FrameLayout {
     private PadProfile work, original;
     private PadView selected;
     private final LinearLayout bar;
+    private LinearLayout toolTop;  // the tool bar and the line under it: hidden while a panel is open
     private final FrameLayout barStrip;
     private final TextView info;
     private final ScrollView panelScroll;
@@ -50,6 +51,7 @@ final class PadEditor extends FrameLayout {
         setVisibility(GONE);
 
         LinearLayout top = new LinearLayout(a);
+        toolTop = top;
         top.setOrientation(LinearLayout.VERTICAL);
         bar = new LinearLayout(a);
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -437,6 +439,7 @@ final class PadEditor extends FrameLayout {
         }
         panelBox.setVisibility(GONE);
         panel.removeAllViews();
+        toolTop.setVisibility(VISIBLE);  // the panel closed: the tool bar back
     }
 
     private String panelTitle;
@@ -913,6 +916,7 @@ final class PadEditor extends FrameLayout {
         }
         placePanel();
         panelBox.setVisibility(VISIBLE);
+        toolTop.setVisibility(GONE);  // the panel open: the tool bar out of the way of the elements
     }
 
     private void openPanel() {
