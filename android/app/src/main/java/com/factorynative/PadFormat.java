@@ -142,6 +142,8 @@ final class PadFormat {
         if (e.style.iconFilter != null) label.put("iconFilter", e.style.iconFilter);
         if (e.iconTint != 1f) label.put("iconTint", r3(e.iconTint));
         if (e.iconPixel > 0) label.put("iconPixel", r3(e.iconPixel));
+        if (e.iconRotation != 0) label.put("rotation", r3(e.iconRotation));
+        if (!e.iconBound) label.put("bound", false);
         if (e.style.contentColor != null || e.style.contentAlpha != null) {
             label.put("color", argb(e.style.contentColor != null ? e.style.contentColor : 0xFFFFFF,
                     e.style.contentAlpha != null ? e.style.contentAlpha : 1f));
@@ -284,6 +286,8 @@ final class PadFormat {
             if (label.has("iconFilter")) e.style.iconFilter = label.optBoolean("iconFilter", true);
             e.iconTint = (float) label.optDouble("iconTint", 1);
             e.iconPixel = (float) Math.max(0, Math.min(1, label.optDouble("iconPixel", 0)));
+            e.iconRotation = (float) label.optDouble("rotation", 0);
+            e.iconBound = label.optBoolean("bound", true);
             if (label.has("color")) {
                 int c = color(label.optString("color"), 0xFFFFFFFF);
                 e.style.contentColor = c & 0xFFFFFF;

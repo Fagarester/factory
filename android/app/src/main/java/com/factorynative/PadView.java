@@ -487,6 +487,9 @@ final class PadView extends View {
         float grow = rest.scale > 0 ? v.scale / rest.scale : 1f;
         cv.save();
         cv.scale(grow, grow, cx, cy);  // the text and icon change size with the button
+        // and turn with it when bound to it (its form's turn now, a press's turn too), plus their own turn
+        float turnBy = (f.iconBound ? v.rot : 0) + f.iconRotation;
+        if (turnBy != 0) cv.rotate(turnBy, cx, cy);
         PadProfile.Element was = face;
         face = f;
         drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : contentOf(f), labelOf(f), f.iconId,

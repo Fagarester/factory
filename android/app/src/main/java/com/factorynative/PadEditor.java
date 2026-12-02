@@ -727,6 +727,12 @@ final class PadEditor extends FrameLayout {
                 changed(f);
             });
         }
+        // the turn of the icon (and the text): bound to the button's turn, plus its own
+        check(Tr.t("Значок привязан к кнопке (вращается вместе с ней)"), f.iconBound, v -> f.iconBound = v);
+        slider(Tr.t("Поворот значка, °"), 0, 359, Math.round(((f.iconRotation % 360) + 360) % 360), v -> {
+            f.iconRotation = v;
+            changed(f);
+        });
         slider(Tr.t("Размер значка, %"), 30, 200, Math.round(f.iconScale * 100), v -> {
             f.iconScale = v / 100f;
             changed(f);
@@ -1333,7 +1339,8 @@ final class PadEditor extends FrameLayout {
             grid.setColumnCount(6);
             grid.setBackground(PadLook.page(a));
             grid.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
-            PadDialog dlg = new PadDialog(a, rows[i]).content(grid).button(Tr.t("Отмена"), null);
+            PadDialog dlg = new PadDialog(a, rows[i]).content(grid).button("← " + Tr.t("Назад"), () -> pickIcon(current, got))
+                    .button(Tr.t("Отмена"), null);
             int size = a.dp(46);
             for (int id : ids) {
                 View cell;
