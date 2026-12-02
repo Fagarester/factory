@@ -876,7 +876,8 @@ final class PadEditor extends FrameLayout {
                     case MotionEvent.ACTION_DOWN:
                         removeCallbacks(testUp);
                         testView = tv;
-                        tv.setTest(true);
+                        // the opposite of what the tab shows: "При нажатии" plays it backwards (let go, then pressed again)
+                        tv.setTest(!tabPressed());
                         v.setAlpha(0.6f);
                         return true;
                     case MotionEvent.ACTION_UP:
