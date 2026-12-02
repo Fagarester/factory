@@ -219,7 +219,7 @@ final class PadEditor extends FrameLayout {
 
     private void close() {
         panelPlaced = false;
-        portX = portY = Float.NaN;
+        java.util.Arrays.fill(place, Float.NaN);
         gridPinned = false;
         blackBg = false;
         pads.backdrop(false);
@@ -432,44 +432,39 @@ final class PadEditor extends FrameLayout {
     private float grabX, grabY, winX, winY;
     private boolean panelPlaced;
 
-    /** Where the panel window is across the screen: 0 at the left edge … 1 at the right edge (landscape: on a rail). */
-    private float panelFrac = 1f;
-    /** Portrait: its top-left as parts of the screen (may lie past the edges); NaN: not placed yet (bottom right). */
-    private float portX = Float.NaN, portY = Float.NaN;
+    /**
+     * The panel window's top-left as parts of the screen, one place per orientation (they may lie past the edges);
+     * NaN: not placed yet (on the side away from the chosen element; portrait: at the bottom).
+     */
+    private final float[] place = {Float.NaN, Float.NaN, Float.NaN, Float.NaN};  // landscape x, y; portrait x, y
+    private boolean startLeft;
 
     private boolean portrait() {
         return getHeight() > getWidth();
     }
 
-    /**
-     * The panel window at its place. Landscape: the whole height, at panelFrac across. Portrait: half the height,
-     * anywhere (also partly past the edges).
-     */
+    /** The panel window at its place: portrait half the height, landscape the whole height; anywhere. */
     private void placePanel() {
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
         LayoutParams lp = (LayoutParams) panelBox.getLayoutParams();
         boolean port = portrait();
-        int pw = Math.min(a.dp(330), w), ph = port ? h / 2 : LayoutParams.MATCH_PARENT;
+        int pw = Math.min(a.dp(330), w), ph = port ? h / 2 : h;
         if (lp.width != pw || lp.height != ph) {
             lp.width = pw;
             lp.height = ph;
             panelBox.setLayoutParams(lp);
         }
-        if (port) {
-            if (Float.isNaN(portX)) {  // the bottom right at first
-                portX = (w - pw) / (float) w;
-                portY = (h - ph) / (float) h;
-            }
-            panelBox.setX(keepX(portX * w, pw));
-            panelBox.setY(keepY(portY * h));
-        } else {
-            panelBox.setX(Math.max(0, Math.min(1, panelFrac)) * (w - pw));
-            panelBox.setY(0);
+        int k = port ? 2 : 0;
+        if (Float.isNaN(place[k])) {
+            place[k] = startLeft ? 0 : (w - pw) / (float) w;
+            place[k + 1] = (h - ph) / (float) h;
         }
+        panelBox.setX(keepX(place[k] * w, pw));
+        panelBox.setY(keepY(place[k + 1] * h));
     }
 
-    // portrait: a strip of the window stays on the screen, its title never goes above the top (something to take)
+    // a strip of the window stays on the screen, its title never goes above the top (something to take it by)
     private float keepX(float x, float pw) {
         float keep = a.dp(60f);
         return Math.max(keep - pw, Math.min(getWidth() - keep, x));
@@ -479,7 +474,7 @@ final class PadEditor extends FrameLayout {
         return Math.max(0, Math.min(getHeight() - a.dp(48f), y));
     }
 
-    /** Moves the panel window after the finger on its title: landscape across on a rail, portrait anywhere. */
+    /** Moves the panel window after the finger on its title, anywhere (past the edges too). */
     private boolean dragPanel(View v, MotionEvent e) {
         float w = getWidth(), h = getHeight(), pw = panelBox.getWidth();
         switch (e.getActionMasked()) {
@@ -490,18 +485,13 @@ final class PadEditor extends FrameLayout {
                 winY = panelBox.getY();
                 return true;
             case MotionEvent.ACTION_MOVE: {
+                float x = keepX(winX + e.getRawX() - grabX, pw), y = keepY(winY + e.getRawY() - grabY);
+                panelBox.setX(x);
+                panelBox.setY(y);
+                int k = portrait() ? 2 : 0;
+                place[k] = x / w;
+                place[k + 1] = y / h;
                 panelPlaced = true;
-                if (portrait()) {
-                    float x = keepX(winX + e.getRawX() - grabX, pw), y = keepY(winY + e.getRawY() - grabY);
-                    panelBox.setX(x);
-                    panelBox.setY(y);
-                    portX = x / w;
-                    portY = y / h;
-                } else {
-                    float x = Math.max(0, Math.min(w - pw, winX + e.getRawX() - grabX));
-                    panelBox.setX(x);
-                    panelFrac = w > pw ? x / (w - pw) : 0;
-                }
                 return true;
             }
             default:
@@ -642,7 +632,10 @@ final class PadEditor extends FrameLayout {
         head.addView(x, new LinearLayout.LayoutParams(a.dp(40), a.dp(40)));
         // the panel stays clear of the selected element: on the left if the element is on the right
         // the whole screen high, its rows scroll; until it is moved by hand, on the side away from the element
-        if (!panelPlaced) panelFrac = selected != null && element && selected.e.x > 0.55f ? 0f : 1f;
+        if (!panelPlaced) {  // not moved yet: on the side away from the chosen element
+            startLeft = selected != null && element && selected.e.x > 0.55f;
+            java.util.Arrays.fill(place, Float.NaN);
+        }
         placePanel();
         panelBox.setVisibility(VISIBLE);
     }
