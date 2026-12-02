@@ -69,6 +69,8 @@ final class PadEditor extends FrameLayout {
         info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
         top.addView(info);
         iconTool("▦", Tr.t("Сетка"), this::gridMenu);
+        iconTool("↶", Tr.t("Шаг назад"), this::undo);
+        iconTool("↷", Tr.t("Шаг вперёд"), this::redo);
         iconTool("＋", Tr.t("Элемент"), this::add);
         iconTool("⚙", Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
         iconTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
@@ -203,6 +205,7 @@ final class PadEditor extends FrameLayout {
         work = pads.profile.copy();
         pads.editing = true;
         pads.apply(work);
+        resetHistory();
         a.padsForEditor(true);
         select(null);
         closePanel();
@@ -218,6 +221,7 @@ final class PadEditor extends FrameLayout {
     }
 
     private void close() {
+        endMulti();
         panelPlaced = false;
         java.util.Arrays.fill(place, Float.NaN);
         gridPinned = false;
@@ -300,6 +304,7 @@ final class PadEditor extends FrameLayout {
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                if (moved && (dragged != null || nodeDrag != null)) edited();  // a move is a step of the history
                 dragged = null;
                 return true;
         }
@@ -347,6 +352,7 @@ final class PadEditor extends FrameLayout {
     }
 
     private void select(PadView v) {
+        if (!picking) endMulti();
         if (selected != null && selected != v) selected.setTest(false);
         if (selected != null) selected.showPanel = false;
         if (selected != null) {
@@ -368,6 +374,10 @@ final class PadEditor extends FrameLayout {
     }
 
     private void showInfo() {
+        if (picking || multi.size() >= 2) {
+            info.setText(work.name + " — " + Tr.t("выбрано: ") + multi.size());
+            return;
+        }
         if (selected == null) {
             info.setText(work.name + " — " + Tr.t("коснись элемента, чтобы выбрать; веди, чтобы двигать"));
             return;
@@ -384,7 +394,9 @@ final class PadEditor extends FrameLayout {
     }
 
     private void rebuild(PadProfile.Element keep) {
+        endMulti();
         pads.apply(work);
+        edited();
         selected = null;
         for (PadView v : pads.views) if (v.e == keep) select(v);
         if (keep == null) select(null);
@@ -484,18 +496,253 @@ final class PadEditor extends FrameLayout {
                 winX = panelBox.getX();
                 winY = panelBox.getY();
                 return true;
-            case MotionEvent.ACTION_MOVE: {
-                float x = keepX(winX + e.getRawX() - grabX, pw), y = keepY(winY + e.getRawY() - grabY);
-                panelBox.setX(x);
-                panelBox.setY(y);
-                int k = portrait() ? 2 : 0;
-                place[k] = x / w;
-                place[k + 1] = y / h;
-                panelPlaced = true;
+            case MotionEvent.ACTION_MOVE:
+                moveWindow(e.getRawX(), e.getRawY());
                 return true;
-            }
             default:
                 return true;
+        }
+    }
+
+    /** The window after a finger at (rawX, rawY) that took it at (grabX, grabY) when it was at (winX, winY). */
+    private void moveWindow(float rawX, float rawY) {
+        float w = getWidth(), h = getHeight(), pw = panelBox.getWidth();
+        float x = keepX(winX + rawX - grabX, pw), y = keepY(winY + rawY - grabY);
+        panelBox.setX(x);
+        panelBox.setY(y);
+        int k = portrait() ? 2 : 0;
+        place[k] = x / w;
+        place[k + 1] = y / h;
+        panelPlaced = true;
+    }
+
+    // ---- several elements at once: while ☑ is held, a second finger picks elements (or moves the window by its title);
+    //      let go with two or more picked, they share one look (reset to the kind's defaults first), set together
+
+    private final java.util.LinkedHashSet<PadView> multi = new java.util.LinkedHashSet<>();
+    private boolean picking;
+    private int pickPointer = -1, dragPointer = -1;
+    private TextView titleView;
+
+    private boolean pickTouch(View b, MotionEvent ev) {
+        int i = ev.getActionIndex(), id = ev.getPointerId(i);
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                endMulti();
+                picking = true;
+                pickPointer = id;
+                if (selected != null) multi.add(selected);
+                choiceLook((TextView) b, true);
+                toast(Tr.t("Держи ☑ и касайся других элементов"));
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                float rx = ev.getRawX(i), ry = ev.getRawY(i);
+                if (onTitle(rx, ry)) {  // the window moved by this finger
+                    dragPointer = id;
+                    grabX = rx;
+                    grabY = ry;
+                    winX = panelBox.getX();
+                    winY = panelBox.getY();
+                    return true;
+                }
+                PadView t = at(rx, ry);
+                if (t != null) togglePick(t);
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                int k = dragPointer >= 0 ? ev.findPointerIndex(dragPointer) : -1;
+                if (k >= 0) moveWindow(ev.getRawX(k), ev.getRawY(k));
+                return true;
+            }
+            case MotionEvent.ACTION_POINTER_UP:
+                if (id == dragPointer) dragPointer = -1;
+                else if (id == pickPointer) finishPick((TextView) b);
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                dragPointer = -1;
+                if (picking) finishPick((TextView) b);
+                return true;
+        }
+        return true;
+    }
+
+    private boolean onTitle(float rx, float ry) {
+        if (titleView == null || titleView.getParent() == null) return false;
+        int[] at = new int[2];
+        titleView.getLocationOnScreen(at);
+        return rx >= at[0] && rx < at[0] + titleView.getWidth() && ry >= at[1] && ry < at[1] + titleView.getHeight();
+    }
+
+    private void togglePick(PadView t) {
+        PadView first = multi.isEmpty() ? null : multi.iterator().next();
+        if (first != null && !first.e.type.equals(t.e.type)) {
+            toast(Tr.t("Только элементы одного вида: ") + typeName(first.e.type));
+            return;
+        }
+        if (multi.contains(t) && t != first) {
+            multi.remove(t);
+            t.marked = false;
+        } else {
+            multi.add(t);
+            t.marked = true;
+        }
+        t.invalidate();
+        showInfo();
+    }
+
+    private void finishPick(TextView b) {
+        picking = false;
+        pickPointer = -1;
+        if (multi.size() >= 2) startMulti();
+        else {
+            PadView one = multi.isEmpty() ? null : multi.iterator().next();
+            multi.clear();
+            if (one != null) select(one);
+        }
+        choiceLook(b, multi.size() >= 2);
+    }
+
+    /** The picked ones: their look reset to their kind's defaults and shared, size and visibility to 100 %. */
+    private void startMulti() {
+        PadView first = multi.iterator().next();
+        PadProfile.Look shared = PadProfile.Element.of(first.e.type).look;
+        for (PadView v : multi) {
+            v.e.look = shared;
+            v.e.scale = 1f;
+            v.e.opacity = 1f;
+            v.setAlpha(1f);
+            v.marked = true;
+            v.invalidate();
+        }
+        selected = first;
+        selNode = null;
+        changed(first.e);
+        showInfo();
+        openPanel();
+    }
+
+    /** Back to one element: each picked one gets its own copy of the shared look. */
+    private void endMulti() {
+        if (multi.size() >= 2) {
+            PadView first = multi.iterator().next();
+            for (PadView v : multi) {
+                if (v != first) v.e.look = copyLook(v.e.type, v.e.look);
+                v.marked = v == selected;
+                v.invalidate();
+            }
+        }
+        multi.clear();
+    }
+
+    private static PadProfile.Look copyLook(String type, PadProfile.Look l) {
+        try {
+            PadProfile.Element t = PadProfile.Element.of(type);
+            t.look = l;
+            return PadFormat.readElement(PadFormat.writeElement(t)).look;
+        } catch (org.json.JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The panel of the picked elements: "Общая" their size and visibility, "Слои" their shared look. */
+    private void multiPanel() {
+        PadProfile.Element e = selected.e;
+        startPanel(Tr.t("Выбрано: ") + multi.size(), true);
+        if (PadProfile.LOOKS.contains(e.type) && panelTab == 1) {
+            lookSection(e);
+            return;
+        }
+        note(Tr.t("Вид («Слои»), размер и видимость — общие для всех выбранных; клавиши, надписи и значки у каждого свои. "
+                + "Касание по одному элементу — снова по одному."));
+        header(Tr.t("Размер и видимость"));
+        slider(Tr.t("Общий размер, %"), 25, 300, Math.round(e.scale * 100), v -> {
+            for (PadView m : multi) m.e.scale = v / 100f;
+            changed(e);
+        });
+        slider(Tr.t("Общая видимость, %"), 10, 100, Math.round(e.opacity * 100), v -> {
+            for (PadView m : multi) {
+                m.e.opacity = v / 100f;
+                m.setAlpha(m.e.opacity);
+            }
+            edited();
+        });
+    }
+
+    // ---- the history (↶ ↷): the profile as its file after each step; a run of quick changes (a slider) is one step
+
+    private final java.util.ArrayDeque<String> undoStack = new java.util.ArrayDeque<>(), redoStack = new java.util.ArrayDeque<>();
+    private String committed;  // the state the history knows now
+    private final Runnable commit = () -> {
+        String now = stateNow();
+        if (now == null) return;
+        if (committed != null && !now.equals(committed)) {
+            undoStack.push(committed);
+            while (undoStack.size() > 60) undoStack.removeLast();
+            redoStack.clear();
+        }
+        committed = now;
+    };
+
+    private String stateNow() {
+        try {
+            return work.json();
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    private void resetHistory() {
+        removeCallbacks(commit);
+        undoStack.clear();
+        redoStack.clear();
+        committed = stateNow();
+    }
+
+    /** Something changed: a step of the history once the changes rest for 0.4 s. */
+    private void edited() {
+        removeCallbacks(commit);
+        postDelayed(commit, 400);
+    }
+
+    private void undo() {
+        removeCallbacks(commit);
+        commit.run();
+        if (undoStack.isEmpty()) {
+            toast(Tr.t("Назад некуда"));
+            return;
+        }
+        redoStack.push(committed);
+        restore(undoStack.pop());
+    }
+
+    private void redo() {
+        removeCallbacks(commit);
+        commit.run();
+        if (redoStack.isEmpty()) {
+            toast(Tr.t("Вперёд некуда"));
+            return;
+        }
+        undoStack.push(committed);
+        restore(redoStack.pop());
+    }
+
+    /** The profile as a step of the history had it (the chosen element is let go, the panel closes). */
+    private void restore(String state) {
+        try {
+            PadProfile p = PadProfile.parse(state);
+            p.file = work.file;
+            endMulti();
+            picking = false;
+            selected = null;
+            selNode = null;
+            work = p;
+            pads.apply(work);
+            committed = state;
+            closePanel();
+            showInfo();
+        } catch (Exception e) {
+            toast(Tr.t("Шаг не восстановлен: ") + e.getMessage());
         }
     }
 
@@ -552,6 +799,7 @@ final class PadEditor extends FrameLayout {
         t.setMinHeight(a.dp(40));
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setOnTouchListener(this::dragPanel);  // the title is the window's handle
+        titleView = t;
         boolean looks = element && selected != null && (PadProfile.LOOKS.contains(selected.e.type) || selNode != null);
         if (looks) {
             // the panel's tabs: "Общая" (what the button does, its text, icon, size) and "Слои" (its look)
@@ -569,7 +817,13 @@ final class PadEditor extends FrameLayout {
             }
             tabStrip.setVisibility(VISIBLE);
         }
-        if (element) {  // two switches: the grid shown, a black background instead of the game (pressed: on)
+        if (element) {  // ☑ held: pick several; then two switches: the grid shown, a black background (pressed: on)
+            TextView pick = chip("☑", () -> { });
+            pick.setOnClickListener(null);
+            pick.setOnTouchListener(this::pickTouch);
+            choiceLook(pick, picking || multi.size() >= 2);
+            pick.setContentDescription(Tr.t("Выбрать несколько (держать)"));
+            head.addView(pick, headTool());
             TextView grid = chip("▦", () -> { });
             grid.setOnClickListener(v -> {
                 gridPinned = !gridPinned;
@@ -644,6 +898,10 @@ final class PadEditor extends FrameLayout {
         if (selected == null) return;
         reopen = this::openPanel;
         PadProfile.Element e = selected.e;
+        if (multi.size() >= 2) {
+            multiPanel();
+            return;
+        }
         if (selNode != null) {
             nodePanel(e, selNode);
             return;
@@ -1070,6 +1328,7 @@ final class PadEditor extends FrameLayout {
     private void changed(PadProfile.Element e) {
         pads.place();
         for (PadView v : pads.views) v.invalidate();
+        edited();
     }
 
     private void redraw() {
@@ -1246,9 +1505,11 @@ final class PadEditor extends FrameLayout {
     /** The profile p in the editor (the current one's changes are dropped). */
     private void switchTo(PadProfile p) {
         PadControls.choose(a, p.file);
+        endMulti();
         original = p.copy();
         work = p.copy();
         pads.apply(work);
+        resetHistory();
         select(null);
         closePanel();
     }
