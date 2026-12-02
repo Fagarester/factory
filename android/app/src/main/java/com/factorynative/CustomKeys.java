@@ -14,7 +14,7 @@ import java.util.Set;
 import org.libsdl.app.SDLActivity;
 
 /**
- * The own controls ("Управление" → "Своё управление"): keys from a CustomLayout, each run by its Lua code
+ * The own controls ("Управление" → "Редактор с помощью кода"): keys from a CustomLayout, each run by its Lua code
  * (assets controls/api.lua = what scripts may call, controls/mech.lua = our mechanics in Lua). Touches go to Lua as
  * events; Lua answers through host(name, ...) (call below). A script error stops nothing else: what the scripts
  * hold is let go, the error goes to the editor's console and the key gets a red frame.

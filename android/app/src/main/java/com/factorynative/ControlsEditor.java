@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * The editor of the own controls (the pencil next to "Своё управление"), over the running game: the keys of a
+ * The editor of the own controls (the pencil next to "Редактор с помощью кода"), over the running game: the keys of a
  * working copy of the layout are moved with a finger, resized at the corner handle, added (from templates), copied,
  * deleted; each key's Lua code and the mechanics library are edited beside the game and applied at once ("Применить"
  * rebuilds the live keys from the working copy). "Проба" lets the touches through to the live keys; "Готово" saves

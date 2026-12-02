@@ -226,7 +226,7 @@ public class GameActivity extends SDLActivity {
     // ---- the keys only in a game: hidden in the menus (pausing does not hide them)
     private View keyColumn;  // the keys in use: the standard column, or the own keys' layer
     private View standardColumn;
-    CustomKeys customKeys;  // the own controls ("Управление" → "Своё управление"), null until switched on
+    CustomKeys customKeys;  // the own controls ("Управление" → "Редактор с помощью кода"), null until switched on
     ControlsEditor controlsEditor;
 
     PadControls pads;  // the profile controls ("Управление" → "Профили"), null until switched on
@@ -1431,6 +1431,13 @@ public class GameActivity extends SDLActivity {
     }
 
     /** A framed box for one kind of keys in the gear menu. */
+    private LinearLayout.LayoutParams boxLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(3), 0, dp(3));
+        return lp;
+    }
+
     private LinearLayout kindBox() {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
@@ -1591,7 +1598,7 @@ public class GameActivity extends SDLActivity {
         android.widget.RadioButton[] kinds = {stdKind, padKind, luaKind};
         stdKind.setText(Tr.t("Стандартные кнопки"));
         padKind.setText(Tr.t("Кастомное управление"));
-        luaKind.setText(Tr.t("Своё управление (Lua)"));
+        luaKind.setText(Tr.t("Редактор с помощью кода"));
         // the profile in use: a button of the menu's look (a plain line of text was hardly seen)
         TextView padName = new TextView(this);
         padName.setGravity(Gravity.CENTER);
@@ -1609,7 +1616,6 @@ public class GameActivity extends SDLActivity {
         showPadName.run();
         padName.setOnClickListener(v -> choosePadProfile(showPadName));
         int kindNow = controlsKind();
-        Runnable[] afterKind = {null};  // the boxes' tones (set below)
         for (int i = 0; i < kinds.length; i++) {
             final int k = i;
             kinds[i].setTextSize(15);
@@ -1620,13 +1626,33 @@ public class GameActivity extends SDLActivity {
                 prefs.edit().putInt("controlsKind", k).putBoolean("customControls", k == KIND_LUA).apply();
                 useControlsKind(k);
                 showPadName.run();
-                if (afterKind[0] != null) afterKind[0].run();
             });
         }
-        // each kind in a framed box; the chosen one in another tone
-        LinearLayout stdBox = kindBox(), padBox = kindBox(), luaBox = kindBox();
+        // framed boxes: the standard keys and the own Lua keys (both of the keys' column) in one, first;
+        // the custom profiles in another
+        LinearLayout stdBox = kindBox(), padBox = kindBox(), luaBox = stdBox;
         stdBox.addView(stdKind);
         stdBox.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
+        // the tutorial of the standard keys, under them: a small button of the menu's look
+        TextView learn = new TextView(this);
+        learn.setText(Tr.t("Начать обучение управлению"));
+        learn.setGravity(Gravity.CENTER);
+        PadLook.button(this, learn);
+        learn.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        learn.setTextSize(13);
+        learn.setPadding(dp(12), 0, dp(12), 0);
+        learn.setOnClickListener(v -> {
+            if (keyColumn != standardColumn) {
+                android.widget.Toast.makeText(this, Tr.t("Обучение показывает стандартные кнопки: выбери «Стандартные кнопки»"),
+                        android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            showMenu(false);
+            startTutorial();
+        });
+        LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30));
+        learnLp.setMargins(dp(32), 0, 0, dp(6));
+        stdBox.addView(learn, learnLp);
         padBox.addView(kindRow(padKind, padName, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();
@@ -1641,48 +1667,46 @@ public class GameActivity extends SDLActivity {
                 ? Tr.t("Свои кнопки: карандаш — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. "
                         + "За основу взяты наши кнопки и их механики.")
                 : Tr.t("Недоступно: в этой сборке нет Lua (libfnlua.so).")));
-        LinearLayout[] boxes = {stdBox, padBox, luaBox};
-        Runnable paintKinds = () -> {
-            for (int i = 0; i < boxes.length; i++) boxes[i].setBackground(PadLook.choiceBox(this, kinds[i].isChecked()));
-        };
-        for (LinearLayout b : boxes) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, dp(3), 0, dp(3));
-            controls.addView(b, lp);
+        for (LinearLayout b : new LinearLayout[] {stdBox, padBox}) {
+            b.setBackground(PadLook.choiceBox(this, false));
+            controls.addView(b, boxLp());
         }
-        paintKinds.run();
-        for (int i = 0; i < kinds.length; i++) {
-            final int k = i;
-            boxes[i].setOnClickListener(v -> {  // a tap anywhere in the box chooses the kind
-                if (kinds[k].isEnabled()) kinds[k].setChecked(true);
-            });
-        }
-        afterKind[0] = paintKinds;
+        padBox.setOnClickListener(v -> padKind.setChecked(true));  // a tap anywhere in its box chooses it
         dimOff(CustomKeys.available(), luaKind);
         luaKind.setEnabled(CustomKeys.available());
-        android.widget.RadioGroup mode = new android.widget.RadioGroup(this);
-        mode.setOrientation(LinearLayout.VERTICAL);
+        // touch and cursor in one box, the gamepad in another (radios in boxes: no RadioGroup, one chosen by hand)
+        LinearLayout touchBox = kindBox(), padModeBox = kindBox();
         android.widget.RadioButton touchBtn = new android.widget.RadioButton(this), cursorBtn = new android.widget.RadioButton(this),
                 padBtn = new android.widget.RadioButton(this);
         touchBtn.setText(Tr.t("Тач"));
         cursorBtn.setText(Tr.t("Курсор"));
         padBtn.setText(Tr.t("Геймпад"));
-        for (android.widget.RadioButton rb : new android.widget.RadioButton[] {touchBtn, cursorBtn, padBtn}) {
+        android.widget.RadioButton[] modes = {touchBtn, cursorBtn, padBtn};
+        for (android.widget.RadioButton rb : modes) {
             rb.setTextSize(15);
-            rb.setId(View.generateViewId());
-            mode.addView(rb);
-            if (rb == touchBtn) mode.addView(menuNote(Tr.t("Касание экрана — клик в этом месте.")));
-            if (rb == cursorBtn) mode.addView(menuNote(Tr.t("Экран как тачпад: палец двигает курсор, касание — клик, касание и сразу ведение — перетаскивание.")));
+            (rb == padBtn ? padModeBox : touchBox).addView(rb);
+            if (rb == touchBtn) touchBox.addView(menuNote(Tr.t("Касание экрана — клик в этом месте.")));
+            if (rb == cursorBtn) touchBox.addView(menuNote(Tr.t("Экран как тачпад: палец двигает курсор, касание — клик, касание и сразу ведение — перетаскивание.")));
         }
-        mode.addView(menuNote(Tr.t("Экранный геймпад вместо клавиш: игра включает своё управление для геймпада.")));
+        padModeBox.addView(menuNote(Tr.t("Экранный геймпад вместо клавиш: игра включает своё управление для геймпада.")));
         int controlMode = controlMode(prefs);
         chosenMode = controlMode;
         cursorMode = controlMode == 1 && !physicalPad;
         gamepadMode = controlMode == 2;
         (controlMode == 2 ? padBtn : controlMode == 1 ? cursorBtn : touchBtn).setChecked(true);
-        mode.setOnCheckedChangeListener((g, id) -> setControlMode(id == padBtn.getId() ? 2 : id == cursorBtn.getId() ? 1 : 0));
-        controls.addView(mode);
+        for (int i = 0; i < modes.length; i++) {
+            final int m = i;
+            modes[i].setOnCheckedChangeListener((b, checked) -> {
+                if (!checked) return;
+                for (android.widget.RadioButton o : modes) if (o != b) o.setChecked(false);
+                setControlMode(m);
+            });
+        }
+        padModeBox.setOnClickListener(v -> padBtn.setChecked(true));
+        for (LinearLayout b : new LinearLayout[] {touchBox, padModeBox}) {
+            b.setBackground(PadLook.choiceBox(this, false));
+            controls.addView(b, boxLp());
+        }
 
         // see-through buttons: the keys, the stick and the on-screen gamepad; off by default, 20..90 % opacity
         android.widget.CheckBox seeThrough = new android.widget.CheckBox(this);
@@ -1795,17 +1819,6 @@ public class GameActivity extends SDLActivity {
         controls.addView(ownKb, okp);
         controls.addView(menuNote(Tr.t("Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.")));
 
-        android.widget.Button learn = menuButton(Tr.t("Начать обучение управлению"));
-        learn.setOnClickListener(v -> {
-            if (keyColumn != standardColumn) {
-                android.widget.Toast.makeText(this, Tr.t("Обучение показывает стандартные кнопки: выбери «Стандартные кнопки»"),
-                        android.widget.Toast.LENGTH_LONG).show();
-                return;
-            }
-            showMenu(false);
-            startTutorial();
-        });
-        controls.addView(learn, fullWidth(dp(12)));
 
         // the game's rumble (game events; strength: the game's controller settings): with a gamepad, with the keys
         android.widget.CheckBox rumble = new android.widget.CheckBox(this), rumbleKeys = new android.widget.CheckBox(this);

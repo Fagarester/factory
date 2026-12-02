@@ -1,6 +1,6 @@
 # Own controls (своё управление)
 
-Gear menu → "Управление" → "Своё управление" (check box) and ✎ (the editor). Off: the standard key column of
+Gear menu → "Управление" → "Редактор с помощью кода" (radio in the box of the standard keys) and ✎ (the editor). Off: the standard key column of
 GameActivity, unchanged. On: the keys of a layout, each run by its Lua code. Since 0.209.
 
 ## Parts
