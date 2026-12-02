@@ -722,6 +722,10 @@ final class PadEditor extends FrameLayout {
                 f.iconTint = v / 100f;
                 changed(f);
             });
+            slider(Tr.t("Пикселизация, % (0 — нет)"), 0, 100, Math.round(f.iconPixel * 100), v -> {
+                f.iconPixel = v / 100f;
+                changed(f);
+            });
         }
         slider(Tr.t("Размер значка, %"), 30, 200, Math.round(f.iconScale * 100), v -> {
             f.iconScale = v / 100f;

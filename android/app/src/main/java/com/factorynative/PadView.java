@@ -1662,10 +1662,18 @@ final class PadView extends View {
             else if (own == null && st.iconGray) p.setColorFilter(gray());
             else if (tintIt) p.setColorFilter(tint(ink));
             r.set(cx - hw, cy - hh, cx + hw, cy + hh);
+            // pixelation: the picture of few blocks, drawn without smoothing (the filter works on it as on the picture)
+            float px = Math.max(0, Math.min(1, fc.iconPixel));
+            int blocks = px > 0 ? Math.max(3, Math.round(48 * (1 - 0.94f * px))) : 0;
+            if (blocks > 0) {
+                b = c.icons.pixelated(b, blocks);
+                p.setFilterBitmap(false);
+            }
             float mixK = Math.max(0, Math.min(1, fc.iconTint));
             if (tintIt && mixK < 1f) {  // part way: the original picture under, the tinted one over it at the strength
                 android.graphics.ColorFilter f = p.getColorFilter();
                 Bitmap orig = c.icons.raw(id);
+                if (orig != null && blocks > 0) orig = c.icons.pixelated(orig, blocks);
                 p.setColorFilter(null);
                 p.setAlpha(ink >>> 24);
                 if (orig != null) cv.drawBitmap(orig, null, r, p);
@@ -1675,6 +1683,7 @@ final class PadView extends View {
             cv.drawBitmap(b, null, r, p);
             p.setColorFilter(null);
             p.setAlpha(255);
+            p.setFilterBitmap(true);
             return;
         }
         if (text == null || text.isEmpty()) return;

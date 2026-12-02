@@ -104,6 +104,20 @@ final class PadIcons {
         return b;
     }
 
+    private final java.util.HashMap<Long, Bitmap> pixels = new java.util.HashMap<>();
+
+    /** The picture made of n blocks across (kept per picture and n); drawn without smoothing it stays blocky. */
+    Bitmap pixelated(Bitmap src, int n) {
+        long key = ((long) System.identityHashCode(src) << 8) | (n & 0xFF);
+        Bitmap b = pixels.get(key);
+        if (b != null) return b;
+        int w = Math.max(1, n), h = Math.max(1, Math.round(n * (float) src.getHeight() / Math.max(1, src.getWidth())));
+        b = Bitmap.createScaledBitmap(src, w, h, true);  // each block the mean of its pixels
+        if (pixels.size() > 256) pixels.clear();
+        pixels.put(key, b);
+        return b;
+    }
+
     /** A known id: a sign, a picture that loads. */
     boolean has(int id) {
         return isSign(id) || get(id) != null;

@@ -146,11 +146,12 @@ public class PadTest {
         lb.iconId = 102;
         lb.iconScale = 1.3f;
         lb.iconTint = 0.4f;
+        lb.iconPixel = 0.6f;
         lb.style.iconFilter = true;
         lb.style.contentColor = 0x123456;
         lb.style.contentAlpha = 0.5f;
         PadProfile.Element lb2 = trip(lb);
-        check(lb2.text.equals("🗺") && lb2.iconId == 102 && lb2.iconScale == 1.3f && lb2.iconTint == 0.4f
+        check(lb2.text.equals("🗺") && lb2.iconId == 102 && lb2.iconScale == 1.3f && lb2.iconTint == 0.4f && lb2.iconPixel == 0.6f
                 && Boolean.TRUE.equals(lb2.style.iconFilter) && lb2.style.contentColor == 0x123456
                 && Math.abs(lb2.style.contentAlpha - 0.5f) < 0.003, "label round trip");
         // a button's keys: no padding in the file, four places in the app

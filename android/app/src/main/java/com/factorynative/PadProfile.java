@@ -319,6 +319,7 @@ final class PadProfile {
         String[] bindings = {PadBinding.NONE, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
         float x = 0.5f, y = 0.5f, scale = 1f, opacity = 1f, iconScale = 1f;
         float iconTint = 1f;  // with the icon filter on: 0 the original picture … 1 all in the text colour
+        float iconPixel;  // pixelation of the icon: 0 none … 1 coarse blocks (with the filter or without)
         boolean toggle, mouseMoveMode;
         int iconId;
         Style style = new Style();
