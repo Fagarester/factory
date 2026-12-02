@@ -126,6 +126,20 @@ final class PadEditor extends FrameLayout {
         rail.setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
         rail.setVisibility(GONE);
         rail.setClickable(true);  // a touch between its tools is not a tap on the empty screen
+        // ☑ held: pick several; ▦ the grid shown, ■ a black background (switches: pressed while on)
+        pickBtn = railTool("☑", Tr.t("Выбрать несколько (держать)"), () -> { });
+        pickBtn.setOnClickListener(null);
+        pickBtn.setOnTouchListener(this::pickTouch);
+        gridBtn = railTool("▦", Tr.t("Показать сетку"), () -> {
+            gridPinned = !gridPinned;
+            choiceLook(gridBtn, gridPinned);
+            invalidate();
+        });
+        darkBtn = railTool("■", Tr.t("Чёрный фон"), () -> {
+            blackBg = !blackBg;
+            choiceLook(darkBtn, blackBg);
+            pads.backdrop(blackBg);
+        });
         railTool("↶", Tr.t("Шаг назад"), this::undo);
         railTool("↷", Tr.t("Шаг вперёд"), this::redo);
         TextView bin = binChip(() -> { if (needSelected()) delete(); });
@@ -133,7 +147,7 @@ final class PadEditor extends FrameLayout {
         rail.addView(bin, railSize());
         railTool("＋", Tr.t("Элемент"), this::add);
         railTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
-        railTool("▦", Tr.t("Сетка"), this::gridMenu);
+        railTool("⊞", Tr.t("Плотность сетки"), this::gridMenu);
         addView(rail, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         // each frame the rail follows the panel: its place, shown and hidden with it
         getViewTreeObserver().addOnPreDrawListener(() -> {
@@ -580,7 +594,7 @@ final class PadEditor extends FrameLayout {
                 pickY = ev.getRawY();
                 pickSlides = false;
                 if (selected != null) multi.add(selected);
-                choiceLook((TextView) b, true);
+                choiceLook(pickBtn, true);
                 toast(Tr.t("Держи ☑ и касайся других элементов"));
                 return true;
             case MotionEvent.ACTION_POINTER_DOWN: {
@@ -664,7 +678,7 @@ final class PadEditor extends FrameLayout {
             multi.clear();
             if (one != null) select(one);
         }
-        choiceLook(b, multi.size() >= 2);
+        choiceLook(pickBtn, multi.size() >= 2);
     }
 
     /** The picked ones: their look reset to their kind's defaults and shared, size and visibility to 100 %. */
@@ -817,11 +831,6 @@ final class PadEditor extends FrameLayout {
     }
     private boolean gridPinned, blackBg;  // the panel head's switches: the grid shown, a black background
 
-    private LinearLayout.LayoutParams headTool() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(a.dp(40), a.dp(36));
-        lp.setMargins(a.dp(2), 0, a.dp(2), 0);
-        return lp;
-    }
     private int panelTab;  // a button's panel: 0 "Общая", 1 "Слои"
     private PadView testView;
     private final Runnable testUp = () -> {
@@ -880,32 +889,6 @@ final class PadEditor extends FrameLayout {
                 tabStrip.addView(c, tp);
             }
             tabStrip.setVisibility(VISIBLE);
-        }
-        if (element) {  // ☑ held: pick several; then two switches: the grid shown, a black background (pressed: on)
-            TextView pick = chip("☑", () -> { });
-            pick.setOnClickListener(null);
-            pick.setOnTouchListener(this::pickTouch);
-            choiceLook(pick, picking || multi.size() >= 2);
-            pick.setContentDescription(Tr.t("Выбрать несколько (держать)"));
-            head.addView(pick, headTool());
-            TextView grid = chip("▦", () -> { });
-            grid.setOnClickListener(v -> {
-                gridPinned = !gridPinned;
-                choiceLook((TextView) v, gridPinned);
-                invalidate();
-            });
-            choiceLook(grid, gridPinned);
-            grid.setContentDescription(Tr.t("Сетка"));
-            head.addView(grid, headTool());
-            TextView dark = chip("■", () -> { });
-            dark.setOnClickListener(v -> {
-                blackBg = !blackBg;
-                choiceLook((TextView) v, blackBg);
-                pads.backdrop(blackBg);
-            });
-            choiceLook(dark, blackBg);
-            dark.setContentDescription(Tr.t("Чёрный фон"));
-            head.addView(dark, headTool());
         }
         if (looks) {
             TextView test = chip(Tr.t("Тест"), () -> { });
@@ -1986,11 +1969,14 @@ final class PadEditor extends FrameLayout {
     /** A tool shown as a sign; its name for the screen reader and as a hint on a long press. */
     private LinearLayout rail;
 
-    private void railTool(String sign, String name, Runnable r) {
+    private TextView pickBtn, gridBtn, darkBtn;
+
+    private TextView railTool(String sign, String name, Runnable r) {
         TextView t = chip(sign, r);
         t.setTextSize(18);
         railHint(t, name);
         rail.addView(t, railSize());
+        return t;
     }
 
     private void railHint(TextView t, String name) {
@@ -2001,8 +1987,9 @@ final class PadEditor extends FrameLayout {
         });
     }
 
+    /** The rail's tools share its height evenly (the rail is as high as the panel). */
     private LinearLayout.LayoutParams railSize() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(a.dp(42), a.dp(40));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(a.dp(42), 0, 1f);
         lp.setMargins(0, a.dp(2), 0, a.dp(2));
         return lp;
     }
@@ -2022,12 +2009,20 @@ final class PadEditor extends FrameLayout {
                         ((TextView) c).setText(t);
                     }
                 }
+                choiceLook(pickBtn, picking || multi.size() >= 2);  // the switches show whether they are on
+                choiceLook(gridBtn, gridPinned);
+                choiceLook(darkBtn, blackBg);
             }
         }
         if (vis == GONE) return;
+        LayoutParams rp = (LayoutParams) rail.getLayoutParams();
+        if (rp.height != panelBox.getHeight() && panelBox.getHeight() > 0) {  // as high as the panel, its tools spread
+            rp.height = panelBox.getHeight();
+            rail.setLayoutParams(rp);
+        }
         float rw = rail.getWidth(), x = panelBox.getX() - rw;
         if (x < 0) x = panelBox.getX() + panelBox.getWidth();  // no room on the left: on the right
-        float y = panelBox.getY() + a.dp(48);  // below the panel's head
+        float y = panelBox.getY();
         if (rail.getX() != x) rail.setX(x);
         if (rail.getY() != y) rail.setY(y);
     }
