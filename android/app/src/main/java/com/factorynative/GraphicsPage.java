@@ -203,6 +203,10 @@ final class GraphicsPage {
         if (ti != null) trash.setImageBitmap(ti);
         else trash.setImageResource(android.R.drawable.ic_menu_delete);
         trash.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        // a button as the editors' pencils: the game's button (or the theme's key), 40 x 32
+        trash.setTag("tab");
+        trash.setBackground(a.skinned() ? a.skin.button() : a.background(a.style, false, false, false));
+        trash.setPadding(a.dp(6), a.dp(4), a.dp(6), a.dp(4));
         trash.setContentDescription(Tr.t("Сбросить кэш атласов"));
         trash.setOnClickListener(v -> {
             File f = a.gameDir() != null ? new File(a.gameDir(), "atlas-cache.dat") : null;
@@ -222,8 +226,9 @@ final class GraphicsPage {
         cacheRow.setGravity(Gravity.CENTER_VERTICAL);
         cacheRow.setPadding(0, a.dp(8), 0, 0);
         cacheRow.addView(cache, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        int side = a.dp(44);
-        cacheRow.addView(trash, new LinearLayout.LayoutParams(side, side));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(a.dp(40), a.dp(32));
+        tl.setMargins(a.dp(6), a.dp(2), 0, a.dp(2));
+        cacheRow.addView(trash, tl);
         g.addView(cacheRow);
         g.addView(restart, a.fullWidth(a.dp(10)));  // at the very bottom
     }
