@@ -17,7 +17,7 @@ import android.widget.TextView;
 import java.util.List;
 
 /**
- * The editor of the profile controls (the pencil next to "Профили элементов"), over the running game: the profile's
+ * The editor of the profile controls (the pencil next to "Кастомное управление"), over the running game: the profile's
  * elements (the live PadViews, inactive while editing) are moved with a finger; "Настроить" opens the element's
  * panel (type, shape, bindings, text, icon, size, the type's own settings), "Стиль" the look of all elements or of
  * the selected one; profiles are chosen, made, copied, renamed and deleted here. "Готово" writes the profile file,

@@ -1439,17 +1439,22 @@ public class GameActivity extends SDLActivity {
     }
 
     /** A radio button of a controls kind with the pencil of its editor on the right: a button with a drawn pencil. */
-    private LinearLayout kindRow(android.widget.RadioButton rb, String pencilName, Runnable pencilClick) {
+    private LinearLayout kindRow(android.widget.RadioButton rb, View beside, String pencilName, Runnable pencilClick) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(rb, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (beside != null) {  // left of the pencil (the profile in use), as high as it
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
+            bp.setMargins(dp(4), dp(2), 0, dp(2));
+            row.addView(beside, bp);
+        }
         TextView pencil = new TextView(this);
         pencil.setTag("tab");  // the menu's theming leaves its look be
         boolean game = skinned();
         pencil.setBackground(game ? skin.button() : background(style, false, false, false));
         android.graphics.drawable.Drawable pd = PadLook.pencil(game ? 0xFF000000 : style.text);
-        pd.setBounds(0, 0, dp(22), dp(22));
+        pd.setBounds(0, 0, dp(20), dp(20));
         android.text.SpannableString sp = new android.text.SpannableString(" ");
         sp.setSpan(new android.text.style.ImageSpan(pd, android.text.style.DynamicDrawableSpan.ALIGN_CENTER), 0, 1, 0);
         pencil.setText(sp);
@@ -1458,8 +1463,8 @@ public class GameActivity extends SDLActivity {
         pencil.setOnClickListener(v -> {
             if (rb.isEnabled()) pencilClick.run();
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(40));
-        lp.setMargins(dp(4), dp(2), 0, dp(2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(32));  // as high as the profile button
+        lp.setMargins(dp(6), dp(2), 0, dp(2));
         row.addView(pencil, lp);
         return row;
     }
@@ -1585,13 +1590,12 @@ public class GameActivity extends SDLActivity {
                 luaKind = new android.widget.RadioButton(this);
         android.widget.RadioButton[] kinds = {stdKind, padKind, luaKind};
         stdKind.setText(Tr.t("Стандартные кнопки"));
-        padKind.setText(Tr.t("Профили элементов"));
+        padKind.setText(Tr.t("Кастомное управление"));
         luaKind.setText(Tr.t("Своё управление (Lua)"));
         // the profile in use: a button of the menu's look (a plain line of text was hardly seen)
         TextView padName = new TextView(this);
         padName.setGravity(Gravity.CENTER);
-        padName.setMinHeight(dp(32));
-        padName.setMinimumHeight(dp(32));
+        padName.setMaxWidth(dp(200));  // a long name ends in … (the radio's label keeps its room)
         Runnable showPadName = () -> {
             padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name
                     : PadControls.chosen(this).replace(PadProfile.EXT, "")) + "  ▾");
@@ -1599,7 +1603,8 @@ public class GameActivity extends SDLActivity {
             // as wide as its text (the look's shrinking needs a set width: off), a small button
             padName.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
             padName.setTextSize(14);
-            padName.setPadding(dp(12), dp(4), dp(12), dp(4));
+            padName.setPadding(dp(12), 0, dp(12), 0);
+            padName.setEllipsize(android.text.TextUtils.TruncateAt.END);
         };
         showPadName.run();
         padName.setOnClickListener(v -> choosePadProfile(showPadName));
@@ -1622,17 +1627,13 @@ public class GameActivity extends SDLActivity {
         LinearLayout stdBox = kindBox(), padBox = kindBox(), luaBox = kindBox();
         stdBox.addView(stdKind);
         stdBox.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
-        padBox.addView(kindRow(padKind, Tr.t("Редактор профилей"), () -> {
+        padBox.addView(kindRow(padKind, padName, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();
         }));
-        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        nameLp.setMargins(dp(32), dp(2), dp(8), dp(6));
-        padBox.addView(padName, nameLp);
         padBox.addView(menuNote(Tr.t("Раскладки из элементов: кнопки, стик, колесо, радиальное меню, шторка, своё меню. "
                 + "Несколько профилей; карандаш — расставить и настроить.")));
-        luaBox.addView(kindRow(luaKind, Tr.t("Редактор управления"), () -> {
+        luaBox.addView(kindRow(luaKind, null, Tr.t("Редактор управления"), () -> {
             luaKind.setChecked(true);
             openControlsEditor();
         }));

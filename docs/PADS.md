@@ -1,6 +1,6 @@
 # Profile controls (профили элементов)
 
-Gear menu → "Управление" → "Профили элементов" (one of three kinds: standard keys, profiles, own Lua keys; pref
+Gear menu → "Управление" → "Кастомное управление" (one of three kinds: standard keys, profiles, own Lua keys; pref
 `controlsKind` 0/1/2 in prefs "game", before 0.216 only `customControls`). ✎ opens the editor over the game; the line
 "Профиль: … ▾" picks the profile in use (pref `padProfile` = file name). Since 0.216; drawer and own menu since 0.217.
 
