@@ -70,18 +70,10 @@ final class PadEditor extends FrameLayout {
         info.setShadowLayer(a.dp(2f), 0, a.dp(1f), 0xFF000000);
         info.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(2));
         top.addView(info);
-        iconTool("▦", Tr.t("Сетка"), this::gridMenu);
+        // the grid, copy and delete are in the rail at the panel (an element is chosen there)
         iconTool("↶", Tr.t("Шаг назад"), this::undo);
         iconTool("↷", Tr.t("Шаг вперёд"), this::redo);
         iconTool("＋", Tr.t("Элемент"), this::add);
-        iconTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
-        TextView del = binChip(() -> { if (needSelected()) delete(); });
-        del.setMinWidth(a.dp(44));
-        del.setOnLongClickListener(v -> {
-            toast(Tr.t("Удалить"));
-            return true;
-        });
-        bar.addView(del, toolSize());
         tool(Tr.t("Профиль ▾"), this::profileMenu);
         tool("⇅", () -> {
             barBottom = !barBottom;
