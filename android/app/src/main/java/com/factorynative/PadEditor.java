@@ -264,9 +264,15 @@ final class PadEditor extends FrameLayout {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 nodeDrag = null;
-                if (nodeAt(e.getRawX(), e.getRawY())) return true;  // a button of an own menu: chosen, moved after
+                if (nodeAt(e.getRawX(), e.getRawY())) {  // a button of an own menu: chosen (its panel at once), moved after
+                    if (panelBox.getVisibility() != VISIBLE) openPanel();
+                    return true;
+                }
                 dragged = at(e.getRawX(), e.getRawY());
                 select(dragged);
+                // an element: its panel at once; the empty screen: the panel closes (the tool bar comes back)
+                if (dragged != null && panelBox.getVisibility() != VISIBLE) openPanel();
+                if (dragged == null) closePanel();
                 if (dragged != null) {
                     downX = e.getRawX();
                     downY = e.getRawY();
@@ -282,6 +288,7 @@ final class PadEditor extends FrameLayout {
                     float ddx = (e.getRawX() - downX) / k, ddy = (e.getRawY() - downY) / k;
                     if (!moved && Math.abs(ddx) + Math.abs(ddy) < 0.5f) return true;
                     moved = true;
+                    hideForDrag();
                     nodeDrag.dx = Math.round((startX + ddx) * 2) / 2f;
                     nodeDrag.dy = Math.round((startY + ddy) * 2) / 2f;
                     selected.invalidate();
@@ -293,6 +300,7 @@ final class PadEditor extends FrameLayout {
                 float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                 if (!moved && Math.abs(dx) + Math.abs(dy) < a.dp(4)) return true;
                 moved = true;
+                hideForDrag();
                 float cx = startX * w + dx, cy = startY * h + dy;
                 if (step > 0) {  // on the grid
                     cx = Math.round(cx / step) * step;
@@ -308,9 +316,22 @@ final class PadEditor extends FrameLayout {
             case MotionEvent.ACTION_CANCEL:
                 if (moved && (dragged != null || nodeDrag != null)) edited();  // a move is a step of the history
                 dragged = null;
+                if (hiddenForDrag) {  // let go: the panel shows again
+                    hiddenForDrag = false;
+                    panelBox.setVisibility(VISIBLE);
+                }
                 return true;
         }
         return true;
+    }
+
+    private boolean hiddenForDrag;
+
+    /** While an element is moved its panel is out of the way (not closed: it shows again when the finger lets go). */
+    private void hideForDrag() {
+        if (hiddenForDrag || panelBox.getVisibility() != VISIBLE) return;
+        hiddenForDrag = true;
+        panelBox.setVisibility(INVISIBLE);
     }
 
     /** The topmost element under the raw screen point (its whole box: also the transparent part of a round one). */
