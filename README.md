@@ -19,7 +19,9 @@ Written by Claude (Anthropic's AI) under Fagarester's direction.
   ETC2 transcoding and cache on GPUs without BC), upscaling (Snapdragon GSR, changeable while playing), Adreno
   workarounds; the native Vulkan renderer (`fnsdl/vk`, `fnsdl/nvk`, see `NVK.md`).
 - `common/` — the log categories shared by the loader and libfnsdl (`FN_LOG`, `docs/LOGS.md`).
-- `fnxz/` — native `.tar.xz` decoding (liblzma) for unpacking the game archive.
+- `fnxz/` — native `.xz` decoding of the game archive: `fnxz/fnxz.c` on liblzma (several threads for an archive of
+  many blocks, concatenated streams), with its Java side `NativeXz.java`; written for FNative from liblzma's API
+  headers and its example `02_decompress.c` (since 0.255; tests: `tests/xz/run.sh`).
 - `android/` — the app: first start (find the game, choose folder / archive / demo), test screen (hold the app icon →
   "Тесты": logs, benchmark, lab run; see `docs/LOGS.md`), settings in the game's gear menu, on-screen controls (stick, multi-function keys, themes, tutorial), quick bar panel, mouse support,
   the gear menu (graphics, performance, HUD with ping), moving the game between shared and internal storage, and
