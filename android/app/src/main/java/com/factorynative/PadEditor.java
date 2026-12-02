@@ -1536,26 +1536,33 @@ final class PadEditor extends FrameLayout {
         list.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
         String root = dl.getParentFile() != null ? dl.getParentFile().getPath() + "/" : "";
         for (java.io.File f : files) {
-            String name;
-            try {
-                name = PadProfile.parse(PadProfile.read(f)).name;
-            } catch (Exception broken) {
-                name = f.getName() + " — " + Tr.t("не профиль FNative");
-            }
-            String path = f.getPath().startsWith(root) ? f.getPath().substring(root.length()) : f.getPath();
-            android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder(name + "\n" + path);
-            t.setSpan(new android.text.style.RelativeSizeSpan(0.8f), name.length() + 1, t.length(), 0);
-            t.setSpan(new android.text.style.ForegroundColorSpan(0xFF8A8A8A), name.length() + 1, t.length(), 0);
-            TextView row = new TextView(a);
-            row.setTextSize(14);
-            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            // the file's whole name up to ".fnp" (two exports of one profile differ only there), under it the folder
+            String n = f.getName(), dir = f.getParent() != null ? f.getParent() + "/" : "";
+            String name = n.substring(0, n.length() - PadProfile.EXT.length());
+            String path = dir.startsWith(root) ? dir.substring(root.length()) : dir;
+            LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setTag("tab");
+            row.setBackground(a.skinned() ? a.skin.button() : a.background(a.style, false, false, false));
             row.setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6));
-            PadLook.choice(a, row, false);
-            // after the look (it makes button labels one line, shrinking): two lines, their own sizes
-            row.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
-            row.setMaxLines(3);
-            row.setTextSize(14);
-            row.setText(t);
+            row.setClickable(true);
+            TextView top = new TextView(a), under = new TextView(a);
+            top.setText(name);
+            top.setTextSize(15);
+            under.setText(path);
+            under.setTextSize(12);
+            for (TextView t : new TextView[] {top, under}) {
+                t.setTag("tab");
+                if (a.skinned()) {
+                    t.setTypeface(t == top ? a.skin.semibold : a.skin.regular);
+                    t.setTextColor(t == top ? 0xFF000000 : 0xFF3C3C3C);
+                    t.setShadowLayer(0, 0, 0, 0);
+                } else {
+                    a.styleText(t, a.style, a.style.text, true);
+                    if (t == under) t.setAlpha(0.75f);
+                }
+                row.addView(t);
+            }
             row.setOnClickListener(v -> {
                 w.dismiss();
                 try {
@@ -1572,7 +1579,8 @@ final class PadEditor extends FrameLayout {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, a.dp(2), 0, a.dp(2));
-            row.setMinHeight(a.dp(48));
+            row.setMinimumHeight(a.dp(48));
+            row.setGravity(Gravity.CENTER_VERTICAL);
             list.addView(row, lp);
         }
         box.addView(list);
