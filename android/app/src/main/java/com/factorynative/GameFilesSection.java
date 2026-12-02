@@ -28,7 +28,7 @@ final class GameFilesSection {
     View textureCompressionSection() {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, a.dp(16), 0, 0);
+        box.setPadding(0, a.dp(4), 0, 0);  // in a framed box (the gear menu)
         TextView head = new TextView(a);
         head.setText(Tr.t("Сжатие текстур игры"));
         head.setTextSize(15);
@@ -119,7 +119,7 @@ final class GameFilesSection {
     View gameLocationSection() {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, a.dp(16), 0, 0);
+        box.setPadding(0, a.dp(4), 0, 0);  // in a framed box (the gear menu)
         TextView head = new TextView(a);
         head.setText(Tr.t("Расположение игры"));
         head.setTextSize(15);

@@ -1937,11 +1937,14 @@ public class GameActivity extends SDLActivity {
             @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
         });
+        // the FPS and UPS limits in a framed box
+        LinearLayout limits = kindBox();
+        limits.setBackground(PadLook.choiceBox(this, false));
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        fl.topMargin = dp(12);
-        perf.addView(fpsText, fl);
-        perf.addView(fpsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        perf.addView(menuNote(Tr.t("Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.")));
+        fl.topMargin = dp(4);
+        limits.addView(fpsText, fl);
+        limits.addView(fpsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        limits.addView(menuNote(Tr.t("Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.")));
         // the UPS limit, changed live (loader/tick.c): the game itself runs slower — fewer watts, slower factory
         TextView upsText = menuNote("");
         upsText.setTextSize(15);
@@ -1963,10 +1966,11 @@ public class GameActivity extends SDLActivity {
         });
         LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         ul.topMargin = dp(12);
-        perf.addView(upsText, ul);
-        perf.addView(upsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        perf.addView(menuNote(Tr.t("Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. "
+        limits.addView(upsText, ul);
+        limits.addView(upsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        limits.addView(menuNote(Tr.t("Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. "
                 + "В сетевой игре не включай: игра отстанет от сервера.")));
+        perf.addView(limits, boxLp());
         android.widget.CheckBox bgRun = new android.widget.CheckBox(this);
         bgRun.setText(Tr.t("Работать в фоне"));
         bgRun.setTextSize(15);
@@ -1991,8 +1995,12 @@ public class GameActivity extends SDLActivity {
         ml.topMargin = dp(12);
         perf.addView(malloc, ml);
         perf.addView(menuNote(Tr.t("Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.")));
-        perf.addView(files.textureCompressionSection());
-        perf.addView(files.gameLocationSection());
+        for (View section : new View[] {files.textureCompressionSection(), files.gameLocationSection()}) {
+            LinearLayout box = kindBox();  // each in a framed box
+            box.setBackground(PadLook.choiceBox(this, false));
+            box.addView(section);
+            perf.addView(box, boxLp());
+        }
         android.widget.ScrollView perfScroll = new android.widget.ScrollView(this);
         perfScroll.addView(perf);
         menuPages[1] = perfScroll;
