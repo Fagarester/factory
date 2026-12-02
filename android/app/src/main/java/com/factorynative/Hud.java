@@ -31,8 +31,8 @@ final class Hud {
     CheckBox graphBox;
     /** The strip's items in their order: the pref of each (shown or not), its name in the gear menu. */
     static final String[][] ITEMS = {
-        {"hudFps", "FPS"}, {"hudUps", "UPS"}, {"hudWatts", "Ватты"}, {"hudCpu", "ЦП, %"}, {"hudRam", "RAM"},
-        {"hudGpu", "ГП, %"}, {"hudPing", "Пинг"},
+        {"hudFps", "FPS"}, {"hudUps", "UPS"}, {"hudWatts", "Ватты"}, {"hudCpu", "ЦП, %"}, {"hudGpu", "ГП, %"},
+        {"hudRam", "RAM"}, {"hudPing", "Пинг"},
     };
     private TextView[] items;
     // the multiplayer ping (loader/netping.c), off until switched on
@@ -77,10 +77,10 @@ final class Hud {
         upsT = new TextView(act);
         wattT = new TextView(act);
         cpuLoad = new TextView(act);
-        ramLoad = new TextView(act);  // right after ЦП (the user's choice, 2026-11-26)
         gpuLoad = new TextView(act);
+        ramLoad = new TextView(act);  // after ЦП and ГП (the user's choice, 2026-12-02)
         pingLoad = new TextView(act);  // last; only in a network game
-        items = new TextView[] {fpsT, upsT, wattT, cpuLoad, ramLoad, gpuLoad, pingLoad};
+        items = new TextView[] {fpsT, upsT, wattT, cpuLoad, gpuLoad, ramLoad, pingLoad};
         for (TextView t : items) {
             t.setTextColor(Color.WHITE);
             t.setTextSize(14);
@@ -100,9 +100,18 @@ final class Hud {
         graphBox = box(Tr.t("График времени кадра"));
         graph = new FrameGraph(act);
         graph.setVisibility(View.GONE);
-        // as wide as the strip (the column is as wide as the strip; the graph fills it), at least a little
-        graph.setMinimumWidth(dp(120));
-        column.addView(graph, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(90)));
+        // as wide as the strip, under its middle: the strip's width given to it each time the strip changes size
+        // (a MATCH_PARENT graph took the whole screen)
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(dp(160), dp(90));
+        gp.gravity = Gravity.CENTER_HORIZONTAL;
+        column.addView(graph, gp);
+        row.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int w = Math.max(dp(120), r - l);
+            if (gp.width != w) {
+                gp.width = w;
+                graph.post(() -> graph.setLayoutParams(gp));
+            }
+        });
 
         graphBox.setOnCheckedChangeListener((b, show) -> {
             graph.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -232,7 +241,7 @@ final class Hud {
         }
         if (ping != null) pingLoad.setText(ping);
         if (itemOn(3)) updateCpu();
-        if (itemOn(5)) updateGpu();
+        if (itemOn(4)) updateGpu();
     }
 
     private void updateCpu() {

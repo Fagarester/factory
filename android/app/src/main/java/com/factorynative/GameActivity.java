@@ -1881,13 +1881,13 @@ public class GameActivity extends SDLActivity {
         hudOn.setTextSize(15);
         hudOn.setChecked(prefs.getBoolean("hud", getIntent().getBooleanExtra(EXTRA_POWER_METER, false)));
         hudBox.addView(hudOn);
-        hudBox.addView(menuNote(Tr.t("Полоса сверху: FPS · UPS · ватты · ЦП · RAM · ГП · пинг — что включено ниже, в этом порядке. "
+        hudBox.addView(menuNote(Tr.t("Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. "
                 + "Полоса шириной по своим пунктам.")));
         java.util.List<View> hudParts = new java.util.ArrayList<>();
         String[] itemNotes = {
             Tr.t("кадры в секунду"), Tr.t("скорость игры, обновления в секунду"), Tr.t("расход батареи (на зарядке — «зарядка»)"),
-            Tr.t("нагрузка процессора"), Tr.t("память игры, как её считает Android (с видеопамятью), раз в 5 с"),
-            Tr.t("нагрузка видеочипа"), Tr.t("в сетевой игре: LAN, серверы factorio.com, наша сеть"),
+            Tr.t("нагрузка процессора"), Tr.t("нагрузка видеочипа"),
+            Tr.t("память игры, как её считает Android (с видеопамятью), раз в 5 с"), Tr.t("в сетевой игре: LAN, серверы factorio.com, наша сеть"),
         };
         for (int i = 0; i < Hud.ITEMS.length; i++) {
             final int k = i;
@@ -1899,7 +1899,7 @@ public class GameActivity extends SDLActivity {
             hudParts.add(c);
         }
         if (hud.graphBox != null) {
-            hud.graphBox.setText(Tr.t("График времени кадра — под полосой, по её ширине"));
+            hud.graphBox.setText(Tr.t("График времени кадра — под полосой, по центру, её ширины"));
             hud.graphBox.setTypeface(android.graphics.Typeface.DEFAULT);
             hud.graphBox.setTextSize(14);
             hudParts.add(hud.graphBox);
