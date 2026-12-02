@@ -1446,10 +1446,8 @@ public class GameActivity extends SDLActivity {
     }
 
     /** A radio button of a controls kind with the pencil of its editor on the right: a button with a drawn pencil. */
-    private LinearLayout kindRow(android.widget.RadioButton rb, View beside, String pencilName, Runnable pencilClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
+    private KindRow kindRow(android.widget.RadioButton rb, View beside, String pencilName, Runnable pencilClick) {
+        KindRow row = new KindRow(this);  // the buttons under the name when both do not fit
         row.addView(rb, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         if (beside != null) {  // left of the pencil (the profile in use), as high as it
             LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
@@ -1648,8 +1646,7 @@ public class GameActivity extends SDLActivity {
             showMenu(false);
             startTutorial();
         });
-        LinearLayout stdRow = new LinearLayout(this);
-        stdRow.setGravity(Gravity.CENTER_VERTICAL);
+        KindRow stdRow = new KindRow(this);
         stdRow.addView(stdKind, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
