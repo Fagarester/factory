@@ -522,6 +522,8 @@ final class PadEditor extends FrameLayout {
     private final java.util.LinkedHashSet<PadView> multi = new java.util.LinkedHashSet<>();
     private boolean picking;
     private int pickPointer = -1, dragPointer = -1;
+    private float pickX, pickY;  // where the finger on ☑ came down; it slides the window once it moves 8 dp
+    private boolean pickSlides;
     private TextView titleView;
 
     private boolean pickTouch(View b, MotionEvent ev) {
@@ -531,6 +533,9 @@ final class PadEditor extends FrameLayout {
                 endMulti();
                 picking = true;
                 pickPointer = id;
+                pickX = ev.getRawX();
+                pickY = ev.getRawY();
+                pickSlides = false;
                 if (selected != null) multi.add(selected);
                 choiceLook((TextView) b, true);
                 toast(Tr.t("Держи ☑ и касайся других элементов"));
@@ -551,7 +556,23 @@ final class PadEditor extends FrameLayout {
             }
             case MotionEvent.ACTION_MOVE: {
                 int k = dragPointer >= 0 ? ev.findPointerIndex(dragPointer) : -1;
-                if (k >= 0) moveWindow(ev.getRawX(k), ev.getRawY(k));
+                if (k >= 0) {
+                    moveWindow(ev.getRawX(k), ev.getRawY(k));
+                    return true;
+                }
+                // the finger on ☑ itself slides: the window goes with it (the other finger keeps picking)
+                int own = ev.findPointerIndex(pickPointer);
+                if (own >= 0) {
+                    float rx = ev.getRawX(own), ry = ev.getRawY(own);
+                    if (!pickSlides && Math.abs(rx - pickX) + Math.abs(ry - pickY) > a.dp(8f)) {
+                        pickSlides = true;
+                        grabX = rx;
+                        grabY = ry;
+                        winX = panelBox.getX();
+                        winY = panelBox.getY();
+                    }
+                    if (pickSlides) moveWindow(rx, ry);
+                }
                 return true;
             }
             case MotionEvent.ACTION_POINTER_UP:

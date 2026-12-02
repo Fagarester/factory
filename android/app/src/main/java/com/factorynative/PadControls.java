@@ -55,7 +55,11 @@ final class PadControls {
         views.clear();
         profile = p;
         int at = parent.indexOfChild(anchor) + 1;
-        for (PadProfile.Element e : p.elements) {
+        // sticks first, lowest: their zones are big, the keys in them must stay on top (to touch and to edit)
+        java.util.List<PadProfile.Element> order = new java.util.ArrayList<>();
+        for (PadProfile.Element e : p.elements) if (e.type.equals("STICK")) order.add(e);
+        for (PadProfile.Element e : p.elements) if (!e.type.equals("STICK")) order.add(e);
+        for (PadProfile.Element e : order) {
             PadView v = new PadView(this, e);
             v.setVisibility(shown ? View.VISIBLE : View.GONE);
             v.setAlpha(alpha * e.opacity);
