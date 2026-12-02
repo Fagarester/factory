@@ -239,11 +239,7 @@ final class ControlsEditor extends FrameLayout {
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(a.dp(36));
         t.setPadding(a.dp(10), a.dp(4), a.dp(10), a.dp(4));
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(0xE0383A3F);
-        g.setCornerRadius(a.dp(6f));
-        g.setStroke(a.dp(1), 0xFF5F6368);
-        t.setBackground(g);
+        PadLook.button(a, t);  // the gear menu's look, as the profile editor's
         return t;
     }
 
@@ -365,11 +361,8 @@ final class ControlsEditor extends FrameLayout {
             test(false);
             return;
         }
-        new android.app.AlertDialog.Builder(a)
-                .setMessage(Tr.t("Сохранить изменения управления?"))
-                .setPositiveButton(Tr.t("Сохранить"), (d, w) -> done())
-                .setNegativeButton(Tr.t("Не сохранять"), (d, w) -> cancel())
-                .setNeutralButton(Tr.t("Отмена"), null)
+        new PadDialog(a, null).content(PadDialog.text(a, Tr.t("Сохранить изменения управления?")))
+                .button(Tr.t("Отмена"), null).button(Tr.t("Не сохранять"), this::cancel).button(Tr.t("Сохранить"), this::done)
                 .show();
     }
 
@@ -538,9 +531,7 @@ final class ControlsEditor extends FrameLayout {
     private void addKey() {
         String[] names = new String[TEMPLATES.length];
         for (int i = 0; i < names.length; i++) names[i] = Tr.t(TEMPLATES[i][0]);
-        new android.app.AlertDialog.Builder(a)
-                .setTitle(Tr.t("Новая кнопка"))
-                .setItems(names, (d, i) -> {
+        PadDialog.list(a, Tr.t("Новая кнопка"), names, -1, i -> {
                     CustomLayout.Spec s = new CustomLayout.Spec();
                     s.label = TEMPLATES[i][1];
                     s.id = work.freeId(s.label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "").isEmpty() ? "key"
@@ -555,8 +546,7 @@ final class ControlsEditor extends FrameLayout {
                     selected = s.id;
                     keys.apply(work.copy());
                     rebuild();
-                })
-                .show();
+                });
     }
 
     private void duplicate() {
@@ -572,16 +562,12 @@ final class ControlsEditor extends FrameLayout {
 
     private void delete() {
         final String id = selected;
-        new android.app.AlertDialog.Builder(a)
-                .setMessage(Tr.t("Удалить кнопку ") + work.find(id).label.replace("\n", " ") + "?")
-                .setPositiveButton(Tr.t("Удалить"), (d, w) -> {
-                    work.keys.remove(work.find(id));
-                    selected = null;
-                    keys.apply(work.copy());
-                    rebuild();
-                })
-                .setNegativeButton(Tr.t("Отмена"), null)
-                .show();
+        PadDialog.confirm(a, Tr.t("Удалить кнопку ") + work.find(id).label.replace("\n", " ") + "?", Tr.t("Удалить"), () -> {
+            work.keys.remove(work.find(id));
+            selected = null;
+            keys.apply(work.copy());
+            rebuild();
+        });
     }
 
     // ---- the code panel
@@ -687,56 +673,52 @@ final class ControlsEditor extends FrameLayout {
         body.setPadding(a.dp(12), a.dp(8), a.dp(12), a.dp(8));
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.addView(body);
+        body.setTag("tab");  // monospace kept (the menu's theming would set its own font)
+        body.setTextColor(a.skinned() ? 0xFFE6E6E6 : a.style.panelText);
+        final int svH = Math.round(a.getResources().getDisplayMetrics().heightPixels * 0.5f);
         final ScrollView sv = new ScrollView(a);
+        sv.setBackground(PadLook.page(a));
         sv.addView(hs);
-        LinearLayout head = new LinearLayout(a);
-        head.setOrientation(LinearLayout.VERTICAL);
-        head.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(4));
-        TextView title = new TextView(a);
-        title.setText(Tr.t("Справка"));
-        title.setTextSize(18);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        head.addView(title);
         LinearLayout tabs = new LinearLayout(a);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        final TextView[] tab = {chip(Tr.t("Функции")), chip(Tr.t("Библиотека"))};
+        final TextView[] tab = new TextView[2];
         final int[] open = {fn != null ? 1 : 0};
         final Runnable show = () -> {
             body.setText(texts[open[0]]);
-            for (int i = 0; i < 2; i++) {
-                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-                g.setColor(i == open[0] ? 0xFF4A3A1C : 0xE0383A3F);
-                g.setCornerRadius(a.dp(6f));
-                g.setStroke(a.dp(i == open[0] ? 2 : 1), i == open[0] ? 0xFFFF9F1C : 0xFF5F6368);
-                tab[i].setBackground(g);
-            }
+            for (int i = 0; i < 2; i++) PadLook.tab(a, tab[i], i == open[0]);
             int at = open[0] == 1 && fn != null ? functionStart(texts[1], fn) : 0;
             body.post(() -> {
                 android.text.Layout l = body.getLayout();
                 sv.scrollTo(0, l != null && at > 0 ? Math.max(0, l.getLineTop(l.getLineForOffset(at))) : 0);
             });
         };
+        String[] tabNames = {Tr.t("Функции"), Tr.t("Библиотека")};
         for (int i = 0; i < 2; i++) {
             final int n = i;
+            tab[i] = new TextView(a);
+            tab[i].setText(tabNames[i]);
+            tab[i].setTextSize(14);
+            tab[i].setGravity(Gravity.CENTER);
+            tab[i].setPadding(a.dp(14), a.dp(4), a.dp(14), a.dp(4));
             tab[i].setOnClickListener(v -> {
                 open[0] = n;
                 show.run();
             });
-            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            tl.setMargins(0, a.dp(8), a.dp(6), 0);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(36));
+            tl.setMargins(0, 0, a.dp(4), 0);
             tabs.addView(tab[i], tl);
         }
-        head.addView(tabs);
         show.run();
-        android.app.AlertDialog d = new android.app.AlertDialog.Builder(a)
-                .setCustomTitle(head)
-                .setView(sv)
-                .setNeutralButton(Tr.t("Копировать"), null)
-                .setPositiveButton("OK", null)
-                .show();
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(tabs);
+        box.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, svH));  // its own scroll
         // copying keeps the help open
-        d.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
-                copy(texts[open[0]], open[0] == 0 ? Tr.t("Справка скопирована") : Tr.t("Библиотека скопирована")));
+        PadDialog w = new PadDialog(a, Tr.t("Справка")).content(box)
+                .button(Tr.t("Копировать"), () -> copy(texts[open[0]], open[0] == 0 ? Tr.t("Справка скопирована") : Tr.t("Библиотека скопирована")), false)
+                .button("OK", null);
+        w.show();
+        w.width(720);
     }
 
     /** Where "function mech.fn(" begins in the library, with the comment lines above it; 0 if not there. */

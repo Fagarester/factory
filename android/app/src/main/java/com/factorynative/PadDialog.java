@@ -72,6 +72,11 @@ final class PadDialog {
 
     /** A button at the bottom right; it closes the window after its action (null: only closes). */
     PadDialog button(String name, Runnable r) {
+        return button(name, r, true);
+    }
+
+    /** A button at the bottom right; close: whether it closes the window after its action. */
+    PadDialog button(String name, Runnable r, boolean close) {
         TextView t = new TextView(a);
         t.setText(name);
         t.setTextSize(14);
@@ -80,7 +85,7 @@ final class PadDialog {
         t.setPadding(a.dp(14), a.dp(6), a.dp(14), a.dp(6));
         PadLook.button(a, t);
         t.setOnClickListener(v -> {
-            d.dismiss();
+            if (close) d.dismiss();
             if (r != null) r.run();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, a.dp(40));
@@ -159,11 +164,15 @@ final class PadDialog {
 
     /** A question: yes runs on the yes button. */
     static void confirm(GameActivity a, String question, String yesName, Runnable yes) {
-        PadDialog w = new PadDialog(a, null);
+        new PadDialog(a, null).content(text(a, question)).button(Tr.t("Нет"), null).button(yesName, yes).show();
+    }
+
+    /** A line of text for a window's content (a question, a note). */
+    static TextView text(GameActivity a, String s) {
         TextView t = new TextView(a);
-        t.setText(question);
+        t.setText(s);
         t.setTextSize(15);
         t.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(8));
-        w.content(t).button(Tr.t("Нет"), null).button(yesName, yes).show();
+        return t;
     }
 }
