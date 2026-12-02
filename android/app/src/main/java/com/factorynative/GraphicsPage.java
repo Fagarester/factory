@@ -36,7 +36,6 @@ final class GraphicsPage {
             a.gamePrefs().edit().putBoolean("autoRotate", !on).putInt("rotationLock", a.currentOrientation()).apply();
             a.applyRotation();
         });
-        g.addView(rotate);
         TextView outText = a.menuNote(""), scaleText = a.menuNote("");
         outText.setTextSize(15);
         scaleText.setTextSize(15);
@@ -120,6 +119,7 @@ final class GraphicsPage {
         res.addView(kind);
         res.addView(info);
         describe.run();
+        g.addView(rotate);  // between the resolution's box and the renderer's
         addRendererChoice(g, lp);
         android.widget.ScrollView sv = new android.widget.ScrollView(a);
         sv.addView(g);
