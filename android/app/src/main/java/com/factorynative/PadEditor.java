@@ -1453,9 +1453,10 @@ final class PadEditor extends FrameLayout {
                 row.addView(copy, square());
                 TextView bin = binChip(() -> PadDialog.confirm(a, Tr.t("Удалить профиль «") + p.name + "»?", Tr.t("Удалить"), () -> {
                     if (!new java.io.File(PadProfile.dir(), p.file).delete()) toast(Tr.t("Не удалён"));
+                    else PadProfile.forget(a, p.file);  // a bundled one is not brought back by the next list
                     List<PadProfile> rest = PadProfile.list();
                     if (rest.isEmpty()) {  // never none: the bundled one comes back
-                        PadProfile.installBundled(a);
+                        PadProfile.installBundled(a, true);
                         rest = PadProfile.list();
                     }
                     if (current && !rest.isEmpty()) switchTo(rest.get(0));

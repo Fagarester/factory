@@ -1587,11 +1587,17 @@ public class GameActivity extends SDLActivity {
         stdKind.setText(Tr.t("Стандартные кнопки"));
         padKind.setText(Tr.t("Профили элементов"));
         luaKind.setText(Tr.t("Своё управление (Lua)"));
-        TextView padName = menuNote("");
-        padName.setTextSize(14);
-        padName.setPadding(dp(32), dp(2), 0, dp(6));
-        Runnable showPadName = () -> padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name
-                : PadControls.chosen(this).replace(PadProfile.EXT, "")) + "  ▾");
+        // the profile in use: a button of the menu's look (a plain line of text was hardly seen)
+        TextView padName = new TextView(this);
+        padName.setTextSize(15);
+        padName.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        padName.setPadding(dp(14), dp(8), dp(14), dp(8));
+        padName.setMinHeight(dp(44));
+        Runnable showPadName = () -> {
+            padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name
+                    : PadControls.chosen(this).replace(PadProfile.EXT, "")) + "  ▾");
+            PadLook.button(this, padName);
+        };
         showPadName.run();
         padName.setOnClickListener(v -> choosePadProfile(showPadName));
         int kindNow = controlsKind();
@@ -1617,7 +1623,10 @@ public class GameActivity extends SDLActivity {
             padKind.setChecked(true);
             openPadEditor();
         }));
-        padBox.addView(padName);
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,  // autosize wants a set width
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        nameLp.setMargins(dp(32), dp(2), dp(8), dp(6));
+        padBox.addView(padName, nameLp);
         padBox.addView(menuNote(Tr.t("Раскладки из элементов: кнопки, стик, колесо, радиальное меню, шторка, своё меню. "
                 + "Несколько профилей; карандаш — расставить и настроить.")));
         luaBox.addView(kindRow(luaKind, Tr.t("Редактор управления"), () -> {

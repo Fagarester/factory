@@ -520,12 +520,37 @@ final class PadProfile {
      * app's version; one the player saved (userModified) is kept.
      */
     static void installBundled(Context c) {
+        installBundled(c, false);
+        if (list().isEmpty()) installBundled(c, true);  // never none: the deleted bundled ones come back then
+    }
+
+    /** The bundled profiles the player deleted (not brought back by installBundled). */
+    private static java.util.Set<String> deleted(Context c) {
+        return new java.util.HashSet<>(c.getSharedPreferences("game", Context.MODE_PRIVATE)
+                .getStringSet("padDeleted", java.util.Collections.emptySet()));
+    }
+
+    /** The file of a profile deleted by the player: a bundled one stays away from now on. */
+    static void forget(Context c, String file) {
+        java.util.Set<String> s = deleted(c);
+        s.add(file);
+        c.getSharedPreferences("game", Context.MODE_PRIVATE).edit().putStringSet("padDeleted", s).apply();
+    }
+
+    /** As installBundled, and with all: the deleted bundled ones too (none of the player's is left). */
+    static void installBundled(Context c, boolean all) {
         try {
             String[] names = c.getAssets().list("pads/profiles");
             if (names == null) return;
             File d = dir();
             if (!d.isDirectory() && !d.mkdirs()) return;
+            java.util.Set<String> gone = deleted(c);
+            if (all && !gone.isEmpty()) {
+                c.getSharedPreferences("game", Context.MODE_PRIVATE).edit().remove("padDeleted").apply();
+                gone.clear();
+            }
             for (String n : names) {
+                if (gone.contains(n)) continue;
                 File f = new File(d, n);
                 if (f.isFile()) {
                     try {
