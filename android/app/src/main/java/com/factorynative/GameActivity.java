@@ -1353,8 +1353,9 @@ public class GameActivity extends SDLActivity {
     private android.widget.ImageView menuCloseBtn;
     boolean skinOn;
 
+    /** The menu and its windows in the game's look: always when its sprites are there (the themes are the keys' only). */
     boolean skinned() {
-        return skinOn && skin != null;
+        return skin != null;  // not skinOn: that is set after the menu is built, its buttons would take the keys' theme
     }
 
     void skinTab(TextView t, boolean on) {
