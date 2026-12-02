@@ -135,6 +135,7 @@ final class PadEditor extends FrameLayout {
             choiceLook(gridBtn, gridPinned);
             invalidate();
         });
+        railTool("⊞", Tr.t("Плотность сетки"), this::gridMenu);
         darkBtn = railTool("■", Tr.t("Чёрный фон"), () -> {
             blackBg = !blackBg;
             choiceLook(darkBtn, blackBg);
@@ -147,7 +148,6 @@ final class PadEditor extends FrameLayout {
         rail.addView(bin, railSize());
         railTool("＋", Tr.t("Элемент"), this::add);
         railTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
-        railTool("⊞", Tr.t("Плотность сетки"), this::gridMenu);
         addView(rail, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
         // each frame the rail follows the panel: its place, shown and hidden with it
         getViewTreeObserver().addOnPreDrawListener(() -> {
