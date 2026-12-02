@@ -1631,15 +1631,13 @@ public class GameActivity extends SDLActivity {
         // framed boxes: the standard keys and the own Lua keys (both of the keys' column) in one, first;
         // the custom profiles in another
         LinearLayout stdBox = kindBox(), padBox = kindBox(), luaBox = stdBox;
-        stdBox.addView(stdKind);
-        stdBox.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
-        // the tutorial of the standard keys, under them: a small button of the menu's look
+        // the tutorial of the standard keys, on their row at the right: a small button of the menu's look
         TextView learn = new TextView(this);
         learn.setText(Tr.t("Начать обучение управлению"));
         learn.setGravity(Gravity.CENTER);
         PadLook.button(this, learn);
         learn.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
-        learn.setTextSize(13);
+        learn.setTextSize(14);  // as the profile button
         learn.setPadding(dp(12), 0, dp(12), 0);
         learn.setOnClickListener(v -> {
             if (keyColumn != standardColumn) {
@@ -1650,9 +1648,14 @@ public class GameActivity extends SDLActivity {
             showMenu(false);
             startTutorial();
         });
-        LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30));
-        learnLp.setMargins(dp(32), 0, 0, dp(6));
-        stdBox.addView(learn, learnLp);
+        LinearLayout stdRow = new LinearLayout(this);
+        stdRow.setGravity(Gravity.CENTER_VERTICAL);
+        stdRow.addView(stdKind, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
+        learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
+        stdRow.addView(learn, learnLp);
+        stdBox.addView(stdRow);
+        stdBox.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
         padBox.addView(kindRow(padKind, padName, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();
