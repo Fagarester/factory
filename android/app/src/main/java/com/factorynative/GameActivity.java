@@ -1438,7 +1438,6 @@ public class GameActivity extends SDLActivity {
         PadDialog w = new PadDialog(this, Tr.t("Темы кнопок"));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(menuNote(Tr.t("Меняют стандартные кнопки и кнопки редактора с помощью кода. Меню остаётся в стиле игры.")));
         int h = Math.round(getResources().getDisplayMetrics().heightPixels * 0.6f);
         box.addView(picker.stylePicker(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h));  // its own scroll
         w.content(box).button("OK", null).show();
