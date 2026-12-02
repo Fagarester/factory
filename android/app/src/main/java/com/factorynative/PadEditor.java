@@ -74,7 +74,6 @@ final class PadEditor extends FrameLayout {
         iconTool("↶", Tr.t("Шаг назад"), this::undo);
         iconTool("↷", Tr.t("Шаг вперёд"), this::redo);
         iconTool("＋", Tr.t("Элемент"), this::add);
-        iconTool("⚙", Tr.t("Настроить"), () -> { if (needSelected()) openPanel(); });
         iconTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
         TextView del = binChip(() -> { if (needSelected()) delete(); });
         del.setMinWidth(a.dp(44));
@@ -121,6 +120,26 @@ final class PadEditor extends FrameLayout {
         pageBox.addView(panelScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         panelBox.addView(pageBox, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         addView(panelBox, new LayoutParams(a.dp(330), LayoutParams.MATCH_PARENT, Gravity.TOP | Gravity.START));
+        // the rail stuck to the panel's side: back, forward, delete, add, copy, the grid
+        rail = new LinearLayout(a);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setPadding(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
+        rail.setVisibility(GONE);
+        rail.setClickable(true);  // a touch between its tools is not a tap on the empty screen
+        railTool("↶", Tr.t("Шаг назад"), this::undo);
+        railTool("↷", Tr.t("Шаг вперёд"), this::redo);
+        TextView bin = binChip(() -> { if (needSelected()) delete(); });
+        railHint(bin, Tr.t("Удалить"));
+        rail.addView(bin, railSize());
+        railTool("＋", Tr.t("Элемент"), this::add);
+        railTool("⧉", Tr.t("Копия"), () -> { if (needSelected()) duplicate(); });
+        railTool("▦", Tr.t("Сетка"), this::gridMenu);
+        addView(rail, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+        // each frame the rail follows the panel: its place, shown and hidden with it
+        getViewTreeObserver().addOnPreDrawListener(() -> {
+            syncRail();
+            return true;
+        });
     }
 
     // ---- the grid the elements move on: its step a part of the screen width (pref "padGrid", per mille; 0 free)
@@ -1965,6 +1984,54 @@ final class PadEditor extends FrameLayout {
     }
 
     /** A tool shown as a sign; its name for the screen reader and as a hint on a long press. */
+    private LinearLayout rail;
+
+    private void railTool(String sign, String name, Runnable r) {
+        TextView t = chip(sign, r);
+        t.setTextSize(18);
+        railHint(t, name);
+        rail.addView(t, railSize());
+    }
+
+    private void railHint(TextView t, String name) {
+        t.setContentDescription(name);
+        t.setOnLongClickListener(v -> {
+            toast(name);
+            return true;
+        });
+    }
+
+    private LinearLayout.LayoutParams railSize() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(a.dp(42), a.dp(40));
+        lp.setMargins(0, a.dp(2), 0, a.dp(2));
+        return lp;
+    }
+
+    /** The rail at the panel's left side (its right side when there is no room left), shown as the panel is. */
+    private void syncRail() {
+        int vis = panelBox.getVisibility();
+        if (rail.getVisibility() != vis) {
+            rail.setVisibility(vis);
+            if (vis == VISIBLE) {
+                rail.setBackground(PadLook.frame(a));
+                for (int i = 0; i < rail.getChildCount(); i++) {
+                    View c = rail.getChildAt(i);
+                    if (c instanceof TextView && !(((TextView) c).getText() instanceof android.text.Spanned)) {
+                        CharSequence t = ((TextView) c).getText();
+                        buttonLook((TextView) c);
+                        ((TextView) c).setText(t);
+                    }
+                }
+            }
+        }
+        if (vis == GONE) return;
+        float rw = rail.getWidth(), x = panelBox.getX() - rw;
+        if (x < 0) x = panelBox.getX() + panelBox.getWidth();  // no room on the left: on the right
+        float y = panelBox.getY() + a.dp(48);  // below the panel's head
+        if (rail.getX() != x) rail.setX(x);
+        if (rail.getY() != y) rail.setY(y);
+    }
+
     private void iconTool(String sign, String name, Runnable r) {
         TextView t = chip(sign, r);
         t.setTextSize(18);
