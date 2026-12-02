@@ -1784,8 +1784,9 @@ public class GameActivity extends SDLActivity {
             @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
         });
-        controls.addView(sizeText);
-        controls.addView(size, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // the cursor's sliders: in the box of touch and cursor, under the cursor
+        touchBox.addView(sizeText);
+        touchBox.addView(size, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // cursor sensitivity, 25..300 %: the touchpad (cursor mode) and a physical mouse alike
         TextView sensText = menuNote("");
@@ -1806,8 +1807,8 @@ public class GameActivity extends SDLActivity {
             @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
         });
-        controls.addView(sensText);
-        controls.addView(sens, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        touchBox.addView(sensText);
+        touchBox.addView(sens, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // the double tap window of the cursor (touchpad), 20..600 ms
         TextView dblText = menuNote("");
@@ -1828,9 +1829,9 @@ public class GameActivity extends SDLActivity {
             @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
         });
-        controls.addView(dblText);
-        controls.addView(dbl, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        controls.addView(menuNote(Tr.t("Пауза между касаниями, за которую второе касание зажимает левую кнопку: двойной клик или перетаскивание.")));
+        touchBox.addView(dblText);
+        touchBox.addView(dbl, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        touchBox.addView(menuNote(Tr.t("Пауза между касаниями, за которую второе касание зажимает левую кнопку: двойной клик или перетаскивание.")));
 
         android.widget.CheckBox ownKb = new android.widget.CheckBox(this);
         ownKb.setText(Tr.t("Клавиатура в стиле игры"));
