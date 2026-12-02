@@ -15,7 +15,7 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 import org.libsdl.app.SDLActivity;
 
-/** The style list of the gear menu (Темы): tabs that scroll sideways (a swipe on the list goes to the next tab) and the styles of a tab, each with a sample key. */
+/** The key themes (the gear menu → Управление → «Темы», a window): tabs that scroll sideways (a swipe on the list goes to the next tab) and the styles of a tab, each with a sample key. */
 final class StylePicker {
     private final GameActivity a;
 
@@ -39,7 +39,7 @@ final class StylePicker {
     }
 
     /**
-     * The gear menu's "Темы" page: a row of tabs (scrolls left/right), and the
+     * The key themes window («Темы» by the standard keys): a row of tabs (scrolls left/right), and the
      * styles of the chosen tab (scrolls up/down): checkbox with the name and a
      * sample key in that style. Only one style is on. A sideways swipe over the
      * list goes to the next / previous tab.

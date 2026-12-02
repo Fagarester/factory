@@ -1165,11 +1165,13 @@ public class GameActivity extends SDLActivity {
         style = STYLES[Math.max(0, Math.min(STYLES.length - 1, i))];
         getSharedPreferences("game", MODE_PRIVATE).edit().putString("keyStyleName", style.name).apply();
         for (TextView t : styledKeys) paintKey(t, Boolean.TRUE.equals(t.getTag()));
-        if (modeGroup != null) paintPanel((android.view.ViewGroup) modeGroup);
-        if (stylePanel != null) paintPanel((android.view.ViewGroup) stylePanel);
+        if (!skinned()) {  // the menu in the game's look keeps it (the themes are the keys')
+            if (modeGroup != null) paintPanel((android.view.ViewGroup) modeGroup);
+            if (stylePanel != null) paintPanel((android.view.ViewGroup) stylePanel);
+            if (stylePanel != null && stylePanel.getBackground() != null) stylePanel.getBackground().setAlpha(225);  // see-through
+        }
         picker.paintTabs();
         paintMenuTabs();
-        if (stylePanel != null && stylePanel.getBackground() != null) stylePanel.getBackground().setAlpha(225);  // see-through
         applySkin();
         if (stickView != null) stickView.invalidate();
         if (wheelPopup != null) wheelPopup.invalidate();
@@ -1177,10 +1179,10 @@ public class GameActivity extends SDLActivity {
 
 
     // ---- the gear (bottom-right corner) and its menu over the on-screen keys:
-    // Управление (touch / cursor), Темы (key styles), Производительность (HUD), Графика, Сеть (NetPage), Чат (NetChat).
+    // Управление (touch / cursor; the key themes in a window from there), Производительность (HUD), Графика, Сеть (NetPage), Чат (NetChat).
 
     private View menuScrim, menuPanel;
-    private final View[] menuPages = new View[6];
+    private final View[] menuPages = new View[5];
     private NetPage netPage;
 
     org.libsdl.app.SDLSurface surface() {
@@ -1305,7 +1307,7 @@ public class GameActivity extends SDLActivity {
     private void showMenuPage(int i) {
         if (i != menuPage && netPage != null) netPage.onPause();  // leaving the network page: the camera closes
         menuPage = i;
-        getSharedPreferences("game", MODE_PRIVATE).edit().putInt("menuPage", i).apply();
+        getSharedPreferences("game", MODE_PRIVATE).edit().putInt("menuPage2", i).apply();
         for (int k = 0; k < menuPages.length; k++) menuPages[k].setVisibility(k == i ? View.VISIBLE : View.GONE);
         paintMenuTabs();
     }
@@ -1362,9 +1364,9 @@ public class GameActivity extends SDLActivity {
         t.setShadowLayer(0, 0, 0, 0);
     }
 
-    /** The menu in the game's look with the "Factorio" theme, else the theme's colours (applyStyle). */
+    /** The menu in the game's look (the key themes no longer change it); without the game's sprites the theme's colours. */
     private void applySkin() {
-        boolean on = skin != null && style == STYLES[0] && menuPanel != null;
+        boolean on = skin != null && menuPanel != null;  // whatever the keys' theme: the themes are the keys' only
         if (!on && !skinOn) return;
         skinOn = on;
         if (menuTitleRow != null) menuTitleRow.setVisibility(on ? View.VISIBLE : View.GONE);
@@ -1431,6 +1433,18 @@ public class GameActivity extends SDLActivity {
     }
 
     /** A framed box for one kind of keys in the gear menu. */
+    /** The key themes in a window: tabs that scroll sideways, the themes of a tab (StylePicker). The menu keeps its look. */
+    private void themesWindow() {
+        PadDialog w = new PadDialog(this, Tr.t("Темы кнопок"));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(menuNote(Tr.t("Меняют стандартные кнопки и кнопки редактора с помощью кода. Меню остаётся в стиле игры.")));
+        int h = Math.round(getResources().getDisplayMetrics().heightPixels * 0.6f);
+        box.addView(picker.stylePicker(), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, h));  // its own scroll
+        w.content(box).button("OK", null).show();
+        w.width(520);
+    }
+
     private LinearLayout.LayoutParams boxLp() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1554,7 +1568,7 @@ public class GameActivity extends SDLActivity {
         tabScroll.setHorizontalScrollBarEnabled(false);
         tabScroll.addView(tabRow);
         menuTabRow = tabRow;
-        String[] names = {Tr.t("Управление"), Tr.t("Темы"), Tr.t("Производительность"), Tr.t("Графика"), Tr.t("Сеть"), Tr.t("Чат")};
+        String[] names = {Tr.t("Управление"), Tr.t("Производительность"), Tr.t("Графика"), Tr.t("Сеть"), Tr.t("Чат")};
         menuTabs = new TextView[names.length];
         for (int i = 0; i < names.length; i++) {
             final int n = i;
@@ -1648,6 +1662,17 @@ public class GameActivity extends SDLActivity {
         });
         KindRow stdRow = new KindRow(this);
         stdRow.addView(stdKind, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView themes = new TextView(this);  // the key themes: the standard keys and the code editor's
+        themes.setText(Tr.t("Темы"));
+        themes.setGravity(Gravity.CENTER);
+        PadLook.button(this, themes);
+        themes.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        themes.setTextSize(14);
+        themes.setPadding(dp(12), 0, dp(12), 0);
+        themes.setOnClickListener(v -> themesWindow());
+        LinearLayout.LayoutParams themesLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
+        themesLp.setMargins(dp(4), dp(2), 0, dp(2));
+        stdRow.addView(themes, themesLp);
         LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
         stdRow.addView(learn, learnLp);
@@ -1844,9 +1869,6 @@ public class GameActivity extends SDLActivity {
         controlsScroll.addView(controls);
         menuPages[0] = controlsScroll;
 
-        // Темы: the key styles
-        menuPages[1] = picker.stylePicker();
-
         // Производительность: the HUD and its panels
         LinearLayout perf = new LinearLayout(this);
         perf.setOrientation(LinearLayout.VERTICAL);
@@ -1954,19 +1976,19 @@ public class GameActivity extends SDLActivity {
         perf.addView(files.gameLocationSection());
         android.widget.ScrollView perfScroll = new android.widget.ScrollView(this);
         perfScroll.addView(perf);
-        menuPages[2] = perfScroll;
+        menuPages[1] = perfScroll;
 
         // Сеть: play together over the internet (NetPage)
         netPage = new NetPage(this, this::paintTab);
-        menuPages[4] = netPage.view();
+        menuPages[3] = netPage.view();
         // Чат: messages and the walkie-talkie over our network (NetChat)
         netChat = new NetChat(this, netPage);
         netPage.setChat(netChat);
         netChat.refresh();
-        menuPages[5] = netChat.page();
+        menuPages[4] = netChat.page();
 
         // Графика: resolution, upscaler, render scale — changed while the game runs
-        menuPages[3] = graphics.graphicsPage();
+        menuPages[2] = graphics.graphicsPage();
 
         for (View page : menuPages)
             pages.addView(page, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -2007,7 +2029,7 @@ public class GameActivity extends SDLActivity {
         mLayout.addView(layer, new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
         stylePanel = panel;
-        showMenuPage(Math.max(0, Math.min(menuPages.length - 1, prefs.getInt("menuPage", 1))));
+        showMenuPage(Math.max(0, Math.min(menuPages.length - 1, prefs.getInt("menuPage2", 0))));  // "menuPage": with Темы
         showMenu(false);
         applyStyle(java.util.Arrays.asList(STYLES).indexOf(style));  // paints the keys and the menu
     }
@@ -2082,7 +2104,7 @@ public class GameActivity extends SDLActivity {
         s.add(new TutStep(ctrlKey, null, false, G_QUICKBAR, Tr.t("Ctrl → панель предметов"),
                 Tr.t("Свайп вправо — снизу по центру поднимается панель быстрого доступа с иконками (поверх панели игры). Касание слота — взять предмет, касание мимо — закрыть.")));
         s.add(new TutStep(gearView, null, false, G_TAP, Tr.t("Шестерёнка"),
-                Tr.t("Меню: «Управление» (Тач / Курсор, размер курсора, это обучение), «Темы» кнопок, «Производительность» (HUD), «Сеть» (игра по сети).")));
+                Tr.t("Меню: «Управление» (Тач / Курсор, размер курсора, темы кнопок, это обучение), «Производительность» (HUD), «Сеть» (игра по сети).")));
         s.add(new TutStep(null, null, false, G_NONE, Tr.t("Кнопка «Назад» Android"),
                 Tr.t("Жест или кнопка «Назад» — это Esc: меню игры, закрыть окно. Обучение пройдено!")));
         return s;
