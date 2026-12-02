@@ -122,16 +122,16 @@ final class PadLook {
         };
     }
 
-    /** A framed box of one choice among a few (the gear menu's kinds of keys): the chosen one in another tone. */
+    /** A framed box of one choice among a few (the gear menu's kinds of keys): all alike, the radio shows the chosen. */
     static Drawable choiceBox(GameActivity a, boolean on) {
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(a.dp(3f));
         if (a.skinned()) {
-            g.setColor(on ? 0x33FFB55A : 0x22000000);           // the game's orange, faint; else a shade darker
-            g.setStroke(a.dp(1), on ? 0xFFFFB55A : 0xFF5A5A5A);
+            g.setColor(0x22000000);  // a shade darker
+            g.setStroke(a.dp(1), 0xFF5A5A5A);
         } else {
-            g.setColor(on ? (a.style.accent & 0x00FFFFFF) | 0x33000000 : 0x14000000);
-            g.setStroke(a.dp(1), on ? a.style.accent : a.style.stroke);
+            g.setColor(0x14000000);
+            g.setStroke(a.dp(1), a.style.stroke);
         }
         return g;
     }

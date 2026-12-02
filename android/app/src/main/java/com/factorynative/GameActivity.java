@@ -1589,14 +1589,17 @@ public class GameActivity extends SDLActivity {
         luaKind.setText(Tr.t("Своё управление (Lua)"));
         // the profile in use: a button of the menu's look (a plain line of text was hardly seen)
         TextView padName = new TextView(this);
-        padName.setTextSize(15);
-        padName.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        padName.setPadding(dp(14), dp(8), dp(14), dp(8));
-        padName.setMinHeight(dp(44));
+        padName.setGravity(Gravity.CENTER);
+        padName.setMinHeight(dp(32));
+        padName.setMinimumHeight(dp(32));
         Runnable showPadName = () -> {
             padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name
                     : PadControls.chosen(this).replace(PadProfile.EXT, "")) + "  ▾");
             PadLook.button(this, padName);
+            // as wide as its text (the look's shrinking needs a set width: off), a small button
+            padName.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            padName.setTextSize(14);
+            padName.setPadding(dp(12), dp(4), dp(12), dp(4));
         };
         showPadName.run();
         padName.setOnClickListener(v -> choosePadProfile(showPadName));
@@ -1623,7 +1626,7 @@ public class GameActivity extends SDLActivity {
             padKind.setChecked(true);
             openPadEditor();
         }));
-        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,  // autosize wants a set width
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         nameLp.setMargins(dp(32), dp(2), dp(8), dp(6));
         padBox.addView(padName, nameLp);
