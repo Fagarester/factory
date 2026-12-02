@@ -1521,28 +1521,62 @@ final class PadEditor extends FrameLayout {
                     android.widget.Toast.LENGTH_LONG).show();
             return;
         }
-        String[] names = new String[files.size()];
-        for (int i = 0; i < names.length; i++) {
-            String n = files.get(i).getName();
+        // a row per file: the profile's name, under it where the file lies (Download/…)
+        PadDialog w = new PadDialog(a, Tr.t("Импорт профиля"));
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView where = new TextView(a);
+        where.setText(Tr.t("Ищу файлы .fnp в Download и Download/FNative-profiles, новые сверху."));
+        where.setTextSize(12);
+        where.setPadding(a.dp(4), 0, a.dp(4), a.dp(6));
+        box.addView(where);
+        LinearLayout list = new LinearLayout(a);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(PadLook.page(a));
+        list.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+        String root = dl.getParentFile() != null ? dl.getParentFile().getPath() + "/" : "";
+        for (java.io.File f : files) {
+            String name;
             try {
-                n = PadProfile.parse(PadProfile.read(files.get(i))).name + "   (" + n + ")";
+                name = PadProfile.parse(PadProfile.read(f)).name;
             } catch (Exception broken) {
-                n = n + "   — " + Tr.t("не профиль FNative");
+                name = f.getName() + " — " + Tr.t("не профиль FNative");
             }
-            names[i] = n;
+            String path = f.getPath().startsWith(root) ? f.getPath().substring(root.length()) : f.getPath();
+            android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder(name + "\n" + path);
+            t.setSpan(new android.text.style.RelativeSizeSpan(0.8f), name.length() + 1, t.length(), 0);
+            t.setSpan(new android.text.style.ForegroundColorSpan(0xFF8A8A8A), name.length() + 1, t.length(), 0);
+            TextView row = new TextView(a);
+            row.setTextSize(14);
+            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            row.setPadding(a.dp(12), a.dp(6), a.dp(12), a.dp(6));
+            PadLook.choice(a, row, false);
+            // after the look (it makes button labels one line, shrinking): two lines, their own sizes
+            row.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            row.setMaxLines(3);
+            row.setTextSize(14);
+            row.setText(t);
+            row.setOnClickListener(v -> {
+                w.dismiss();
+                try {
+                    PadProfile pr = PadProfile.parse(PadProfile.read(f));
+                    pr.file = PadProfile.freeFile();
+                    pr.userModified = true;
+                    pr.save();
+                    toast(Tr.t("Добавлен профиль ") + pr.name);
+                } catch (Exception e) {
+                    toast(Tr.t("Не профиль FNative: ") + f.getName());
+                }
+                profileMenu();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, a.dp(2), 0, a.dp(2));
+            row.setMinHeight(a.dp(48));
+            list.addView(row, lp);
         }
-        PadDialog.list(a, Tr.t("Импорт профиля"), names, -1, i -> {
-            try {
-                PadProfile p = PadProfile.parse(PadProfile.read(files.get(i)));
-                p.file = PadProfile.freeFile();
-                p.userModified = true;
-                p.save();
-                toast(Tr.t("Добавлен профиль ") + p.name);
-            } catch (Exception e) {
-                toast(Tr.t("Не профиль FNative: ") + files.get(i).getName());
-            }
-            profileMenu();
-        });
+        box.addView(list);
+        w.content(box).button(Tr.t("Отмена"), null).show();
     }
 
     /** A square tool beside a row (copy, bin). */
