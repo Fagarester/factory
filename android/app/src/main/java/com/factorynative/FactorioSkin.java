@@ -377,6 +377,11 @@ final class FactorioSkin {
         return sliderBar();
     }
 
+    /** The game's slider knob (for sliders that keep their own track: the colour picker's). */
+    Drawable knob() {
+        return sliderKnob();
+    }
+
     private Drawable sliderKnob() {
         StateListDrawable s = new StateListDrawable();
         s.addState(PRESSED, new Sprite(sheet, 184, 48, 40, 24));

@@ -157,7 +157,7 @@ final class PadEditor extends FrameLayout {
     @Override
     protected void onDraw(android.graphics.Canvas c) {
         super.onDraw(c);
-        long left = gridShownUntil - android.os.SystemClock.uptimeMillis();
+        long left = gridPinned ? 1000 : gridShownUntil - android.os.SystemClock.uptimeMillis();  // pinned: shown while on
         if (left <= 0) return;
         float w = getWidth(), h = getHeight(), step = gridStep(w);
         android.graphics.Paint p = new android.graphics.Paint();
@@ -218,6 +218,9 @@ final class PadEditor extends FrameLayout {
     }
 
     private void close() {
+        gridPinned = false;
+        blackBg = false;
+        pads.backdrop(false);
         select(null);
         closePanel();
         pads.editing = false;
@@ -423,6 +426,13 @@ final class PadEditor extends FrameLayout {
     }
 
     private String panelTitle;
+    private boolean gridPinned, blackBg;  // the panel head's switches: the grid shown, a black background
+
+    private LinearLayout.LayoutParams headTool() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(a.dp(40), a.dp(36));
+        lp.setMargins(a.dp(2), 0, a.dp(2), 0);
+        return lp;
+    }
     private int panelTab;  // a button's panel: 0 "Общая", 1 "Слои"
     private PadView testView;
     private final Runnable testUp = () -> {
@@ -477,6 +487,28 @@ final class PadEditor extends FrameLayout {
                 tabStrip.addView(c, tp);
             }
             tabStrip.setVisibility(VISIBLE);
+        }
+        if (element) {  // two switches: the grid shown, a black background instead of the game (pressed: on)
+            TextView grid = chip("▦", () -> { });
+            grid.setOnClickListener(v -> {
+                gridPinned = !gridPinned;
+                choiceLook((TextView) v, gridPinned);
+                invalidate();
+            });
+            choiceLook(grid, gridPinned);
+            grid.setContentDescription(Tr.t("Сетка"));
+            head.addView(grid, headTool());
+            TextView dark = chip("■", () -> { });
+            dark.setOnClickListener(v -> {
+                blackBg = !blackBg;
+                choiceLook((TextView) v, blackBg);
+                pads.backdrop(blackBg);
+            });
+            choiceLook(dark, blackBg);
+            dark.setContentDescription(Tr.t("Чёрный фон"));
+            head.addView(dark, headTool());
+        }
+        if (looks) {
             TextView test = chip(Tr.t("Тест"), () -> { });
             test.setOnClickListener(null);
             final PadView tv = selected;

@@ -89,6 +89,53 @@ final class PadLook {
         } else a.styleText(t, a.style, a.style.panelText, true);
     }
 
+    /** A pencil drawn in ink (the editors' buttons): a slanted body, its sharpened tip, a band at the top. */
+    static Drawable pencil(int ink) {
+        return new Drawable() {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            private final android.graphics.Path path = new android.graphics.Path();
+
+            @Override
+            public void draw(android.graphics.Canvas c) {
+                android.graphics.Rect b = getBounds();
+                float s = Math.min(b.width(), b.height()), x = b.left + (b.width() - s) / 2f, y = b.top + (b.height() - s) / 2f;
+                c.save();
+                c.translate(x + s / 2, y + s / 2);
+                c.rotate(45);
+                float w = s * 0.2f, top = -s * 0.46f, tipStart = s * 0.22f, tip = s * 0.46f;
+                p.setColor(ink);
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                c.drawRect(-w / 2, top + s * 0.14f, w / 2, tipStart, p);           // the body
+                c.drawRect(-w / 2, top, w / 2, top + s * 0.1f, p);                  // the band at the top
+                path.reset();                                                       // the sharpened wood
+                path.moveTo(-w / 2, tipStart + s * 0.02f);
+                path.lineTo(w / 2, tipStart + s * 0.02f);
+                path.lineTo(0, tip);
+                path.close();
+                c.drawPath(path, p);
+                c.restore();
+            }
+
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    /** A framed box of one choice among a few (the gear menu's kinds of keys): the chosen one in another tone. */
+    static Drawable choiceBox(GameActivity a, boolean on) {
+        GradientDrawable g = new GradientDrawable();
+        g.setCornerRadius(a.dp(3f));
+        if (a.skinned()) {
+            g.setColor(on ? 0x33FFB55A : 0x22000000);           // the game's orange, faint; else a shade darker
+            g.setStroke(a.dp(1), on ? 0xFFFFB55A : 0xFF5A5A5A);
+        } else {
+            g.setColor(on ? (a.style.accent & 0x00FFFFFF) | 0x33000000 : 0x14000000);
+            g.setStroke(a.dp(1), on ? a.style.accent : a.style.stroke);
+        }
+        return g;
+    }
+
     static int darker(int c) {
         int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
         return (c & 0xFF000000) | ((r * 4 / 5) << 16) | ((g * 4 / 5) << 8) | (b * 4 / 5);

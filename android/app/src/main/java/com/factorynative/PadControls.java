@@ -213,6 +213,21 @@ final class PadControls {
         return a.dp(dp);
     }
 
+    private View backdrop;
+
+    /** A black backdrop under the elements, over the game (the editor's switch), or none. */
+    void backdrop(boolean on) {
+        if (on && backdrop == null) {
+            backdrop = new View(a);
+            backdrop.setBackgroundColor(0xFF000000);
+            parent.addView(backdrop, parent.indexOfChild(anchor),  // below the anchor: below every element
+                    new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        } else if (!on && backdrop != null) {
+            parent.removeView(backdrop);
+            backdrop = null;
+        }
+    }
+
     /** A left click at a point of the keys' overlay (the game's place there), or at the cursor in cursor mode. */
     void clickAt(float x, float y) {
         if (a.cursorMode) {

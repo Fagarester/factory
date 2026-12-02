@@ -1430,21 +1430,37 @@ public class GameActivity extends SDLActivity {
         }
     }
 
-    /** A radio button of a controls kind with the pencil of its editor on the right. */
+    /** A framed box for one kind of keys in the gear menu. */
+    private LinearLayout kindBox() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(6), dp(4), dp(6), dp(6));
+        return b;
+    }
+
+    /** A radio button of a controls kind with the pencil of its editor on the right: a button with a drawn pencil. */
     private LinearLayout kindRow(android.widget.RadioButton rb, String pencilName, Runnable pencilClick) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(rb, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView pencil = new TextView(this);
-        pencil.setText("✎");
-        pencil.setTextSize(22);
+        pencil.setTag("tab");  // the menu's theming leaves its look be
+        boolean game = skinned();
+        pencil.setBackground(game ? skin.button() : background(style, false, false, false));
+        android.graphics.drawable.Drawable pd = PadLook.pencil(game ? 0xFF000000 : style.text);
+        pd.setBounds(0, 0, dp(22), dp(22));
+        android.text.SpannableString sp = new android.text.SpannableString(" ");
+        sp.setSpan(new android.text.style.ImageSpan(pd, android.text.style.DynamicDrawableSpan.ALIGN_CENTER), 0, 1, 0);
+        pencil.setText(sp);
         pencil.setGravity(Gravity.CENTER);
         pencil.setContentDescription(pencilName);
         pencil.setOnClickListener(v -> {
             if (rb.isEnabled()) pencilClick.run();
         });
-        row.addView(pencil, new LinearLayout.LayoutParams(dp(48), dp(44)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(40));
+        lp.setMargins(dp(4), dp(2), 0, dp(2));
+        row.addView(pencil, lp);
         return row;
     }
 
@@ -1579,6 +1595,7 @@ public class GameActivity extends SDLActivity {
         showPadName.run();
         padName.setOnClickListener(v -> choosePadProfile(showPadName));
         int kindNow = controlsKind();
+        Runnable[] afterKind = {null};  // the boxes' tones (set below)
         for (int i = 0; i < kinds.length; i++) {
             final int k = i;
             kinds[i].setTextSize(15);
@@ -1589,25 +1606,46 @@ public class GameActivity extends SDLActivity {
                 prefs.edit().putInt("controlsKind", k).putBoolean("customControls", k == KIND_LUA).apply();
                 useControlsKind(k);
                 showPadName.run();
+                if (afterKind[0] != null) afterKind[0].run();
             });
         }
-        controls.addView(stdKind);
-        controls.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
-        controls.addView(kindRow(padKind, Tr.t("Редактор профилей"), () -> {
+        // each kind in a framed box; the chosen one in another tone
+        LinearLayout stdBox = kindBox(), padBox = kindBox(), luaBox = kindBox();
+        stdBox.addView(stdKind);
+        stdBox.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
+        padBox.addView(kindRow(padKind, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();
         }));
-        controls.addView(padName);
-        controls.addView(menuNote(Tr.t("Раскладки из элементов, как в Factory: кнопки, стик, крестовина, трекпад, ряд клавиш, "
-                + "колесо, радиальное меню. Несколько профилей, ✎ — расставить и настроить.")));
-        controls.addView(kindRow(luaKind, Tr.t("Редактор управления"), () -> {
+        padBox.addView(padName);
+        padBox.addView(menuNote(Tr.t("Раскладки из элементов: кнопки, стик, колесо, радиальное меню, шторка, своё меню. "
+                + "Несколько профилей; карандаш — расставить и настроить.")));
+        luaBox.addView(kindRow(luaKind, Tr.t("Редактор управления"), () -> {
             luaKind.setChecked(true);
             openControlsEditor();
         }));
-        controls.addView(menuNote(CustomKeys.available()
-                ? Tr.t("Свои кнопки: ✎ — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. "
+        luaBox.addView(menuNote(CustomKeys.available()
+                ? Tr.t("Свои кнопки: карандаш — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. "
                         + "За основу взяты наши кнопки и их механики.")
                 : Tr.t("Недоступно: в этой сборке нет Lua (libfnlua.so).")));
+        LinearLayout[] boxes = {stdBox, padBox, luaBox};
+        Runnable paintKinds = () -> {
+            for (int i = 0; i < boxes.length; i++) boxes[i].setBackground(PadLook.choiceBox(this, kinds[i].isChecked()));
+        };
+        for (LinearLayout b : boxes) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, dp(3), 0, dp(3));
+            controls.addView(b, lp);
+        }
+        paintKinds.run();
+        for (int i = 0; i < kinds.length; i++) {
+            final int k = i;
+            boxes[i].setOnClickListener(v -> {  // a tap anywhere in the box chooses the kind
+                if (kinds[k].isEnabled()) kinds[k].setChecked(true);
+            });
+        }
+        afterKind[0] = paintKinds;
         dimOff(CustomKeys.available(), luaKind);
         luaKind.setEnabled(CustomKeys.available());
         android.widget.RadioGroup mode = new android.widget.RadioGroup(this);

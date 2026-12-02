@@ -103,16 +103,21 @@ final class PadColor {
         LinearLayout hexRow = new LinearLayout(a);
         hexRow.setGravity(Gravity.CENTER_VERTICAL);
         hexRow.addView(hex, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Button copy = new android.widget.Button(a);
-        copy.setAllCaps(false);
+        TextView copy = new TextView(a);  // a small button beside the code
         copy.setText(Tr.t("Копировать"));
+        copy.setTextSize(12);
+        copy.setGravity(android.view.Gravity.CENTER);
+        copy.setPadding(a.dp(8), 0, a.dp(8), 0);
+        PadLook.button(a, copy);
         copy.setOnClickListener(v -> {
             String code = String.format("#%06X", now[0] & 0xFFFFFF);
             android.content.ClipboardManager cm = (android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText(Tr.t("Цвет"), code));
             android.widget.Toast.makeText(a, Tr.t("Скопировано: ") + code, android.widget.Toast.LENGTH_SHORT).show();
         });
-        hexRow.addView(copy);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(30));
+        cp.leftMargin = a.dp(6);
+        hexRow.addView(copy, cp);
         box.addView(hexRow);
         boolean[] typing = {false};
         refresh[0] = () -> {
@@ -211,6 +216,11 @@ final class PadColor {
         s.setTag("noskin");  // its track shows the colours of its range, not the game's bar
         s.setMax(100);
         s.setMinimumHeight(a.dp(28));
+        if (a.skinned()) {  // the game's knob on it, as the gear menu's sliders
+            s.setThumb(a.skin.knob());
+            s.setThumbTintList(null);
+            s.setSplitTrack(false);
+        }
         box.addView(s);
         return s;
     }
@@ -219,8 +229,14 @@ final class PadColor {
     private static android.graphics.drawable.Drawable range(GameActivity a, int... colors) {
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, colors);
-        g.setCornerRadius(a.dp(4f));
-        g.setSize(1, a.dp(10));
+        if (a.skinned()) {  // square, framed dark: as the game's bars
+            g.setCornerRadius(0);
+            g.setStroke(a.dp(1), 0xFF1E1E1E);
+            g.setSize(1, a.dp(12));
+        } else {
+            g.setCornerRadius(a.dp(4f));
+            g.setSize(1, a.dp(10));
+        }
         return g;
     }
 
