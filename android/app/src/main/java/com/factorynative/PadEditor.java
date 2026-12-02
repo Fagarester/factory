@@ -428,43 +428,51 @@ final class PadEditor extends FrameLayout {
 
     private String panelTitle;
     // the panel window moved by its title: where the finger took it, where the window was; whether it was moved by hand
-    private float grabX, grabY, winX, winY;
+    private float grabX, winX;
     private boolean panelPlaced;
 
-    /**
-     * Moves the panel window after the finger on its title; let go near the top, left or right edge (about 3.5 mm) it
-     * sticks to that edge and centres along it (in a corner: to both edges).
-     */
+    /** Where the panel window is across the screen: 0 at the left edge … 1 at the right edge (kept when the screen turns). */
+    private float panelFrac = 1f;
+
+    /** The panel window at its place: as wide as it fits (at most 330 dp), the whole height, at panelFrac across. */
+    private void placePanel() {
+        int w = getWidth();
+        if (w <= 0) return;
+        LayoutParams lp = (LayoutParams) panelBox.getLayoutParams();
+        int pw = Math.min(a.dp(330), w), want = lp.height;
+        if (lp.width != pw || want != LayoutParams.MATCH_PARENT) {
+            lp.width = pw;
+            lp.height = LayoutParams.MATCH_PARENT;
+            panelBox.setLayoutParams(lp);
+        }
+        panelBox.setX(Math.max(0, Math.min(1, panelFrac)) * (w - pw));
+        panelBox.setY(0);
+    }
+
+    /** Moves the panel window after the finger on its title, anywhere across; it stays where it is let go. */
     private boolean dragPanel(View v, MotionEvent e) {
-        float w = getWidth(), h = getHeight(), pw = panelBox.getWidth(), ph = panelBox.getHeight();
+        float w = getWidth(), pw = panelBox.getWidth();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 grabX = e.getRawX();
-                grabY = e.getRawY();
                 winX = panelBox.getX();
-                winY = panelBox.getY();
-                panelBox.animate().cancel();
                 return true;
-            case MotionEvent.ACTION_MOVE:
-                panelBox.setX(Math.max(0, Math.min(w - pw, winX + e.getRawX() - grabX)));
-                panelBox.setY(Math.max(0, Math.min(h - ph, winY + e.getRawY() - grabY)));
+            case MotionEvent.ACTION_MOVE: {
+                float x = Math.max(0, Math.min(w - pw, winX + e.getRawX() - grabX));
+                panelBox.setX(x);
+                panelFrac = w > pw ? x / (w - pw) : 0;
                 panelPlaced = true;
                 return true;
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL: {
-                float x = panelBox.getX(), y = panelBox.getY(), snap = a.dp(22f);  // ~3.5 mm
-                boolean top = y < snap, left = x < snap, right = w - (x + pw) < snap;
-                float tx = x, ty = y;
-                if (left) tx = 0;
-                else if (right) tx = w - pw;
-                if (top) ty = 0;
-                if (top && !left && !right) tx = (w - pw) / 2f;        // on the top: centred across
-                if ((left || right) && !top) ty = (h - ph) / 2f;       // on a side: centred up and down
-                if (tx != x || ty != y) panelBox.animate().x(tx).y(ty).setDuration(150).start();
-                return true;
             }
+            default:
+                return true;
         }
-        return true;
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        post(this::placePanel);  // the screen turned: the same place across, the whole height again
     }
     private boolean gridPinned, blackBg;  // the panel head's switches: the grid shown, a black background
 
@@ -593,18 +601,9 @@ final class PadEditor extends FrameLayout {
         }
         head.addView(x, new LinearLayout.LayoutParams(a.dp(40), a.dp(40)));
         // the panel stays clear of the selected element: on the left if the element is on the right
-        // 90 % of the screen high (room to move it); until it is moved by hand, on the side away from the element
-        LayoutParams lp = (LayoutParams) panelBox.getLayoutParams();
-        int ph = Math.round(getHeight() * 0.9f);
-        if (lp.height != ph && ph > 0) {
-            lp.height = ph;
-            panelBox.setLayoutParams(lp);
-        }
-        if (!panelPlaced) {
-            boolean left = selected != null && element && selected.e.x > 0.55f;
-            panelBox.setX(left ? 0 : Math.max(0, getWidth() - a.dp(330)));
-            panelBox.setY(Math.max(0, (getHeight() - ph) / 2f));
-        }
+        // the whole screen high, its rows scroll; until it is moved by hand, on the side away from the element
+        if (!panelPlaced) panelFrac = selected != null && element && selected.e.x > 0.55f ? 0f : 1f;
+        placePanel();
         panelBox.setVisibility(VISIBLE);
     }
 
