@@ -802,6 +802,9 @@ final class PadEditor extends FrameLayout {
         try {
             PadProfile p = PadProfile.parse(state);
             p.file = work.file;
+            // the same element stays chosen (by its place in the profile) and its panel open, if it is still there
+            int at = selected != null ? work.elements.indexOf(selected.e) : -1;
+            boolean open = panelBox.getVisibility() == VISIBLE;
             endMulti();
             picking = false;
             selected = null;
@@ -809,7 +812,13 @@ final class PadEditor extends FrameLayout {
             work = p;
             pads.apply(work);
             committed = state;
-            closePanel();
+            PadView again = null;
+            if (at >= 0 && at < work.elements.size())
+                for (PadView v : pads.views) if (v.e == work.elements.get(at)) again = v;
+            if (again != null) {
+                select(again);  // an open panel shows it again (same tab, same scroll)
+                if (open && panelBox.getVisibility() != VISIBLE) openPanel();
+            } else closePanel();
             showInfo();
         } catch (Exception e) {
             toast(Tr.t("Шаг не восстановлен: ") + e.getMessage());
