@@ -1446,14 +1446,14 @@ public class GameActivity extends SDLActivity {
         w.width(520);
     }
 
-    private LinearLayout.LayoutParams boxLp() {
+    LinearLayout.LayoutParams boxLp() {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(3), 0, dp(3));
         return lp;
     }
 
-    private LinearLayout kindBox() {
+    LinearLayout kindBox() {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(6), dp(4), dp(6), dp(6));

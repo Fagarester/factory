@@ -28,15 +28,15 @@ final class GraphicsPage {
         LinearLayout g = new LinearLayout(a);
         g.setOrientation(LinearLayout.VERTICAL);
         android.widget.CheckBox rotate = new android.widget.CheckBox(a);
-        rotate.setText(Tr.t("Автоповорот экрана"));
+        // on: the screen stays as it is now (the pref keeps its old sense: autoRotate = not fixed)
+        rotate.setText(Tr.t("Фиксировать ориентацию экрана"));
         rotate.setTextSize(15);
-        rotate.setChecked(a.gamePrefs().getBoolean("autoRotate", true));
+        rotate.setChecked(!a.gamePrefs().getBoolean("autoRotate", true));
         rotate.setOnCheckedChangeListener((b, on) -> {
-            a.gamePrefs().edit().putBoolean("autoRotate", on).putInt("rotationLock", a.currentOrientation()).apply();
+            a.gamePrefs().edit().putBoolean("autoRotate", !on).putInt("rotationLock", a.currentOrientation()).apply();
             a.applyRotation();
         });
         g.addView(rotate);
-        g.addView(a.menuNote(Tr.t("Выключен — экран остаётся в том положении, в котором он сейчас (книжное, альбомное влево или вправо), как ни поворачивай телефон.")));
         TextView outText = a.menuNote(""), scaleText = a.menuNote("");
         outText.setTextSize(15);
         scaleText.setTextSize(15);
@@ -111,18 +111,27 @@ final class GraphicsPage {
             applyScale.run();
         });
         kind.setOnCheckedChangeListener((gr, id) -> applyScale.run());
-        g.addView(outText);
-        g.addView(outBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        g.addView(upOn);
-        g.addView(scaleText);
-        g.addView(scaleBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        g.addView(kind);
-        g.addView(info);
+        LinearLayout res = framed(g);  // the resolution and the upscale in a framed box
+        res.addView(outText);
+        res.addView(outBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        res.addView(upOn);
+        res.addView(scaleText);
+        res.addView(scaleBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        res.addView(kind);
+        res.addView(info);
         describe.run();
         addRendererChoice(g, lp);
         android.widget.ScrollView sv = new android.widget.ScrollView(a);
         sv.addView(g);
         return sv;
+    }
+
+    /** A framed box (as the gear menu's other boxes) added to g. */
+    private LinearLayout framed(LinearLayout g) {
+        LinearLayout b = a.kindBox();
+        b.setBackground(PadLook.choiceBox(a, false));
+        g.addView(b, a.boxLp());
+        return b;
     }
 
     /** "Графика": OpenGL ES or Vulkan, and the game's atlas cache (on by default) — for the next start of the game
@@ -134,8 +143,9 @@ final class GraphicsPage {
         TextView head = new TextView(a);
         head.setText(Tr.t("Рендер"));
         head.setTextSize(16);  // a heading in the game's look (FactorioSkin: caption colour, bold)
-        head.setPadding(0, a.dp(12), 0, 0);
-        g.addView(head);
+        LinearLayout box = framed(g);  // the renderer in a framed box
+        head.setPadding(0, 0, 0, 0);
+        box.addView(head);
         android.widget.RadioGroup r = new android.widget.RadioGroup(a);
         android.widget.RadioButton gles = new android.widget.RadioButton(a), vk = new android.widget.RadioButton(a);
         // "native": the share of the game's graphics calls per frame that reach the driver without our layer
@@ -148,7 +158,7 @@ final class GraphicsPage {
             r.addView(rb);
         }
         (lp.getBoolean("vulkan", false) ? vk : gles).setChecked(true);
-        g.addView(r);
+        box.addView(r);
         // ANGLE: only with OpenGL ES (the system's OpenGL ES on Vulkan), shown while OpenGL ES is chosen
         android.widget.CheckBox angle = new android.widget.CheckBox(a);
         angle.setText(Tr.t("ANGLE (системный, OpenGL ES через Vulkan)"));
@@ -182,7 +192,6 @@ final class GraphicsPage {
             mark.run();
         });
         mark.run();
-        g.addView(restart, a.fullWidth(a.dp(4)));
         android.widget.CheckBox cache = new android.widget.CheckBox(a);
         cache.setText(Tr.t("Кэш атласов игры — быстрая загрузка со второго запуска"));
         cache.setTextSize(15);
@@ -216,6 +225,7 @@ final class GraphicsPage {
         int side = a.dp(44);
         cacheRow.addView(trash, new LinearLayout.LayoutParams(side, side));
         g.addView(cacheRow);
+        g.addView(restart, a.fullWidth(a.dp(10)));  // at the very bottom
     }
 
     /** The game's trash icon (core/graphics/icons/mip/trash.png: 32 x 32 and its mips side by side), or null. */
