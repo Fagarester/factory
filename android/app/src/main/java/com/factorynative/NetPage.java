@@ -2,7 +2,6 @@ package com.factorynative;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
@@ -405,15 +404,17 @@ final class NetPage implements NetTunnel.Listener {
         } else toast(Tr.t("Это не код FNative"));
     }
 
+    /** The game's screen (NetPage lives in its gear menu): the windows in the menu's look (PadDialog). */
+    private GameActivity game() {
+        return (GameActivity) a;
+    }
+
     private void askPassword(Consumer<String> then) {
         EditText e = new EditText(a);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         e.setHint("xxxx-xxxx-xxxx");
-        new AlertDialog.Builder(a).setTitle(Tr.t("Пароль приглашения"))
-                .setMessage(Tr.t("Хост видит пароль у себя под QR. Спроси его у него."))
-                .setView(e)
-                .setPositiveButton(Tr.t("Открыть"), (d, w) -> then.accept(e.getText().toString()))
-                .setNegativeButton(Tr.t("Отмена"), null).show();
+        PadDialog.field(game(), Tr.t("Пароль приглашения"), Tr.t("Хост видит пароль у себя под QR. Спроси его у него."), e,
+                Tr.t("Открыть"), () -> then.accept(e.getText().toString()));
     }
 
     /** Host: an own password for the invite instead of the made one. */
@@ -423,24 +424,18 @@ final class NetPage implements NetTunnel.Listener {
         EditText e = new EditText(a);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         e.setText(t.invitePassword);
-        new AlertDialog.Builder(a).setTitle(Tr.t("Свой пароль"))
-                .setMessage(Tr.t("Не короче 8 знаков; длиннее — надёжнее. QR сменится, игроки в игре останутся."))
-                .setView(e)
-                .setPositiveButton(Tr.t("Сохранить"), (d, w) -> {
+        PadDialog.field(game(), Tr.t("Свой пароль"), Tr.t("Не короче 8 знаков; длиннее — надёжнее. QR сменится, игроки в игре останутся."), e,
+                Tr.t("Сохранить"), () -> {
                     if (!t.setInvitePassword(e.getText().toString())) toast(Tr.t("Слишком короткий пароль: нужно не меньше 8 знаков"));
-                })
-                .setNegativeButton(Tr.t("Отмена"), null).show();
+                });
     }
 
     private void askPin(Consumer<String> then) {
         EditText e = new EditText(a);
         e.setInputType(InputType.TYPE_CLASS_NUMBER);
         e.setHint("000000");
-        new AlertDialog.Builder(a).setTitle(Tr.t("PIN хоста"))
-                .setMessage(Tr.t("Хост видит 6 цифр у себя на экране. Спроси их у него."))
-                .setView(e)
-                .setPositiveButton(Tr.t("Подключиться"), (d, w) -> then.accept(e.getText().toString().trim()))
-                .setNegativeButton(Tr.t("Отмена"), null).show();
+        PadDialog.field(game(), Tr.t("PIN хоста"), Tr.t("Хост видит 6 цифр у себя на экране. Спроси их у него."), e,
+                Tr.t("Подключиться"), () -> then.accept(e.getText().toString().trim()));
     }
 
     private void startCamera() {
@@ -516,10 +511,7 @@ final class NetPage implements NetTunnel.Listener {
         }
         EditText e = new EditText(a);
         e.setHint("FNJ1… / FNA1…");
-        new AlertDialog.Builder(a).setTitle(Tr.t("Код"))
-                .setView(e)
-                .setPositiveButton("OK", (d, w) -> handle(e.getText().toString()))
-                .setNegativeButton(Tr.t("Отмена"), null).show();
+        PadDialog.field(game(), Tr.t("Код"), null, e, "OK", () -> handle(e.getText().toString()));
     }
 
     private void copy(String text) {
@@ -770,11 +762,9 @@ final class NetPage implements NetTunnel.Listener {
         ui.post(() -> {
             NetTunnel t = tunnel;
             if (t == null) return;
-            new AlertDialog.Builder(a).setTitle(Tr.t("Новый игрок"))
-                    .setMessage("«" + who + "» " + Tr.t("хочет подключиться к твоей сети."))
-                    .setPositiveButton(Tr.t("Пустить"), (d, w) -> t.approve(gid, true))
-                    .setNegativeButton(Tr.t("Отказать"), (d, w) -> t.approve(gid, false))
-                    .setCancelable(false).show();
+            new PadDialog(game(), Tr.t("Новый игрок")).message("«" + who + "» " + Tr.t("хочет подключиться к твоей сети."))
+                    .button(Tr.t("Отказать"), () -> t.approve(gid, false)).button(Tr.t("Пустить"), () -> t.approve(gid, true))
+                    .cancelable(false).show();
         });
     }
 

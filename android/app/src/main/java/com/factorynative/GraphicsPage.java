@@ -171,11 +171,9 @@ final class GraphicsPage {
         // a plain restart: no save, no save loaded after it (the game starts at its main menu); highlighted while the
         // chosen renderer is not the running one
         android.widget.Button restart = a.menuButton(Tr.t("Перезапустить игру"));
-        restart.setOnClickListener(v -> new android.app.AlertDialog.Builder(a)
-                .setMessage(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
-                .setPositiveButton(Tr.t("Перезапустить"), (d, w) -> a.restartThroughLauncher())
-                .setNegativeButton(Tr.t("Отмена"), null)
-                .show());
+        restart.setOnClickListener(v -> new PadDialog(a, null)
+                .message(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
+                .button(Tr.t("Отмена"), null).button(Tr.t("Перезапустить"), a::restartThroughLauncher).show());
         android.content.res.ColorStateList plain = restart.getTextColors();
         Runnable mark = () -> {
             angle.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);
@@ -211,15 +209,14 @@ final class GraphicsPage {
         trash.setOnClickListener(v -> {
             File f = a.gameDir() != null ? new File(a.gameDir(), "atlas-cache.dat") : null;
             long mb = f != null && f.isFile() ? f.length() >> 20 : 0;
-            new android.app.AlertDialog.Builder(a)
-                    .setMessage(mb > 0 ? String.format(java.util.Locale.ROOT, Tr.t("Сбросить кэш атласов (%d МБ)? Игра соберёт его заново при следующем запуске (дольше обычного)."), mb)
-                            : Tr.t("Кэша атласов нет."))
-                    .setPositiveButton(mb > 0 ? Tr.t("Сбросить") : "OK", (d, w) -> {
-                        if (mb > 0 && f.delete())
-                            android.widget.Toast.makeText(a, Tr.t("Кэш атласов удалён"), android.widget.Toast.LENGTH_SHORT).show();
-                    })
-                    .setNegativeButton(mb > 0 ? Tr.t("Отмена") : null, null)
-                    .show();
+            PadDialog w = new PadDialog(a, null).message(mb > 0
+                    ? String.format(java.util.Locale.ROOT, Tr.t("Сбросить кэш атласов (%d МБ)? Игра соберёт его заново при следующем запуске (дольше обычного)."), mb)
+                    : Tr.t("Кэша атласов нет."));
+            if (mb > 0) w.button(Tr.t("Отмена"), null).button(Tr.t("Сбросить"), () -> {
+                if (f.delete()) android.widget.Toast.makeText(a, Tr.t("Кэш атласов удалён"), android.widget.Toast.LENGTH_SHORT).show();
+            });
+            else w.button("OK", null);
+            w.show();
         });
         LinearLayout cacheRow = new LinearLayout(a);
         cacheRow.setOrientation(LinearLayout.HORIZONTAL);

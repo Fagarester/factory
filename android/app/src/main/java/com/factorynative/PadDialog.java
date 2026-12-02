@@ -181,6 +181,30 @@ final class PadDialog {
         new PadDialog(a, null).content(text(a, question)).button(Tr.t("Нет"), null).button(yesName, yes).show();
     }
 
+    /** A text as the content (a question, a warning). */
+    PadDialog message(String s) {
+        return content(text(a, s));
+    }
+
+    /** Whether the back key and a tap beside the window close it (a question that must be answered: false). */
+    PadDialog cancelable(boolean on) {
+        d.setCancelable(on);
+        return this;
+    }
+
+    /** A field to type in under an optional note; ok runs on the okName button. */
+    static PadDialog field(GameActivity a, String title, String note, EditText e, String okName, Runnable ok) {
+        PadDialog w = new PadDialog(a, title);
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
+        if (note != null) l.addView(text(a, note));
+        e.setSingleLine(true);
+        l.addView(e);
+        w.content(l).button(Tr.t("Отмена"), null).button(okName, ok).show();
+        e.requestFocus();
+        return w;
+    }
+
     /** A line of text for a window's content (a question, a note). */
     static TextView text(GameActivity a, String s) {
         TextView t = new TextView(a);

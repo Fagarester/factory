@@ -72,25 +72,23 @@ final class GameFilesSection {
         String name = level == TextureCompressor.STRONG ? Tr.t("сильное ×5") : Tr.t("лёгкое ×2");
         String back = Tr.t("Вернуть оригинальные текстуры будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение "
                 + "(и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.");
-        new android.app.AlertDialog.Builder(a)
-                .setTitle(Tr.t("Внимание: это безвозвратно"))
-                .setMessage(Tr.t("Сжатие текстур (") + name + Tr.t(") навсегда изменит файлы игры в её папке:\n") + dir
+        new PadDialog(a, Tr.t("Внимание: это безвозвратно"))
+                .message(Tr.t("Сжатие текстур (") + name + Tr.t(") навсегда изменит файлы игры в её папке:\n") + dir
                         + Tr.t("\n\nКартинка станет хуже, место на диске освободится. Скорость игры и видеопамять не изменятся.\n\n") + back)
-                .setPositiveButton(Tr.t("Понимаю, дальше"), (d, w) -> new android.app.AlertDialog.Builder(a)
-                        .setTitle(Tr.t("Последнее предупреждение"))
-                        .setMessage(Tr.t("Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля "
+                .button(Tr.t("Отмена"), null)
+                .button(Tr.t("Понимаю, дальше"), () -> new PadDialog(a, Tr.t("Последнее предупреждение"))
+                        .message(Tr.t("Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля "
                                 + "(скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска."))
-                        .setPositiveButton(Tr.t("Сжать навсегда"), (d2, w2) -> runCompression(dir, level, after))
-                        .setNegativeButton(Tr.t("Отмена"), null).show())
-                .setNegativeButton(Tr.t("Отмена"), null).show();
+                        .button(Tr.t("Отмена"), null)
+                        .button(Tr.t("Сжать навсегда"), () -> runCompression(dir, level, after)).show())
+                .show();
     }
 
     private void runCompression(File dir, int level, Runnable after) {
         TextView text = a.menuNote(Tr.t("Сжимаю текстуры: 0%"));
         text.setTextSize(15);
-        text.setPadding(a.dp(20), a.dp(16), a.dp(20), a.dp(8));
-        android.app.AlertDialog progress = new android.app.AlertDialog.Builder(a)
-                .setTitle(Tr.t("Сжатие текстур игры")).setView(text).setCancelable(false).show();
+        text.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(8));
+        PadDialog progress = new PadDialog(a, Tr.t("Сжатие текстур игры")).content(text).cancelable(false).show();
         new Thread(() -> {
             TextureCompressor.Result r = TextureCompressor.compressInPlace(dir, level,
                     p -> a.runOnUiThread(() -> text.setText(Tr.t("Сжимаю текстуры: ") + p + "%")));
@@ -105,12 +103,11 @@ final class GameFilesSection {
             a.runOnUiThread(() -> {
                 progress.dismiss();
                 after.run();
-                new android.app.AlertDialog.Builder(a)
-                        .setTitle(r.ok ? Tr.t("Текстуры сжаты") : Tr.t("Сжатие закончилось с ошибками"))
-                        .setMessage(String.format(java.util.Locale.ROOT, Tr.t("Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска "
+                new PadDialog(a, r.ok ? Tr.t("Текстуры сжаты") : Tr.t("Сжатие закончилось с ошибками"))
+                        .message(String.format(java.util.Locale.ROOT, Tr.t("Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска "
                                 + "(кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt"),
                                 r.shrunk, r.total, r.inBytes >> 20, r.outBytes >> 20))
-                        .setPositiveButton("OK", null).show();
+                        .button("OK", null).show();
             });
         }, "fnative-texshrink").start();
     }
@@ -159,21 +156,20 @@ final class GameFilesSection {
                 + "− файловый менеджер её не видит: моды и сохранения класть труднее;\n"
                 + "− FNative Lab (если установлена) перестанет находить игру: у каждого приложения своя внутренняя память.")));
         android.widget.Button move = a.menuButton(internal ? Tr.t("Вернуть игру в общую память (Download)") : Tr.t("Перенести игру во внутреннюю память"));
-        move.setOnClickListener(v -> new android.app.AlertDialog.Builder(a)
-                .setTitle(move.getText())
-                .setMessage(Tr.t("Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n")
+        move.setOnClickListener(v -> new PadDialog(a, move.getText().toString())
+                .message(Tr.t("Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n")
                         + (internal ? Tr.t("Папка вернётся в Download/factorio (или factorio-2, если та занята).")
                                 : Tr.t("Помни: при удалении приложения или «Очистить данные» игра с сохранениями удалится."))
                         + Tr.t("\n\nПеренос идёт по файлу: если он прервётся, то продолжится при следующем запуске."))
-                .setPositiveButton(Tr.t("Перенести"), (d, w) -> {
+                .button(Tr.t("Отмена"), null)
+                .button(Tr.t("Перенести"), () -> {
                     android.content.Intent go = new android.content.Intent(a, LauncherActivity.class)
                             .putExtra(LauncherActivity.EXTRA_MOVE_GAME, internal ? "shared" : "internal")
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     if (a.netPage() != null) a.netPage().destroy();
                     a.startActivity(go);
                     a.hudHandler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
-                })
-                .setNegativeButton(Tr.t("Отмена"), null).show());
+                }).show());
         box.addView(move, a.fullWidth(a.dp(4)));
         return box;
     }
