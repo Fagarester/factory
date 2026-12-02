@@ -24,10 +24,17 @@ final class Hud {
     private final float[] graphFrames = new float[120];
     private final int[] gamePing = new int[5];
     private View root;
-    private TextView text, cpuLoad, ramLoad, gpuLoad, pingLoad, cpuPanel, gpuPanel;
+    private TextView fpsT, upsT, wattT, cpuLoad, ramLoad, gpuLoad, pingLoad;
+    private LinearLayout row;
     private FrameGraph graph;
-    // the gear menu's switches of the panels (made here: they act on the panels)
-    CheckBox graphBox, cpuBox, gpuBox;
+    // the gear menu's switch of the frame-time graph (made here: it acts on the graph)
+    CheckBox graphBox;
+    /** The strip's items in their order: the pref of each (shown or not), its name in the gear menu. */
+    static final String[][] ITEMS = {
+        {"hudFps", "FPS"}, {"hudUps", "UPS"}, {"hudWatts", "Ватты"}, {"hudCpu", "ЦП, %"}, {"hudRam", "RAM"},
+        {"hudGpu", "ГП, %"}, {"hudPing", "Пинг"},
+    };
+    private TextView[] items;
     // the multiplayer ping (loader/netping.c), off until switched on
     private boolean pingOn;
     // "RAM в HUD": the game process's memory as Android counts it (total PSS: Java, native, graphics), sampled every
@@ -54,76 +61,55 @@ final class Hud {
         return b;
     }
 
-    private TextView panel() {
-        TextView t = new TextView(act);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(12);
-        t.setTypeface(android.graphics.Typeface.MONOSPACE);
-        t.setBackgroundColor(0x55000000);
-        t.setPadding(dp(6), dp(2), dp(6), dp(4));
-        t.setVisibility(View.GONE);
-        return t;
-    }
-
-    /** One strip that never changes size; panels open under it, side by side, flush with the strip. */
+    /**
+     * The strip: the items shown (FPS, UPS, watts, ЦП, RAM, ГП, ping, each switched in the gear menu), as wide as they
+     * are; the frame-time graph under it, as wide as the strip.
+     */
     void addTo(android.view.ViewGroup layout, boolean on) {
         LinearLayout column = new LinearLayout(act);
         column.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout row = new LinearLayout(act);
+        row = new LinearLayout(act);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setBackgroundColor(0x77000000);
-        row.setPadding(dp(8), 0, dp(4), 0);
-        text = new TextView(act);
-        text.setTextColor(Color.WHITE);
-        text.setTextSize(14);
-        text.setTypeface(android.graphics.Typeface.MONOSPACE);
-        text.setText("FPS – · UPS – · – W");
-        row.addView(text);
-
-        graphBox = box(Tr.t("График времени кадра"));
-        cpuBox = box(Tr.t("ЦП по ядрам"));
-        gpuBox = box(Tr.t("Частота ГП"));
+        row.setPadding(dp(8), 0, dp(8), 0);
+        fpsT = new TextView(act);
+        upsT = new TextView(act);
+        wattT = new TextView(act);
         cpuLoad = new TextView(act);
         ramLoad = new TextView(act);  // right after ЦП (the user's choice, 2026-11-26)
         gpuLoad = new TextView(act);
-        pingLoad = new TextView(act);  // after ЦП and ГП; only in a network game
-        for (TextView t : new TextView[] {cpuLoad, ramLoad, gpuLoad, pingLoad}) {
+        pingLoad = new TextView(act);  // last; only in a network game
+        items = new TextView[] {fpsT, upsT, wattT, cpuLoad, ramLoad, gpuLoad, pingLoad};
+        for (TextView t : items) {
             t.setTextColor(Color.WHITE);
             t.setTextSize(14);
             t.setTypeface(android.graphics.Typeface.MONOSPACE);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            tp.setMargins(dp(10), dp(2), 0, dp(2));
-            row.addView(t, tp);
+            row.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         }
+        fpsT.setText("FPS –");
+        upsT.setText("UPS –");
+        wattT.setText("– W");
         cpuLoad.setText(Tr.t("ЦП –"));
         ramLoad.setText("RAM –");
-        ramOn = act.gamePrefs().getBoolean("hudRam", false);
-        ramLoad.setVisibility(ramOn ? View.VISIBLE : View.GONE);
-        startRamSampler();
         gpuLoad.setText(Tr.t("ГП –"));
-        pingLoad.setVisibility(View.GONE);
+        ramOn = act.gamePrefs().getBoolean("hudRam", false);
+        startRamSampler();
         column.addView(row);
 
-        LinearLayout panels = new LinearLayout(act);
-        panels.setOrientation(LinearLayout.HORIZONTAL);
+        graphBox = box(Tr.t("График времени кадра"));
         graph = new FrameGraph(act);
         graph.setVisibility(View.GONE);
-        panels.addView(graph, new LinearLayout.LayoutParams(dp(260), dp(90)));
-        cpuPanel = panel();
-        panels.addView(cpuPanel);
-        gpuPanel = panel();
-        panels.addView(gpuPanel);
-        column.addView(panels);
+        // as wide as the strip (the column is as wide as the strip; the graph fills it), at least a little
+        graph.setMinimumWidth(dp(120));
+        column.addView(graph, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(90)));
 
         graphBox.setOnCheckedChangeListener((b, show) -> {
             graph.setVisibility(show ? View.VISIBLE : View.GONE);
             handler.removeCallbacks(graphTick);
-            if (show) handler.post(graphTick);
+            if (show && root != null && root.getVisibility() == View.VISIBLE) handler.post(graphTick);
         });
-        cpuBox.setOnCheckedChangeListener((b, show) -> cpuPanel.setVisibility(show ? View.VISIBLE : View.GONE));
-        gpuBox.setOnCheckedChangeListener((b, show) -> gpuPanel.setVisibility(show ? View.VISIBLE : View.GONE));
+        shownItems();
 
         FrameLayout overlay = new FrameLayout(act);
         overlay.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -154,6 +140,7 @@ final class Hud {
         } catch (UnsatisfiedLinkError ignored) {
             // the loader is not there yet: set again with the next change
         }
+        shownItems();
     }
 
     boolean pingOn() {
@@ -162,8 +149,42 @@ final class Hud {
 
     void setRam(boolean on) {
         ramOn = on;
-        if (ramLoad != null) ramLoad.setVisibility(on ? View.VISIBLE : View.GONE);
+        shownItems();
     }
+
+    /** Whether the strip shows item i (ITEMS); FPS, UPS, watts, ЦП and ГП on by default, RAM and ping off. */
+    boolean itemOn(int i) {
+        String key = ITEMS[i][0];
+        if (key.equals("hudRam")) return ramOn;
+        if (key.equals("hudPing")) return pingOn;
+        return act.gamePrefs().getBoolean(key, true);
+    }
+
+    /** Item i (ITEMS) shown or not; remembered. */
+    void setItem(int i, boolean on) {
+        String key = ITEMS[i][0];
+        act.gamePrefs().edit().putBoolean(key, on).apply();
+        if (key.equals("hudRam")) setRam(on);
+        else if (key.equals("hudPing")) setPing(on);
+        shownItems();
+        if (on && root != null && root.getVisibility() == View.VISIBLE) update();
+    }
+
+    /** The items shown as chosen (ping: only while there is one), a gap between them, none before the first. */
+    private void shownItems() {
+        if (items == null) return;
+        boolean first = true;
+        for (int i = 0; i < items.length; i++) {
+            boolean on = itemOn(i) && (items[i] != pingLoad || pingShown);
+            items[i].setVisibility(on ? View.VISIBLE : View.GONE);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) items[i].getLayoutParams();
+            lp.setMargins(on && !first ? dp(10) : 0, dp(2), 0, dp(2));
+            items[i].setLayoutParams(lp);
+            if (on) first = false;
+        }
+    }
+
+    private boolean pingShown;  // a network game: the ping has something to show
 
     boolean ramOn() {
         return ramOn;
@@ -200,14 +221,18 @@ final class Hud {
         } catch (UnsatisfiedLinkError e) {
             return;
         }
-        text.setText(String.format(Locale.ROOT, "FPS %2.0f · UPS %2.0f · %s", stats[0], stats[1], dev.batteryWatts()));
-        ramLoad.setVisibility(ramOn ? View.VISIBLE : View.GONE);
+        fpsT.setText(String.format(Locale.ROOT, "FPS %2.0f", stats[0]));
+        upsT.setText(String.format(Locale.ROOT, "UPS %2.0f", stats[1]));
+        if (itemOn(2)) wattT.setText(dev.batteryWatts());
         if (ramOn) ramLoad.setText(ramText != null ? ramText : "RAM –");
         String ping = pingText();
-        pingLoad.setVisibility(ping != null ? View.VISIBLE : View.GONE);
+        if (pingShown != (ping != null)) {
+            pingShown = ping != null;
+            shownItems();
+        }
         if (ping != null) pingLoad.setText(ping);
-        updateCpu();
-        updateGpu();
+        if (itemOn(3)) updateCpu();
+        if (itemOn(5)) updateGpu();
     }
 
     private void updateCpu() {
@@ -220,25 +245,11 @@ final class Hud {
         }
         int game = dev.processLoad();
         cpuLoad.setText(avg >= 0 ? Tr.t("ЦП ") + avg + "%" : game >= 0 ? Tr.t("ЦП ") + game + "%" : Tr.t("ЦП –"));
-        if (cpuPanel.getVisibility() != View.VISIBLE) return;
-        StringBuilder sb = new StringBuilder();
-        for (int c = 0; c < dev.cores; c++) {
-            String cur = DeviceStats.coreMhz(c, "scaling_cur_freq"), max = DeviceStats.coreMhz(c, "cpuinfo_max_freq");
-            sb.append(String.format(Locale.ROOT, Tr.t("cpu%d %5s/%-5s МГц %4s"), c, cur != null ? cur : "–",
-                    max != null ? max : "–", loads != null ? loads[c] + "%" : "–"));
-            if (c < dev.cores - 1) sb.append('\n');
-        }
-        if (game >= 0) sb.append(String.format(Locale.ROOT, Tr.t("\nигра  %d%% всех ядер"), game));
-        cpuPanel.setText(sb);
     }
 
     private void updateGpu() {
         long busy = DeviceStats.firstNumber(DeviceStats.GPU_BUSY);
         gpuLoad.setText(busy >= 0 ? Tr.t("ГП ") + busy + "%" : Tr.t("ГП –"));
-        if (gpuPanel.getVisibility() != View.VISIBLE) return;
-        long cur = DeviceStats.firstNumber(DeviceStats.GPU_FREQ), max = DeviceStats.firstNumber(DeviceStats.GPU_MAX);
-        gpuPanel.setText(String.format(Locale.ROOT, Tr.t("%s\nчастота %s/%s МГц\nзагрузка %s"), DeviceStats.gpuName(),
-                cur > 0 ? DeviceStats.toMhz(cur) : "–", max > 0 ? DeviceStats.toMhz(max) : "–", busy >= 0 ? busy + "%" : "–"));
     }
 
     /** The network ping, or null when not in a network game: the game's own peers and our tunnel (NetPage). */

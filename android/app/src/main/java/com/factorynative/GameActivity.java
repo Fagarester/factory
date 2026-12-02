@@ -1873,33 +1873,50 @@ public class GameActivity extends SDLActivity {
         // Производительность: the HUD and its panels
         LinearLayout perf = new LinearLayout(this);
         perf.setOrientation(LinearLayout.VERTICAL);
+        // the HUD in a framed box (as the kinds of controls): the switch, what the strip shows (in its order), the graph
+        LinearLayout hudBox = kindBox();
+        hudBox.setBackground(PadLook.choiceBox(this, false));
         android.widget.CheckBox hudOn = new android.widget.CheckBox(this);
-        hudOn.setText(Tr.t("HUD сверху: FPS, UPS, ватты, загрузка ЦП и ГП"));
+        hudOn.setText(Tr.t("HUD сверху"));
         hudOn.setTextSize(15);
         hudOn.setChecked(prefs.getBoolean("hud", getIntent().getBooleanExtra(EXTRA_POWER_METER, false)));
-        hudOn.setOnCheckedChangeListener((b, on) -> hud.show(on));
-        perf.addView(hudOn);
-        perf.addView(menuNote(Tr.t("Панели под HUD:")));
-        android.widget.CheckBox pingOn = new android.widget.CheckBox(this);
-        pingOn.setText(Tr.t("Пинг в HUD: любая сетевая игра (LAN, серверы factorio.com, наша сеть)"));
-        pingOn.setChecked(hud.pingOn());
-        pingOn.setOnCheckedChangeListener((b, on) -> {
-            prefs.edit().putBoolean("hudPing", on).apply();
-            hud.setPing(on);
-        });
-        android.widget.CheckBox ramOn = new android.widget.CheckBox(this);
-        ramOn.setText(Tr.t("RAM в HUD: память игры, как её считает Android (вместе с видеопамятью), раз в 5 с"));
-        ramOn.setChecked(hud.ramOn());
-        ramOn.setOnCheckedChangeListener((b, on) -> {
-            prefs.edit().putBoolean("hudRam", on).apply();
-            hud.setRam(on);
-        });
-        for (android.widget.CheckBox b : new android.widget.CheckBox[] {hud.graphBox, hud.cpuBox, hud.gpuBox, pingOn, ramOn}) {
-            if (b == null) continue;
-            b.setTypeface(android.graphics.Typeface.DEFAULT);
-            b.setTextSize(15);
-            perf.addView(b);
+        hudBox.addView(hudOn);
+        hudBox.addView(menuNote(Tr.t("Полоса сверху: FPS · UPS · ватты · ЦП · RAM · ГП · пинг — что включено ниже, в этом порядке. "
+                + "Полоса шириной по своим пунктам.")));
+        java.util.List<View> hudParts = new java.util.ArrayList<>();
+        String[] itemNotes = {
+            Tr.t("кадры в секунду"), Tr.t("скорость игры, обновления в секунду"), Tr.t("расход батареи (на зарядке — «зарядка»)"),
+            Tr.t("нагрузка процессора"), Tr.t("память игры, как её считает Android (с видеопамятью), раз в 5 с"),
+            Tr.t("нагрузка видеочипа"), Tr.t("в сетевой игре: LAN, серверы factorio.com, наша сеть"),
+        };
+        for (int i = 0; i < Hud.ITEMS.length; i++) {
+            final int k = i;
+            android.widget.CheckBox c = new android.widget.CheckBox(this);
+            c.setText(Tr.t(Hud.ITEMS[i][1]) + " — " + itemNotes[i]);
+            c.setTextSize(14);
+            c.setChecked(hud.itemOn(i));
+            c.setOnCheckedChangeListener((b, on) -> hud.setItem(k, on));
+            hudParts.add(c);
         }
+        if (hud.graphBox != null) {
+            hud.graphBox.setText(Tr.t("График времени кадра — под полосой, по её ширине"));
+            hud.graphBox.setTypeface(android.graphics.Typeface.DEFAULT);
+            hud.graphBox.setTextSize(14);
+            hudParts.add(hud.graphBox);
+        }
+        for (View v : hudParts) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.leftMargin = dp(24);  // under the HUD switch
+            hudBox.addView(v, lp);
+        }
+        Runnable hudDim = () -> dimOff(hudOn.isChecked(), hudParts.toArray(new View[0]));
+        hudOn.setOnCheckedChangeListener((b, on) -> {
+            hud.show(on);
+            hudDim.run();
+        });
+        hudDim.run();
+        perf.addView(hudBox, boxLp());
         // the FPS limit, changed live: fewer frames, less power; the game's speed (UPS) stays
         TextView fpsText = menuNote("");
         fpsText.setTextSize(15);
