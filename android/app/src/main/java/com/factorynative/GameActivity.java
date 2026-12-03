@@ -410,6 +410,17 @@ public class GameActivity extends SDLActivity {
         }
     }
 
+    /** "Стандартные кнопки": the own Lua keys when the player saved them (the code editor), else the plain column. */
+    int standardKind() {
+        return CustomKeys.available() && CustomLayout.file().isFile() ? KIND_LUA : KIND_STANDARD;
+    }
+
+    /** The code editor's "Сбросить": the plain standard keys again. */
+    void useStandardKeys() {
+        getSharedPreferences("game", MODE_PRIVATE).edit().putInt("controlsKind", KIND_STANDARD).putBoolean("customControls", false).apply();
+        useControlsKind(KIND_STANDARD);
+    }
+
     /** The pencil: the editor over the game (the own keys switched on for it if they are not). */
     void openControlsEditor() {
         if (!CustomKeys.available()) return;
@@ -1695,19 +1706,20 @@ public class GameActivity extends SDLActivity {
         for (int i = 0; i < kinds.length; i++) {
             final int k = i;
             kinds[i].setTextSize(15);
-            kinds[i].setChecked(i == kindNow);
+            kinds[i].setChecked(i == (kindNow == KIND_LUA ? KIND_STANDARD : kindNow));  // the Lua keys show as "Стандартные"
             kinds[i].setOnCheckedChangeListener((b, checked) -> {
                 if (!checked || kindSync[0]) return;
                 for (android.widget.RadioButton o : kinds) if (o != b) o.setChecked(false);
-                prefs.edit().putInt("controlsKind", k).putBoolean("customControls", k == KIND_LUA).apply();
-                useControlsKind(k);
+                int kind = k == KIND_STANDARD ? standardKind() : k;
+                prefs.edit().putInt("controlsKind", kind).putBoolean("customControls", kind == KIND_LUA).apply();
+                useControlsKind(kind);
                 showPadName.run();
                 if (leaveGamepad[0] != null) leaveGamepad[0].run();  // a kind of keys: out of the gamepad mode
             });
         }
         // framed boxes: the standard keys and the own Lua keys (both of the keys' column) in one, first;
         // the custom profiles in another
-        LinearLayout stdBox = kindBox(), padBox = kindBox(), luaBox = stdBox;
+        LinearLayout stdBox = kindBox(), padBox = kindBox();
         // the tutorial of the standard keys, on their row at the right: a small button of the menu's look
         TextView learn = new TextView(this);
         learn.setText(Tr.t("Начать обучение управлению"));
@@ -1725,8 +1737,16 @@ public class GameActivity extends SDLActivity {
             showMenu(false);
             startTutorial();
         });
-        KindRow stdRow = new KindRow(this);
-        stdRow.addView(stdKind, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        KindRow stdRow = kindRow(stdKind, null, Tr.t("Редактор с помощью кода"), () -> {  // the own keys in Lua
+            if (!CustomKeys.available()) return;
+            prefs.edit().putInt("controlsKind", KIND_LUA).putBoolean("customControls", true).apply();
+            kindSync[0] = true;
+            for (android.widget.RadioButton o : kinds) o.setChecked(o == stdKind);
+            kindSync[0] = false;
+            if (leaveGamepad[0] != null) leaveGamepad[0].run();
+            useControlsKind(KIND_LUA);
+            openControlsEditor();
+        });
         TextView themes = new TextView(this);  // the key themes: the standard keys and the code editor's
         themes.setText(Tr.t("Темы"));
         themes.setGravity(Gravity.CENTER);
@@ -1742,44 +1762,57 @@ public class GameActivity extends SDLActivity {
         learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
         stdRow.addView(learn, learnLp);
         stdBox.addView(stdRow);
-        stdBox.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
+        stdBox.addView(menuNote(CustomKeys.available()
+                ? Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Карандаш — свои кнопки: двигать, менять размер, "
+                        + "добавлять и удалять, у каждой свой код на Lua («Сбросить» в редакторе — обратно к обычным).")
+                : Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
         android.widget.CheckBox driveBox = new android.widget.CheckBox(this);
         driveBox.setText(Tr.t("Кнопки транспорта (эксперимент)"));
         driveBox.setTextSize(14);
         driveBox.setChecked(DriveKeys.enabled(this));
-        driveBox.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("driveKeys", on).apply());
         stdBox.addView(kindRow(driveBox, null, Tr.t("Расположение кнопок транспорта"), this::openDriveEditor));
         stdBox.addView(menuNote(Tr.t("В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. "
                 + "Паукотрон — стиком.")));
-        android.widget.CheckBox fingerBox = new android.widget.CheckBox(this);
-        fingerBox.setText(Tr.t("Управление пальцем (эксперимент)"));
-        fingerBox.setTextSize(14);
+        // under the driving keys, one of two ways to drive (or none), only with the driving keys on
+        android.widget.CheckBox fingerBox = new android.widget.CheckBox(this), stickDriveBox = new android.widget.CheckBox(this);
+        fingerBox.setText(Tr.t("Езда за пальцем"));
+        stickDriveBox.setText(Tr.t("Езда стиком"));
         fingerBox.setChecked(DriveKeys.fingerEnabled(this));
-        fingerBox.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("fingerDrive", on).apply());
-        stdBox.addView(fingerBox);
-        stdBox.addView(menuNote(Tr.t("Машина и танк: коснись середины экрана (поле с монету) и тяни — палец впереди машины: едет вперёд, "
-                + "сзади: назад, и поворачивает, пока не встанет на палец.")));
-        android.widget.CheckBox stickDriveBox = new android.widget.CheckBox(this);
-        stickDriveBox.setText(Tr.t("Управление стиком (эксперимент)"));
-        stickDriveBox.setTextSize(14);
-        stickDriveBox.setChecked(DriveKeys.stickEnabled(this));
-        stickDriveBox.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("stickDrive", on).apply());
-        stdBox.addView(stickDriveBox);
-        stdBox.addView(menuNote(Tr.t("Машина и танк: стик слева, но как управление пальцем — куда стик, туда и машина.")));
+        stickDriveBox.setChecked(DriveKeys.stickEnabled(this) && !fingerBox.isChecked());
+        TextView fingerNote = menuNote(Tr.t("Машина и танк: коснись середины экрана и тяни — едет за пальцем, вперёд или задом."));
+        TextView stickNote = menuNote(Tr.t("Машина и танк: стик слева, машина едет туда, куда стик."));
+        LinearLayout driveWays = new LinearLayout(this);
+        driveWays.setOrientation(LinearLayout.VERTICAL);
+        driveWays.setPadding(dp(24), 0, 0, 0);
+        driveWays.addView(fingerBox);
+        driveWays.addView(fingerNote);
+        driveWays.addView(stickDriveBox);
+        driveWays.addView(stickNote);
+        stdBox.addView(driveWays);
+        Runnable driveDim = () -> {
+            boolean on = driveBox.isChecked();
+            for (View v : new View[] {fingerBox, stickDriveBox}) v.setEnabled(on);
+            dimOff(on, fingerBox, stickDriveBox, fingerNote, stickNote);
+        };
+        fingerBox.setOnCheckedChangeListener((b, on) -> {
+            if (on) stickDriveBox.setChecked(false);  // one of the two
+            gamePrefs().edit().putBoolean("fingerDrive", on).apply();
+        });
+        stickDriveBox.setOnCheckedChangeListener((b, on) -> {
+            if (on) fingerBox.setChecked(false);
+            gamePrefs().edit().putBoolean("stickDrive", on).apply();
+        });
+        driveBox.setOnCheckedChangeListener((b, on) -> {
+            gamePrefs().edit().putBoolean("driveKeys", on).apply();
+            driveDim.run();
+        });
+        driveDim.run();
         padBox.addView(kindRow(padKind, padName, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();
         }));
         padBox.addView(menuNote(Tr.t("Раскладки из элементов: кнопки, стик, колесо, радиальное меню, шторка, своё меню. "
                 + "Несколько профилей; карандаш — расставить и настроить.")));
-        luaBox.addView(kindRow(luaKind, null, Tr.t("Редактор управления"), () -> {
-            luaKind.setChecked(true);
-            openControlsEditor();
-        }));
-        luaBox.addView(menuNote(CustomKeys.available()
-                ? Tr.t("Свои кнопки: карандаш — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. "
-                        + "За основу взяты наши кнопки и их механики.")
-                : Tr.t("Недоступно: в этой сборке нет Lua (libfnlua.so).")));
         for (LinearLayout b : new LinearLayout[] {stdBox, padBox}) {
             b.setBackground(PadLook.choiceBox(this, false));
             controls.addView(b, boxLp());
@@ -1819,7 +1852,7 @@ public class GameActivity extends SDLActivity {
                 setControlMode(m);
                 if (m != 2) prefs.edit().putInt("lastScreenMode", m).apply();
                 kindSync[0] = true;
-                int kindNow2 = controlsKind();
+                int kindNow2 = controlsKind() == KIND_LUA ? KIND_STANDARD : controlsKind();
                 for (int k = 0; k < kinds.length; k++) kinds[k].setChecked(m != 2 && k == kindNow2);
                 kindSync[0] = false;
             });

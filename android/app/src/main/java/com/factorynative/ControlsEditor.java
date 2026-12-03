@@ -121,6 +121,11 @@ final class ControlsEditor extends FrameLayout {
             barBottom = !barBottom;
             placeBar();
         });
+        // back to the standard keys: the own keys' file goes, the plain standard column comes back
+        tool(Tr.t("Сбросить"), () -> PadDialog.confirm(a, Tr.t("Удалить свои кнопки и вернуть обычные стандартные?"), Tr.t("Сбросить"), () -> {
+            cancel();
+            if (CustomLayout.file().delete() || !CustomLayout.file().exists()) a.useStandardKeys();
+        }));
         tool(Tr.t("Отмена"), this::cancel);
         tool(Tr.t("Готово"), this::done);
         LayoutParams tl = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);

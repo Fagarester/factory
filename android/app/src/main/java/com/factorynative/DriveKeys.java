@@ -339,8 +339,9 @@ final class DriveKeys {
         boolean on = recent && enabled(a) && (kind == 1 || kind == 2);
         if (on) course.setText(Tr.t("курс ") + Math.round(state[1]) % 360 + "°");
         show(on);
-        boolean finger = recent && fingerEnabled(a) && kind == 1;  // the finger drive: car and tank
-        boolean stickOn = recent && stickEnabled(a) && kind == 1;  // the stick drive: car and tank
+        // the finger drive or the stick drive (car and tank), under the driving keys' switch: only with it on
+        boolean finger = recent && enabled(a) && fingerEnabled(a) && kind == 1;
+        boolean stickOn = recent && enabled(a) && stickEnabled(a) && !finger && kind == 1;
         if ((source == field && !finger) || (source == stick && !stickOn)) stop();
         field.setVisibility(finger ? View.VISIBLE : View.GONE);
         stick.setVisibility(stickOn ? View.VISIBLE : View.GONE);
