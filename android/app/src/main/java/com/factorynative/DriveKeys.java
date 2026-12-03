@@ -41,6 +41,10 @@ final class DriveKeys {
     private View source;  // the view the driving finger is on (the field or the stick)
     private final StickZone stick;  // the stick drive's zone
 
+    /** The driving keys as own Lua keys (null without Lua: the four keys of this class). */
+    final CustomKeys custom;
+    private static final String[] IDS = {"forward", "back", "left", "right"};
+
     DriveKeys(GameActivity a, FrameLayout overlay) {
         this.a = a;
         String[] labels = {"▲", "▼", "◀", "▶"};
@@ -73,6 +77,14 @@ final class DriveKeys {
         course.setShadowLayer(a.dp(2f), 0, a.dp(1f), 0xFF000000);
         box.addView(course, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
         overlay.addView(box, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // with Lua: the driving keys are a layout of own keys (drive.json, the code editor), the four above unused
+        if (CustomKeys.available()) {
+            custom = new CustomKeys(a);
+            overlay.addView(custom.layer, overlay.indexOfChild(box),
+                    new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            custom.layer.setVisibility(View.GONE);
+            for (TextView t : keys) t.setVisibility(View.GONE);
+        } else custom = null;
         box.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
             if (r - l != or - ol || b2 - t != ob - ot) v.post(this::place);
         });
@@ -313,6 +325,7 @@ final class DriveKeys {
     /** The see-through buttons (gear menu). */
     void setAlpha(float al) {
         box.setAlpha(al);
+        if (custom != null) custom.layer.setAlpha(al);
         stick.setAlpha(al);
     }
 
@@ -325,7 +338,51 @@ final class DriveKeys {
         down[k] = on;
         if (on) SDLActivity.onNativeKeyDown(codes[k]);
         else SDLActivity.onNativeKeyUp(codes[k]);
-        a.paintKey(keys[k], on);
+        if (custom == null) a.paintKey(keys[k], on);
+        else {  // the finger or stick drive: the own key of that way lit, if there still is one
+            View v = custom.views.get(IDS[k]);
+            if (v != null) a.paintKey(v, on);
+        }
+    }
+
+    /** The own keys' layout, made once the screen's size is known: saved, else the four where they were put. */
+    boolean layoutReady() {
+        if (custom == null) return false;
+        if (custom.layout != null) return true;
+        int w = box.getWidth(), h = box.getHeight();
+        if (w == 0 || h == 0) return false;
+        float density = a.getResources().getDisplayMetrics().density;
+        float[][] places = new float[4][];
+        for (int i = 0; i < 4; i++) {
+            float[] p = placeOf(i, w, h);  // middle (parts of the screen), width, height dp
+            places[i] = new float[] {Math.round(p[0] * w / density - p[2] / 2), Math.round(p[1] * h / density - p[3] / 2), p[2], p[3]};
+        }
+        custom.apply(CustomLayout.loadDrive(a, places));
+        return true;
+    }
+
+    /** "Сбросить" of the code editor: the four first keys again. */
+    void resetLayout() {
+        if (custom == null) return;
+        reset(a);
+        custom.layout = null;
+        layoutReady();
+    }
+
+    /** The own keys shown for their editor (true / false) or as the game wants them (null). */
+    private boolean editing;  // the code editor has the own keys (shown or hidden as it wants, also while "Проба")
+
+    void forEditor(Boolean on) {
+        if (custom == null) return;
+        layoutReady();
+        editing = on != null;
+        if (on != null) {
+            custom.layer.setVisibility(on ? View.VISIBLE : View.GONE);
+            custom.layer.setAlpha(1f);
+        } else {
+            custom.layer.setVisibility(shown ? View.VISIBLE : View.GONE);
+            custom.layer.setAlpha(box.getAlpha());
+        }
     }
 
     /** Looks at the vehicle (allowed: the standard keys are shown); true while the driving keys are up. */
@@ -355,6 +412,11 @@ final class DriveKeys {
         shown = on;
         if (!on) for (int i = 0; i < 4; i++) press(i, false);
         box.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (custom != null && !editing) {
+            if (on) layoutReady();
+            else custom.releaseAll();
+            custom.layer.setVisibility(on ? View.VISIBLE : View.GONE);
+        }
     }
 
     boolean shown() {

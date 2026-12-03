@@ -35,3 +35,11 @@ GameActivity, unchanged. On: the keys of a layout, each run by its Lua code. Sin
 
 `HOST=1 tools/build-lua.sh && tests/lua/run.sh`: the default keys' mechanics (the same key sequences as the Java
 ones), the templates, a broken key, the instruction and memory limits, no `io`. The phone UI is not covered.
+
+## The driving keys (0.309)
+
+Gear menu → "Кнопки транспорта" ✎ opens this same editor (ControlsEditor with `drive` on) for a second layout,
+`drive.json` (CustomLayout.driveFile, its own CustomKeys in DriveKeys): shown only while the player rides a car, a
+tank or a train (loader/vehicle.c). By default four keys, `forward` `back` `left` `right` (templates/key.lua holding
+W S A D), placed where the 0.304–0.308 driving keys were put (prefs driveKeyN). "Сбросить" brings the four back.
+The finger and stick drives press W S A D themselves and light the key of that ID, if it is still there.

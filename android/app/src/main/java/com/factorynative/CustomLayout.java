@@ -32,6 +32,8 @@ final class CustomLayout {
 
     final List<Spec> keys = new ArrayList<>();
     String lib;
+    /** Where it is saved: the standard keys' controls.json, or the driving keys' drive.json. */
+    File where = file();
 
     /** The standard column, from the top: ID, label (as KeyStyles knows them for the icons). */
     private static final String[][] DEFAULT = {
@@ -39,6 +41,44 @@ final class CustomLayout {
 
     static File file() {
         return Dirs.work("controls.json");
+    }
+
+    /** The driving keys' layout (gear menu → "Кнопки транспорта" ✎): shown while riding a car, a tank or a train. */
+    static File driveFile() {
+        return Dirs.work("drive.json");
+    }
+
+    /**
+     * The driving keys: the saved ones, else forward / back / left / right (W S A D held while touched) where
+     * places[i] = {left, top, width, height} dp say (the screen's size picks them).
+     */
+    static CustomLayout loadDrive(Context c, float[][] places) {
+        File f = driveFile();
+        if (f.isFile()) {
+            try {
+                CustomLayout l = parse(new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8"));
+                l.where = f;
+                return l;
+            } catch (Exception e) {
+                AppLog.i("drive.json unreadable, the default driving keys: " + e);
+            }
+        }
+        CustomLayout l = new CustomLayout();
+        l.where = f;
+        String[][] keys = {{"forward", "▲", "w"}, {"back", "▼", "s"}, {"left", "◀", "a"}, {"right", "▶", "d"}};
+        String template = asset(c, "templates/key.lua");
+        for (int i = 0; i < 4; i++) {
+            Spec s = new Spec();
+            s.id = keys[i][0];
+            s.label = keys[i][1];
+            s.code = template.replace("local KEY = \"g\"", "local KEY = \"" + keys[i][2] + "\"");
+            s.x = places[i][0];
+            s.y = places[i][1];
+            s.w = places[i][2];
+            s.h = places[i][3];
+            l.keys.add(s);
+        }
+        return l;
     }
 
     static String asset(Context c, String name) {
@@ -138,7 +178,7 @@ final class CustomLayout {
 
     /** Written through a temporary file: a failed write keeps the old layout. */
     void save() throws Exception {
-        File f = file(), tmp = new File(f.getPath() + ".tmp");
+        File f = where, tmp = new File(f.getPath() + ".tmp");
         File dir = f.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("no folder " + dir);
         java.nio.file.Files.write(tmp.toPath(), json().getBytes("UTF-8"));
@@ -149,6 +189,7 @@ final class CustomLayout {
         CustomLayout l = new CustomLayout();
         for (Spec s : keys) l.keys.add(s.copy());
         l.lib = lib;
+        l.where = where;
         return l;
     }
 

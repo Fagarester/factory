@@ -226,6 +226,15 @@ public class GameActivity extends SDLActivity {
     static native void nativeVehicle(float[] out);
     private DriveKeys drive;  // the driving keys of the standard controls (an experiment)
     private DriveEditor driveEditor;
+    private ControlsEditor driveCodeEditor;
+
+    void driveKeysForEditor(Boolean shown) {
+        if (drive != null) drive.forEditor(shown);
+    }
+
+    void resetDriveKeys() {
+        if (drive != null) drive.resetLayout();
+    }
     private boolean driving;
     /** The game's input method (0 keyboard and mouse, 1 game controller), switched on its main thread soon. */
     private static native void nativeSetInputMethod(int method);
@@ -329,10 +338,19 @@ public class GameActivity extends SDLActivity {
         padEditor.open();
     }
 
-    /** The driving keys' places and sizes, over the game. */
+    /** The driving keys' editor over the game: the code editor for their own keys (without Lua: places only). */
     void openDriveEditor() {
         if (drive == null) return;
         showMenu(false);
+        if (drive.layoutReady()) {
+            if (driveCodeEditor == null) {
+                driveCodeEditor = new ControlsEditor(this, drive.custom, true);
+                mLayout.addView(driveCodeEditor, new RelativeLayout.LayoutParams(
+                        RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+            }
+            driveCodeEditor.open();
+            return;
+        }
         driveEditor = new DriveEditor(this, drive);
         mLayout.addView(driveEditor, new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -436,7 +454,7 @@ public class GameActivity extends SDLActivity {
 
     private boolean editorOpen() {
         return (controlsEditor != null && controlsEditor.shown()) || (padEditor != null && padEditor.shown())
-                || (driveEditor != null && driveEditor.shown())
+                || (driveEditor != null && driveEditor.shown()) || (driveCodeEditor != null && driveCodeEditor.shown())
                 || (gamepadEditor != null && gamepadEditor.shown());
     }
     private boolean keysShown = true;
@@ -988,6 +1006,7 @@ public class GameActivity extends SDLActivity {
                 if (padEditor != null && padEditor.shown()) padEditor.back();
                 else if (gamepadEditor != null && gamepadEditor.shown()) gamepadEditor.back();
                 else if (driveEditor != null && driveEditor.shown()) driveEditor.back();
+                else if (driveCodeEditor != null && driveCodeEditor.shown()) driveCodeEditor.back();
                 else controlsEditor.back();
             }
             return true;

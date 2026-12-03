@@ -62,8 +62,16 @@ final class ControlsEditor extends FrameLayout {
         {"Свой код", "F", "own"},
     };
 
+    /** The driving keys' layout (drive.json, shown while riding), not the standard keys'. */
+    private final boolean drive;
+
     ControlsEditor(GameActivity a, CustomKeys keys) {
+        this(a, keys, false);
+    }
+
+    ControlsEditor(GameActivity a, CustomKeys keys, boolean drive) {
         super(a);
+        this.drive = drive;
         this.a = a;
         this.keys = keys;
         setBackgroundColor(0x99000000);
@@ -122,7 +130,12 @@ final class ControlsEditor extends FrameLayout {
             placeBar();
         });
         // back to the standard keys: the own keys' file goes, the plain standard column comes back
-        tool(Tr.t("Сбросить"), () -> PadDialog.confirm(a, Tr.t("Удалить свои кнопки и вернуть обычные стандартные?"), Tr.t("Сбросить"), () -> {
+        if (drive) tool(Tr.t("Сбросить"), () -> PadDialog.confirm(a, Tr.t("Вернуть четыре кнопки транспорта (вперёд, назад, влево, вправо)?"),
+                Tr.t("Сбросить"), () -> {
+                    cancel();
+                    if (CustomLayout.driveFile().delete() || !CustomLayout.driveFile().exists()) a.resetDriveKeys();
+                }));
+        else tool(Tr.t("Сбросить"), () -> PadDialog.confirm(a, Tr.t("Удалить свои кнопки и вернуть обычные стандартные?"), Tr.t("Сбросить"), () -> {
             cancel();
             if (CustomLayout.file().delete() || !CustomLayout.file().exists()) a.useStandardKeys();
         }));
@@ -330,6 +343,12 @@ final class ControlsEditor extends FrameLayout {
 
     // ---- open / close
 
+    /** Its keys shown for the editor (true / false) or back to the game's state (null). */
+    private void keysForEditor(Boolean shown) {
+        if (drive) a.driveKeysForEditor(shown);
+        else a.customKeysForEditor(shown);
+    }
+
     boolean shown() {
         return getVisibility() == VISIBLE;
     }
@@ -342,7 +361,7 @@ final class ControlsEditor extends FrameLayout {
         selected = null;
         setVisibility(VISIBLE);
         bringToFront();
-        a.customKeysForEditor(false);
+        keysForEditor(false);
         rebuild();
         placeBar();
         placeCodePanel();
@@ -353,7 +372,7 @@ final class ControlsEditor extends FrameLayout {
     private void close() {
         closeCode();
         setVisibility(GONE);
-        a.customKeysForEditor(null);
+        keysForEditor(null);
     }
 
     /** Back: the code panel closes, testing ends, else the editor asks what to do with the changes. */
@@ -402,7 +421,7 @@ final class ControlsEditor extends FrameLayout {
         ((View) barScroll.getTag()).setVisibility(on ? GONE : VISIBLE);
         handle.setVisibility(!on && selected != null ? VISIBLE : GONE);
         editBtn.setVisibility(on ? VISIBLE : GONE);
-        a.customKeysForEditor(on);
+        keysForEditor(on);
         if (!on) rebuild();
     }
 
