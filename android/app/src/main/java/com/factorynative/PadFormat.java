@@ -128,6 +128,7 @@ final class PadFormat {
         if (LOOKED.contains(e.type)) o.put("look", look(e.look));
         if (e.type.equals("STICK")) o.put("zone", new JSONArray().put(r4(e.zoneW)).put(r4(e.zoneH)));
         if (e.type.equals("STICK")) o.put("shown", e.stickShown);  // always written: a file without it is older
+        if (e.type.equals("STICK") && e.stickFollow) o.put("follow", true);
         return typeGroups(e, o);
     }
 
@@ -275,6 +276,7 @@ final class PadFormat {
             e.zoneH = (float) Math.max(0.05, Math.min(1, zone.optDouble(1, 0.7)));
         }
         e.stickShown = o.optBoolean("shown", false);
+        e.stickFollow = o.optBoolean("follow", false);
         return readGroups(o, e);
     }
 

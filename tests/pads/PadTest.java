@@ -198,6 +198,8 @@ public class PadTest {
         PadProfile.Element hid = PadProfile.Element.of("STICK");
         check(trip(gs).stickShown && !trip(hid).stickShown && PadFormat.writeElement(hid).has("shown"),
                 "stick shown at rest: round trip, written also when off");
+        gs.stickFollow = true;
+        check(trip(gs).stickFollow && !trip(hid).stickFollow, "gamepad stick follow mode: round trip");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

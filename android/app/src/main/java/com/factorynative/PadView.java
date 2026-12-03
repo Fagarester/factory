@@ -813,7 +813,12 @@ final class PadView extends View {
         if (analog != null) {  // as the old fixed gamepad: centre where the finger landed, the knob stops at the edge
             r = analogRadius();
             float len = (float) Math.hypot(dx, dy);
-            if (len > r) {
+            if (len > r && e.stickFollow) {  // "Режим следования": on a leash, the centre one radius behind the finger
+                scx += dx / len * (len - r);
+                scy += dy / len * (len - r);
+                dx = x - scx;
+                dy = y - scy;
+            } else if (len > r) {
                 dx *= r / len;
                 dy *= r / len;
             }

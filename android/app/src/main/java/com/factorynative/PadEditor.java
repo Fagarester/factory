@@ -1008,6 +1008,7 @@ final class PadEditor extends FrameLayout {
                         openPanel();
                     }));
             check(Tr.t("Показывать стик"), e.stickShown, v -> e.stickShown = v);
+            check(Tr.t("Режим следования (центр тянется за пальцем)"), e.stickFollow, v -> e.stickFollow = v);
             header(Tr.t("Зона стика"));
             note(Tr.t("Касание в зоне ставит стик под палец, им и управляешь."));
             slider(Tr.t("Ширина зоны, % экрана"), 5, 100, Math.round(e.zoneW * 100), v -> {
