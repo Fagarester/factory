@@ -14,6 +14,11 @@ import org.libsdl.app.SDLActivity;
  * a train (loader/vehicle.c), forward and back (W, S) on the left, left and right (A, D) on the right; the left
  * stick hides meanwhile. Not for a spidertron (the stick drives it). Above the right keys the vehicle's course in
  * degrees (0 north, clockwise), to check it is read right.
+ *
+ * The finger drive (another switch, car and tank only): an unseen coin-sized field (a 1 euro coin, 23 mm) in the
+ * screen's middle, where the game keeps the car. Touched and dragged out of it, the car goes after the finger as a
+ * horse after the reins: ahead of the car (within 90° of its course) W, behind it S; and A or D until its nose (going
+ * back: its tail) points at the finger, within 6°. The finger's way is taken from the screen's middle (north is up).
  */
 final class DriveKeys {
     private final GameActivity a;
@@ -24,6 +29,11 @@ final class DriveKeys {
     private final boolean[] down = new boolean[4];
     private final float[] state = new float[3];
     private boolean shown;
+    private final View field;  // the finger drive's field
+    private int fieldPointer = -1;
+    private float fx, fy;  // the finger from the field's middle
+    private boolean reverse;  // the finger drive goes back (the finger behind the car)
+    private final float coin;  // the field's radius, px
 
     DriveKeys(GameActivity a, FrameLayout overlay) {
         this.a = a;
@@ -82,6 +92,74 @@ final class DriveKeys {
         overlay.addView(rightBox, rb);
         leftBox.setVisibility(View.GONE);
         rightBox.setVisibility(View.GONE);
+
+        coin = 11.6f / 25.4f * a.getResources().getDisplayMetrics().xdpi;
+        field = new View(a);
+        field.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    fieldPointer = e.getPointerId(0);
+                    fx = fy = 0;
+                    reverse = false;
+                    field.postOnAnimation(drive);
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    int i = e.findPointerIndex(fieldPointer);
+                    if (i >= 0) {
+                        fx = e.getX(i) - v.getWidth() / 2f;
+                        fy = e.getY(i) - v.getHeight() / 2f;
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    fieldPointer = -1;
+                    for (int k = 0; k < 4; k++) press(k, false);
+                    return true;
+                default:
+                    return true;
+            }
+        });
+        int d = Math.round(coin * 2);
+        overlay.addView(field, new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
+        field.setVisibility(View.GONE);
+    }
+
+    static boolean fingerEnabled(GameActivity a) {
+        return a.gamePrefs().getBoolean("fingerDrive", false);
+    }
+
+    /** The finger drive, every frame while the finger is down: W or S, A or D after the finger and the car's course. */
+    private final Runnable drive = new Runnable() {
+        @Override public void run() {
+            if (fieldPointer < 0) return;
+            try {
+                GameActivity.nativeVehicle(state);
+            } catch (UnsatisfiedLinkError e) {
+                state[0] = 0;
+            }
+            boolean[] want = new boolean[4];  // W, S, A, D
+            if (Math.round(state[0]) == 1 && Math.hypot(fx, fy) > coin) {
+                float finger = (float) Math.toDegrees(Math.atan2(fx, -fy));  // 0 up, clockwise
+                float d = wrap(finger - state[1]);
+                if (!reverse && Math.abs(d) > 100) reverse = true;  // a little either side of 90°: no flapping
+                else if (reverse && Math.abs(d) < 80) reverse = false;
+                float err = wrap((reverse ? finger + 180 : finger) - state[1]);
+                want[reverse ? 1 : 0] = true;
+                want[3] = err > 6;
+                want[2] = err < -6;
+            }
+            for (int k = 0; k < 4; k++) press(k, want[k]);
+            field.postOnAnimation(this);
+        }
+    };
+
+    /** An angle to -180..180. */
+    private static float wrap(float deg) {
+        deg %= 360;
+        if (deg > 180) deg -= 360;
+        if (deg <= -180) deg += 360;
+        return deg;
     }
 
     static boolean enabled(GameActivity a) {
@@ -105,10 +183,17 @@ final class DriveKeys {
         }
         int kind = Math.round(state[0]);
         // a car or tank (1) or a train (2), the game asked lately (5 s: not every frame asks while standing)
-        boolean on = allowed && enabled(a) && state[2] >= 0 && state[2] < 5000 && (kind == 1 || kind == 2);
+        boolean recent = allowed && state[2] >= 0 && state[2] < 5000;
+        boolean on = recent && enabled(a) && (kind == 1 || kind == 2);
         if (on) course.setText(Tr.t("курс ") + Math.round(state[1]) % 360 + "°");
         show(on);
-        return on;
+        boolean finger = recent && fingerEnabled(a) && kind == 1;  // the finger drive: car and tank
+        if (!finger && fieldPointer >= 0) {
+            fieldPointer = -1;
+            for (int k = 0; k < 4; k++) press(k, false);
+        }
+        field.setVisibility(finger ? View.VISIBLE : View.GONE);
+        return on || finger;
     }
 
     void show(boolean on) {

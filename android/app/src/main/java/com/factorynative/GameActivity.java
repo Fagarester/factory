@@ -1733,6 +1733,14 @@ public class GameActivity extends SDLActivity {
         stdBox.addView(driveBox);
         stdBox.addView(menuNote(Tr.t("В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. "
                 + "Паукотрон — стиком.")));
+        android.widget.CheckBox fingerBox = new android.widget.CheckBox(this);
+        fingerBox.setText(Tr.t("Управление пальцем (эксперимент)"));
+        fingerBox.setTextSize(14);
+        fingerBox.setChecked(DriveKeys.fingerEnabled(this));
+        fingerBox.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("fingerDrive", on).apply());
+        stdBox.addView(fingerBox);
+        stdBox.addView(menuNote(Tr.t("Машина и танк: коснись середины экрана (поле с монету) и тяни — палец впереди машины: едет вперёд, "
+                + "сзади: назад, и поворачивает, пока не встанет на палец.")));
         padBox.addView(kindRow(padKind, padName, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();
