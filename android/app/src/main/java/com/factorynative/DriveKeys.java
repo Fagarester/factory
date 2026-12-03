@@ -17,8 +17,9 @@ import org.libsdl.app.SDLActivity;
  *
  * The finger drive (another switch, car and tank only): an unseen coin-sized field (a 1 euro coin, 23 mm) in the
  * screen's middle, where the game keeps the car. Touched and dragged out of it, the car goes after the finger as a
- * horse after the reins: ahead of the car (within 90° of its course) W, behind it S; and A or D until its nose (going
- * back: its tail) points at the finger, within 6°. The finger's way is taken from the screen's middle (north is up).
+ * horse after the reins: ahead of the car (within 90° of its course) W, behind it S — chosen when the finger first
+ * leaves the field and kept for the touch; and A or D, held on its side until the nose (going back: the tail) points
+ * at the finger, within 6° (a sharp turn of the finger turns the car round). The finger's way is taken from the screen's middle (north is up).
  */
 final class DriveKeys {
     private final GameActivity a;
@@ -32,7 +33,9 @@ final class DriveKeys {
     private final View field;  // the finger drive's field
     private int fieldPointer = -1;
     private float fx, fy;  // the finger from the field's middle
-    private boolean reverse;  // the finger drive goes back (the finger behind the car)
+    private boolean reverse;  // the finger drive goes back (the finger behind the car when it first left the field)
+    private boolean wayChosen;  // forward or back is chosen for this touch
+    private int turn;  // the turn held: -1 left (A), 1 right (D), 0 none
     private final float coin;  // the field's radius, px
 
     DriveKeys(GameActivity a, FrameLayout overlay) {
@@ -100,7 +103,8 @@ final class DriveKeys {
                 case MotionEvent.ACTION_DOWN:
                     fieldPointer = e.getPointerId(0);
                     fx = fy = 0;
-                    reverse = false;
+                    reverse = wayChosen = false;
+                    turn = 0;
                     field.postOnAnimation(drive);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
@@ -141,14 +145,18 @@ final class DriveKeys {
             boolean[] want = new boolean[4];  // W, S, A, D
             if (Math.round(state[0]) == 1 && Math.hypot(fx, fy) > coin) {
                 float finger = (float) Math.toDegrees(Math.atan2(fx, -fy));  // 0 up, clockwise
-                float d = wrap(finger - state[1]);
-                if (!reverse && Math.abs(d) > 100) reverse = true;  // a little either side of 90°: no flapping
-                else if (reverse && Math.abs(d) < 80) reverse = false;
+                if (!wayChosen) {  // once a touch: the finger ahead goes forward, behind goes back; kept (a sharp
+                    wayChosen = true;  // turn of the finger turns the car round, it does not start backing)
+                    reverse = Math.abs(wrap(finger - state[1])) > 90;
+                }
                 float err = wrap((reverse ? finger + 180 : finger) - state[1]);
                 want[reverse ? 1 : 0] = true;
-                want[3] = err > 6;
-                want[2] = err < -6;
-            }
+                // the turn: begun on a side, held on it until the car points at the finger (no flapping round 180°)
+                if (turn == 0 && Math.abs(err) > 6) turn = err > 0 ? 1 : -1;
+                else if (turn != 0 && Math.abs(err) <= 6) turn = 0;
+                want[3] = turn > 0;
+                want[2] = turn < 0;
+            } else turn = 0;
             for (int k = 0; k < 4; k++) press(k, want[k]);
             field.postOnAnimation(this);
         }
