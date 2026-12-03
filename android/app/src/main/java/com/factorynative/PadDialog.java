@@ -40,7 +40,10 @@ final class PadDialog {
             t.setTextSize(17);
             t.setPadding(a.dp(4), 0, a.dp(4), a.dp(8));
             PadLook.heading(a, t);
-            root.addView(t);
+            titleRow = new LinearLayout(a);
+            titleRow.setGravity(Gravity.TOP);
+            titleRow.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            root.addView(titleRow);
         }
         body = new android.widget.FrameLayout(a);
         scroll = new ScrollView(a) {
@@ -61,6 +64,34 @@ final class PadDialog {
             if (onCancel != null) onCancel.run();
         });
         if (d.getWindow() != null) d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+    }
+
+    private LinearLayout titleRow;
+
+    /** A close mark at the title's right, as the editors' panels have (the game's, or ✕). */
+    PadDialog closeMark() {
+        if (titleRow == null) return this;
+        TextView x = new TextView(a);
+        x.setText("✕");
+        x.setTextSize(18);
+        x.setTextColor(0xFFFFFFFF);
+        x.setGravity(Gravity.CENTER);
+        x.setTag("tab");
+        x.setOnClickListener(v -> d.cancel());
+        if (a.skinned()) {  // the game's close mark, as the gear menu's
+            x.setText("");
+            x.setBackground(a.skin.frameButton());
+            android.graphics.drawable.Drawable ci = a.skin.closeIcon();
+            if (ci != null) {
+                ci.setBounds(0, 0, a.dp(18), a.dp(18));
+                x.setCompoundDrawables(ci, null, null, null);
+                x.setPadding(a.dp(8), 0, 0, 0);
+            } else x.setText("✕");
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(a.dp(34), a.dp(34));
+        lp.setMargins(a.dp(4), 0, 0, a.dp(4));
+        titleRow.addView(x, lp);
+        return this;
     }
 
     /** The content: rows themed as the gear menu's. */

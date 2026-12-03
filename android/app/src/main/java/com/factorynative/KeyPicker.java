@@ -65,6 +65,7 @@ final class KeyPicker {
         // no buttons (a tap beside the window or Back closes it), no scroll: the keys are sized to the screen (fit)
         w.noScroll();
         w.d.setCanceledOnTouchOutside(true);
+        w.closeMark();
         w.content(box).show();
         fit(a, w, box);
         // the screen turned while it is open: the window's width, the keys' height and text again
