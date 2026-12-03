@@ -251,12 +251,13 @@ final class DriveKeys {
 
     // ---- where the keys are: per key its middle (parts of the screen) and its size (dp); defaults as first made
 
-    /** Key i's place {middle x, middle y (0..1 of the screen), size dp} for a w x h screen: saved, or the default. */
+    /** Key i's place {middle x, middle y (0..1 of the screen), width dp, height dp}: saved, or the default. */
     float[] placeOf(int i, int w, int h) {
         String saved = a.gamePrefs().getString("driveKey" + i, null);
         if (saved != null) try {
             String[] p = saved.split(",");
-            return new float[] {Float.parseFloat(p[0]), Float.parseFloat(p[1]), Float.parseFloat(p[2])};
+            float kw = Float.parseFloat(p[2]), kh = p.length > 3 ? Float.parseFloat(p[3]) : kw;  // 0.304: one size
+            return new float[] {Float.parseFloat(p[0]), Float.parseFloat(p[1]), kw, kh};
         } catch (RuntimeException broken) {
             // the default
         }
@@ -272,11 +273,11 @@ final class DriveKeys {
             case 2: x = w - a.dp(16) - s - g - s / 2; y = h - a.dp(72) - s / 2; break;
             default: x = w - a.dp(16) - s / 2; y = h - a.dp(72) - s / 2; break;
         }
-        return new float[] {x / Math.max(1, w), y / Math.max(1, h), 76};
+        return new float[] {x / Math.max(1, w), y / Math.max(1, h), 76, 76};
     }
 
     void save(int i, float[] place) {
-        a.gamePrefs().edit().putString("driveKey" + i, place[0] + "," + place[1] + "," + place[2]).apply();
+        a.gamePrefs().edit().putString("driveKey" + i, place[0] + "," + place[1] + "," + place[2] + "," + place[3]).apply();
     }
 
     static void reset(GameActivity a) {
@@ -291,12 +292,13 @@ final class DriveKeys {
         if (w == 0 || h == 0) return;
         for (int i = 0; i < 4; i++) {
             float[] p = placeOf(i, w, h);
-            int s = Math.round(a.dp(p[2]));
+            int kw = Math.round(a.dp(p[2])), kh = Math.round(a.dp(p[3]));
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) keys[i].getLayoutParams();
-            lp.width = lp.height = s;
+            lp.width = kw;
+            lp.height = kh;
             lp.gravity = Gravity.TOP | Gravity.START;
-            lp.leftMargin = Math.round(Math.max(0, Math.min(w - s, p[0] * w - s / 2f)));
-            lp.topMargin = Math.round(Math.max(0, Math.min(h - s, p[1] * h - s / 2f)));
+            lp.leftMargin = Math.round(Math.max(0, Math.min(w - kw, p[0] * w - kw / 2f)));
+            lp.topMargin = Math.round(Math.max(0, Math.min(h - kh, p[1] * h - kh / 2f)));
             keys[i].setLayoutParams(lp);
         }
         FrameLayout.LayoutParams l2 = (FrameLayout.LayoutParams) keys[2].getLayoutParams(), l3 = (FrameLayout.LayoutParams) keys[3].getLayoutParams();

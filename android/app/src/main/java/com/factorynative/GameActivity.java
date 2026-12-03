@@ -1757,10 +1757,10 @@ public class GameActivity extends SDLActivity {
         themes.setOnClickListener(v -> themesWindow());
         LinearLayout.LayoutParams themesLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         themesLp.setMargins(dp(4), dp(2), 0, dp(2));
-        stdRow.addView(themes, themesLp);
+        stdRow.addView(themes, stdRow.getChildCount() - 1, themesLp);  // before the pencil: it goes last
         LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
-        stdRow.addView(learn, learnLp);
+        stdRow.addView(learn, stdRow.getChildCount() - 1, learnLp);
         stdBox.addView(stdRow);
         stdBox.addView(menuNote(CustomKeys.available()
                 ? Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Карандаш — свои кнопки: двигать, менять размер, "

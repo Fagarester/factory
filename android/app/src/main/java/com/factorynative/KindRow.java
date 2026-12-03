@@ -7,10 +7,13 @@ import android.view.ViewGroup;
 /**
  * A row of the gear menu's kinds of controls: the first child (the radio and its name) on the left, the rest (the
  * profile button, the tutorial, the pencil) on the right. When they do not fit side by side (a narrow, upright
- * screen) the rest go to a second line at the right, so the name is never broken in the middle of a word.
+ * screen) the rest go under the name, at the right, on as many lines as they need: the name is never broken in the
+ * middle of a word, no button is cut.
  */
 final class KindRow extends ViewGroup {
     private boolean twoLines;
+    private int[] lineOf = new int[0];  // the line of each of the rest (two-line mode: 0, 1, … under the name)
+    private int[] lineH = new int[0];
 
     KindRow(Context c) {
         super(c);
@@ -19,42 +22,80 @@ final class KindRow extends ViewGroup {
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
         int w = MeasureSpec.getSize(wSpec), free = MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : w;
-        int rest = 0, restH = 0;
-        for (int i = 1; i < getChildCount(); i++) {
+        int n = getChildCount(), rest = 0, restH = 0;
+        lineOf = new int[n];
+        for (int i = 1; i < n; i++) {
             View v = getChildAt(i);
             if (v.getVisibility() == GONE) continue;
             measureChildWithMargins(v, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0, hSpec, 0);
-            MarginLayoutParams lp = (MarginLayoutParams) v.getLayoutParams();
-            rest += v.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
-            restH = Math.max(restH, v.getMeasuredHeight() + lp.topMargin + lp.bottomMargin);
+            rest += outerW(v);
+            restH = Math.max(restH, outerH(v));
         }
         View name = getChildAt(0);
         name.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         twoLines = rest > 0 && name.getMeasuredWidth() + rest > free;
         int nameW = twoLines ? w : Math.max(0, w - rest);
         name.measure(MeasureSpec.makeMeasureSpec(nameW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int h = twoLines ? name.getMeasuredHeight() + restH : Math.max(name.getMeasuredHeight(), restH);
+        int h;
+        if (!twoLines) {
+            lineH = new int[] {Math.max(name.getMeasuredHeight(), restH)};
+            h = lineH[0];
+        } else {  // the rest under the name, as many lines as they need (each line at the right)
+            java.util.List<Integer> heights = new java.util.ArrayList<>();
+            int line = 0, used = 0, lh = 0;
+            for (int i = 1; i < n; i++) {
+                View v = getChildAt(i);
+                if (v.getVisibility() == GONE) continue;
+                if (used > 0 && used + outerW(v) > w) {
+                    heights.add(lh);
+                    line++;
+                    used = lh = 0;
+                }
+                lineOf[i] = line;
+                used += outerW(v);
+                lh = Math.max(lh, outerH(v));
+            }
+            heights.add(lh);
+            lineH = new int[heights.size()];
+            h = name.getMeasuredHeight();
+            for (int k = 0; k < lineH.length; k++) h += lineH[k] = heights.get(k);
+        }
         setMeasuredDimension(MeasureSpec.getMode(wSpec) == MeasureSpec.UNSPECIFIED ? name.getMeasuredWidth() + rest : w,
                 resolveSize(h, hSpec));
     }
 
+    private static int outerW(View v) {
+        MarginLayoutParams lp = (MarginLayoutParams) v.getLayoutParams();
+        return v.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
+    }
+
+    private static int outerH(View v) {
+        MarginLayoutParams lp = (MarginLayoutParams) v.getLayoutParams();
+        return v.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+    }
+
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        int w = r - l, h = b - t;
+        int w = r - l, h = b - t, n = getChildCount();
         View name = getChildAt(0);
-        int lineH = twoLines ? name.getMeasuredHeight() : h;
-        int ny = (lineH - name.getMeasuredHeight()) / 2;
+        int firstH = twoLines ? name.getMeasuredHeight() : h;
+        int ny = (firstH - name.getMeasuredHeight()) / 2;
         name.layout(0, ny, name.getMeasuredWidth(), ny + name.getMeasuredHeight());
-        int top = twoLines ? name.getMeasuredHeight() : 0, lineB = twoLines ? h - top : h;
-        int x = w;  // the rest from the right edge, in their order
-        for (int i = getChildCount() - 1; i >= 1; i--) {
-            View v = getChildAt(i);
-            if (v.getVisibility() == GONE) continue;
-            MarginLayoutParams lp = (MarginLayoutParams) v.getLayoutParams();
-            x -= lp.rightMargin + v.getMeasuredWidth();
-            int y = top + (lineB - v.getMeasuredHeight()) / 2;
-            v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
-            x -= lp.leftMargin;
+        // each line of the rest from the right edge, in their order
+        int lines = twoLines ? lineH.length : 1;
+        int top = twoLines ? name.getMeasuredHeight() : 0;
+        for (int line = 0; line < lines; line++) {
+            int lh = twoLines ? lineH[line] : h, x = w;
+            for (int i = n - 1; i >= 1; i--) {
+                View v = getChildAt(i);
+                if (v.getVisibility() == GONE || (twoLines && lineOf[i] != line)) continue;
+                MarginLayoutParams lp = (MarginLayoutParams) v.getLayoutParams();
+                x -= lp.rightMargin + v.getMeasuredWidth();
+                int y = top + (lh - v.getMeasuredHeight()) / 2;
+                v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
+                x -= lp.leftMargin;
+            }
+            top += lh;
         }
     }
 
