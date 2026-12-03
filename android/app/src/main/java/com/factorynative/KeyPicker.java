@@ -62,7 +62,10 @@ final class KeyPicker {
         TextView gap = new TextView(a);
         box.addView(gap, new LinearLayout.LayoutParams(1, a.dp(6)));
         for (Object[][] row : BELOW) box.addView(row(a, w, row, current, none, got));
-        w.content(box).button(Tr.t("Отмена"), null).show();
+        // no buttons (a tap beside the window or Back closes it), no scroll: the keys are sized to the screen (fit)
+        w.noScroll();
+        w.d.setCanceledOnTouchOutside(true);
+        w.content(box).show();
         fit(a, w, box);
         // the screen turned while it is open: the window's width, the keys' height and text again
         View screen = a.getWindow().getDecorView();
@@ -79,15 +82,16 @@ final class KeyPicker {
 
     /**
      * Sizes for the screen as it is now: the window's width (92 % of the screen, at most 760 dp), one key unit of it
-     * (15 a row), the keys' text from it; the keys' height from the screen's height (12 rows, 24..34 dp) so the
-     * whole keyboard is seen also lying down.
+     * (15 a row), the keys' text from it (and from their height); the keys' height from the screen's height (11
+     * rows, 18..34 dp): the whole keyboard is seen without a scroll, also lying down.
      */
     private static void fit(GameActivity a, PadDialog w, LinearLayout box) {
         android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
         w.width(760);
         float inner = Math.min(dm.widthPixels * 0.92f, a.dp(760)) - a.dp(44), unit = inner / 15f;
-        float text = Math.max(a.dp(7f), Math.min(a.dp(12f), unit * 0.36f));
-        int keyH = Math.round(Math.max(a.dp(24f), Math.min(a.dp(34f), (dm.heightPixels * 0.92f - a.dp(150)) / 12f)));
+        float text0 = Math.max(a.dp(7f), Math.min(a.dp(12f), unit * 0.36f));
+        // 11 rows of keys, each with 2 dp of margins; the title, the frame and the gaps about 110 dp
+        int keyH = Math.round(Math.max(a.dp(18f), Math.min(a.dp(34f), (dm.heightPixels * 0.94f - a.dp(110)) / 11f - a.dp(2f))));
         for (int i = 0; i < box.getChildCount(); i++) {
             if (!(box.getChildAt(i) instanceof LinearLayout)) continue;
             LinearLayout row = (LinearLayout) box.getChildAt(i);
@@ -96,7 +100,7 @@ final class KeyPicker {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
                 lp.height = keyH;
                 v.setLayoutParams(lp);
-                if (v instanceof TextView) ((TextView) v).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, text);
+                if (v instanceof TextView) ((TextView) v).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Math.min(text0, keyH * 0.5f));
             }
         }
     }
