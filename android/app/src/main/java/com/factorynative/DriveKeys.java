@@ -349,7 +349,8 @@ final class DriveKeys {
     boolean layoutReady() {
         if (custom == null) return false;
         if (custom.layout != null) return true;
-        int w = box.getWidth(), h = box.getHeight();
+        View screen = (View) box.getParent();  // the overlay: the box itself has no size while hidden (not riding)
+        int w = screen.getWidth(), h = screen.getHeight();
         if (w == 0 || h == 0) return false;
         float density = a.getResources().getDisplayMetrics().density;
         float[][] places = new float[4][];
