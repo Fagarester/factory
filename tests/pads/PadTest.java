@@ -194,6 +194,10 @@ public class PadTest {
         gb.bindings = new String[] {"GAMEPAD_LT", "GAMEPAD_A", PadBinding.NONE, PadBinding.NONE};
         check(trip(gs).binding(0).equals("GAMEPAD_LSTICK") && trip(gb).bindings[0].equals("GAMEPAD_LT")
                 && trip(gb).bindings[1].equals("GAMEPAD_A"), "gamepad stick and button bindings round trip");
+        gs.stickShown = true;
+        PadProfile.Element hid = PadProfile.Element.of("STICK");
+        check(trip(gs).stickShown && !trip(hid).stickShown && PadFormat.writeElement(hid).has("shown"),
+                "stick shown at rest: round trip, written also when off");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

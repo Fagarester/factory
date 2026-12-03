@@ -127,6 +127,7 @@ final class PadFormat {
         if (!rest.empty()) o.put("style", rest.json());
         if (LOOKED.contains(e.type)) o.put("look", look(e.look));
         if (e.type.equals("STICK")) o.put("zone", new JSONArray().put(r4(e.zoneW)).put(r4(e.zoneH)));
+        if (e.type.equals("STICK")) o.put("shown", e.stickShown);  // always written: a file without it is older
         return typeGroups(e, o);
     }
 
@@ -273,6 +274,7 @@ final class PadFormat {
             e.zoneW = (float) Math.max(0.05, Math.min(1, zone.optDouble(0, 0.4)));
             e.zoneH = (float) Math.max(0.05, Math.min(1, zone.optDouble(1, 0.7)));
         }
+        e.stickShown = o.optBoolean("shown", false);
         return readGroups(o, e);
     }
 

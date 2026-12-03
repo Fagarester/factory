@@ -40,8 +40,12 @@ final class GamepadView extends FrameLayout {
     static PadProfile load() {
         java.io.File f = new java.io.File(PadProfile.dir(), FILE);
         if (f.isFile()) try {
-            PadProfile p = PadProfile.parse(PadProfile.read(f));
+            String text = PadProfile.read(f);
+            PadProfile p = PadProfile.parse(text);
             p.file = FILE;
+            // a layout saved before "Показывать стик" (0.296): its sticks shown, as the gamepad's are by default
+            if (!text.contains("\"shown\"")) for (PadProfile.Element e : p.elements)
+                if (e.type.equals("STICK")) e.stickShown = true;
             return p;
         } catch (Exception broken) {
             // the standard one instead
@@ -130,6 +134,8 @@ final class GamepadView extends FrameLayout {
         e.y = y;
         e.zoneW = zw;
         e.zoneH = zh;
+        e.stickShown = true;  // the gamepad's sticks are seen at rest
+        e.scale = 0.85f;  // the ring about the stick's travel to full tilt (PadView.analogRadius) on a phone
         return e;
     }
 

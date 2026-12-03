@@ -475,6 +475,7 @@ final class PadEditor extends FrameLayout {
                 if (PadBinding.padStick(b) >= 0) {
                     e = PadProfile.Element.of("STICK");
                     e.bindings = new String[] {b, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
+                    e.stickShown = true;
                 } else {
                     e = PadProfile.Element.of("BUTTON");
                     e.bindings[0] = b;
@@ -1006,6 +1007,7 @@ final class PadEditor extends FrameLayout {
                         changed(e);
                         openPanel();
                     }));
+            check(Tr.t("Показывать стик"), e.stickShown, v -> e.stickShown = v);
             header(Tr.t("Зона стика"));
             note(Tr.t("Касание в зоне ставит стик под палец, им и управляешь."));
             slider(Tr.t("Ширина зоны, % экрана"), 5, 100, Math.round(e.zoneW * 100), v -> {
@@ -1052,6 +1054,7 @@ final class PadEditor extends FrameLayout {
                         }));
                 if (e.type.equals("TRACKPAD")) note(Tr.t("С движением мыши: палец водит курсор, короткое касание — клик."));
                 if (e.type.equals("STICK")) {
+                    check(Tr.t("Показывать стик (в покое — в середине зоны)"), e.stickShown, v -> e.stickShown = v);
                     header(Tr.t("Зона стика"));
                     note(Tr.t("Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте."));
                     slider(Tr.t("Ширина зоны, % экрана"), 5, 100, Math.round(e.zoneW * 100), v -> {

@@ -791,6 +791,17 @@ final class PadView extends View {
     private float scx, scy, skx, sky, sK;  // its centre, its knob, how far it is pushed (0..1)
     private boolean sMoved;
 
+    /**
+     * A gamepad stick's travel to full tilt: the old fixed gamepad's (0.3 of its 180 dp block, times the screen's size:
+     * 0.7..1.2 of a 400 dp high screen), so it answers as it did, whatever its look.
+     */
+    private float analogRadius() {
+        View parent = (View) getParent();
+        float density = getResources().getDisplayMetrics().density, h = parent != null ? parent.getHeight() : 400 * density;
+        float s = Math.max(0.7f, Math.min(1.2f, h / (400 * density)));
+        return 54 * density * s;
+    }
+
     /** The ring's radius: the look's background ("Окружность") at rest. */
     private float stickRadius() {
         return e.look.base * u * e.scale * e.look.bgRest.scale;
@@ -799,7 +810,23 @@ final class PadView extends View {
     private void stickSteer(float x, float y) {
         float dx = x - scx, dy = y - scy, r = Math.max(u, stickRadius()), dead = c.a.dp(14f);
         String analog = PadBinding.padStick(e.binding(0)) >= 0 ? e.binding(0) : null;  // the gamepad's stick
-        if (analog != null) dead = c.a.dp(4f);
+        if (analog != null) {  // as the old fixed gamepad: centre where the finger landed, the knob stops at the edge
+            r = analogRadius();
+            float len = (float) Math.hypot(dx, dy);
+            if (len > r) {
+                dx *= r / len;
+                dy *= r / len;
+            }
+            boolean start = !sAnalog;
+            sAnalog = true;
+            sMoved |= len > c.a.dp(4f);
+            skx = scx + dx;
+            sky = scy + dy;
+            sK = Math.min(1f, (float) Math.hypot(dx, dy) / r);
+            c.stick(analog, dx / r, dy / r, start);  // no dead zone of ours: the game has its own
+            invalidate();
+            return;
+        }
         float len = (float) Math.hypot(dx, dy);
         if (len > r) {  // on a leash: the centre follows, one radius behind the finger
             scx += dx / len * (len - r);
@@ -812,12 +839,6 @@ final class PadView extends View {
         skx = scx + dx;
         sky = scy + dy;
         sK = Math.min(1f, len / r);
-        if (analog != null) {  // its axes, all the way round (a small dead zone)
-            boolean start = !sAnalog;
-            sAnalog = true;
-            c.stick(analog, len >= dead ? dx / r : 0, len >= dead ? dy / r : 0, start);
-            return;
-        }
         boolean[] want = new boolean[4];
         if (len >= dead) {
             double ang = Math.atan2(dy, dx), cos = Math.cos(ang), sin = Math.sin(ang);
@@ -863,7 +884,14 @@ final class PadView extends View {
             drawPart(cv, e.look.rest, e.look.pressed, k, cx + push * 0.7f, cy - push * 0.7f, b);  // the knob
             return;
         }
-        if (pointer < 0 || (!sMoved && android.os.SystemClock.uptimeMillis() - downTime < 100)) return;
+        if (pointer < 0 || (!sMoved && android.os.SystemClock.uptimeMillis() - downTime < 100)) {
+            if (e.stickShown) {  // "Показывать стик": at rest in the middle of its zone while no finger is on it
+                float cx = getWidth() / 2f, cy = getHeight() / 2f;
+                drawPart(cv, e.look.bgRest, e.look.bgPressed, 0, cx, cy, b);
+                drawPart(cv, e.look.rest, e.look.pressed, 0, cx, cy, b);
+            }
+            return;
+        }
         drawPart(cv, e.look.bgRest, e.look.bgPressed, sK, scx, scy, b);
         drawPart(cv, e.look.rest, e.look.pressed, sK, skx, sky, b);
     }

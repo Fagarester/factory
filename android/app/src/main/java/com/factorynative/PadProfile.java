@@ -343,6 +343,7 @@ final class PadProfile {
         Look look = new Look();
         // the stick: its zone (a touch there puts the stick under the finger), parts of the screen
         float zoneW = 0.4f, zoneH = 0.7f;
+        boolean stickShown;  // the stick drawn at rest in its zone's middle (else only under a finger)
         // the own menu: the root's buttons (a tree)
         final List<Node> nodes = new ArrayList<>();
         boolean rootAsButton;
