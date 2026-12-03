@@ -1818,8 +1818,12 @@ final class PadEditor extends FrameLayout {
             name.setText(PadBinding.label(keys.get(i)) + "  (" + keys.get(i) + ")");
             name.setTextSize(14);
             name.setTextColor(Color.WHITE);
-            name.setPadding(a.dp(6), 0, 0, 0);
-            row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            name.setGravity(Gravity.CENTER_VERTICAL);
+            name.setBackground(PadLook.choiceBox(a, false));  // the key in a frame of its own
+            name.setPadding(a.dp(8), a.dp(4), a.dp(8), a.dp(4));
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, a.dp(36), 1f);
+            nl.setMargins(a.dp(4), a.dp(2), 0, a.dp(2));
+            row.addView(name, nl);
             box.addView(row);
         }
         if (keys.size() < 4) box.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), null, v -> {
@@ -1839,7 +1843,10 @@ final class PadEditor extends FrameLayout {
     /** A key or mouse action on a keyboard (KeyPicker; no "none": a key is removed with the bin); the gamepad's: a list. */
     private void pickBinding(String title, String current, Got<String> got) {
         if (!gamepad) {
-            KeyPicker.show(a, title, current, false, got::got);
+            KeyPicker.show(a, title, current, false, v -> {
+                got.got(v);
+                openPanel();  // the rows show the new key (the list's pick did it, the keyboard did not: 0.313)
+            });
             return;
         }
         java.util.List<String> all = PadBinding.padButtons();
