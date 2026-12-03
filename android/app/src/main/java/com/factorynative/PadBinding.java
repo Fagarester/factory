@@ -26,7 +26,8 @@ final class PadBinding {
         "PG_DOWN", "UP", "DOWN", "LEFT", "RIGHT", "SHIFT_R", "CTRL_R", "ALT_R", "CAPS_LOCK", "NUM_LOCK", "PRTSCN",
         "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
         "MINUS", "KP_ADD", "BRACKET_LEFT", "BRACKET_RIGHT", "BACKSLASH", "SLASH", "SEMICOLON", "COMMA", "PERIOD",
-        "APOSTROPHE", "KP_0", "KP_1", "KP_2", "KP_3", "KP_4", "KP_5", "KP_6", "KP_7", "KP_8", "KP_9"};
+        "APOSTROPHE", "KP_0", "KP_1", "KP_2", "KP_3", "KP_4", "KP_5", "KP_6", "KP_7", "KP_8", "KP_9",
+        "EQUALS", "GRAVE", "KP_SUBTRACT", "KP_MULTIPLY", "KP_DIVIDE", "KP_DOT", "KP_ENTER"};
 
     static final String[] MOUSE = {
         "MOUSE_LEFT_BUTTON", "MOUSE_RIGHT_BUTTON", "MOUSE_MIDDLE_BUTTON", "MOUSE_SCROLL_UP", "MOUSE_SCROLL_DOWN",
@@ -67,6 +68,11 @@ final class PadBinding {
             {"KEY_SEMICOLON", KeyEvent.KEYCODE_SEMICOLON}, {"KEY_COMMA", KeyEvent.KEYCODE_COMMA},
             {"KEY_PERIOD", KeyEvent.KEYCODE_PERIOD}, {"KEY_APOSTROPHE", KeyEvent.KEYCODE_APOSTROPHE},
             {"KEY_KP_ADD", KeyEvent.KEYCODE_NUMPAD_ADD}, {"KEY_MINUS", KeyEvent.KEYCODE_MINUS},
+            // the rest of a keyboard (0.314): = ` and the number pad's − * / . Enter
+            {"KEY_EQUALS", KeyEvent.KEYCODE_EQUALS}, {"KEY_GRAVE", KeyEvent.KEYCODE_GRAVE},
+            {"KEY_KP_SUBTRACT", KeyEvent.KEYCODE_NUMPAD_SUBTRACT}, {"KEY_KP_MULTIPLY", KeyEvent.KEYCODE_NUMPAD_MULTIPLY},
+            {"KEY_KP_DIVIDE", KeyEvent.KEYCODE_NUMPAD_DIVIDE}, {"KEY_KP_DOT", KeyEvent.KEYCODE_NUMPAD_DOT},
+            {"KEY_KP_ENTER", KeyEvent.KEYCODE_NUMPAD_ENTER},
             // names Factory accepted for the left modifiers
             {"KEY_CTRL", KeyEvent.KEYCODE_CTRL_LEFT}, {"KEY_SHIFT", KeyEvent.KEYCODE_SHIFT_LEFT}, {"KEY_ALT", KeyEvent.KEYCODE_ALT_LEFT}};
         for (Object[] n : named) CODES.put((String) n[0], (Integer) n[1]);
@@ -174,6 +180,13 @@ final class PadBinding {
             case "KEY_APOSTROPHE": return "'";
             case "KEY_MINUS": return "-";
             case "KEY_KP_ADD": return "+";
+            case "KEY_EQUALS": return "=";
+            case "KEY_GRAVE": return "`";
+            case "KEY_KP_SUBTRACT": return "Num−";
+            case "KEY_KP_MULTIPLY": return "Num*";
+            case "KEY_KP_DIVIDE": return "Num/";
+            case "KEY_KP_DOT": return "Num.";
+            case "KEY_KP_ENTER": return "Num⏎";
             case "MOUSE_LEFT_BUTTON": return "ЛКМ";
             case "MOUSE_RIGHT_BUTTON": return "ПКМ";
             case "MOUSE_MIDDLE_BUTTON": return "СКМ";
