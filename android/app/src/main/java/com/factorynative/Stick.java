@@ -135,6 +135,15 @@ final class Stick extends View {
         invalidate();
     }
 
+    /**
+     * No layer of its own when see-through (gear menu): Android's layer is cut to the zone, and the ring reaches past
+     * the zone's top (it was cut square there). The alpha goes to each drawing instead.
+     */
+    @Override
+    public boolean hasOverlappingRendering() {
+        return false;
+    }
+
     @Override
     protected void onDraw(android.graphics.Canvas c) {
         ring.setColor(a.style.ring);

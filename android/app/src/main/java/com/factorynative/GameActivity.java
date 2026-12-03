@@ -221,6 +221,7 @@ public class GameActivity extends SDLActivity {
     /** {vehicle kind: 0 none, 1 car/tank, 2 train, 3 spidertron; course in degrees; ms since the game last asked} */
     static native void nativeVehicle(float[] out);
     private DriveKeys drive;  // the driving keys of the standard controls (an experiment)
+    private DriveEditor driveEditor;
     private boolean driving;
     /** The game's input method (0 keyboard and mouse, 1 game controller), switched on its main thread soon. */
     private static native void nativeSetInputMethod(int method);
@@ -324,6 +325,16 @@ public class GameActivity extends SDLActivity {
         padEditor.open();
     }
 
+    /** The driving keys' places and sizes, over the game. */
+    void openDriveEditor() {
+        if (drive == null) return;
+        showMenu(false);
+        driveEditor = new DriveEditor(this, drive);
+        mLayout.addView(driveEditor, new RelativeLayout.LayoutParams(
+                RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        driveEditor.open();
+    }
+
     /** The on-screen gamepad's editor over the game (the gear menu's pencil sets the gamepad mode first). */
     void openGamepadEditor() {
         if (gamepad == null) return;
@@ -410,6 +421,7 @@ public class GameActivity extends SDLActivity {
 
     private boolean editorOpen() {
         return (controlsEditor != null && controlsEditor.shown()) || (padEditor != null && padEditor.shown())
+                || (driveEditor != null && driveEditor.shown())
                 || (gamepadEditor != null && gamepadEditor.shown());
     }
     private boolean keysShown = true;
@@ -423,6 +435,7 @@ public class GameActivity extends SDLActivity {
     /** The keys, the stick and the on-screen gamepad at the chosen opacity (now, without the fade). */
     private void applyButtonsAlpha() {
         if (keysShown && padsInUse()) pads.setAlpha(buttonsAlpha);
+        if (drive != null) drive.setAlpha(buttonsAlpha);
         for (View v : new View[] {keysShown && !padsInUse() ? keyColumn : null, keysShown && !padsInUse() ? stickView : null, gamepad})
             if (v != null) {
                 v.animate().cancel();
@@ -959,6 +972,7 @@ public class GameActivity extends SDLActivity {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 if (padEditor != null && padEditor.shown()) padEditor.back();
                 else if (gamepadEditor != null && gamepadEditor.shown()) gamepadEditor.back();
+                else if (driveEditor != null && driveEditor.shown()) driveEditor.back();
                 else controlsEditor.back();
             }
             return true;
@@ -1502,7 +1516,7 @@ public class GameActivity extends SDLActivity {
     }
 
     /** A radio button of a controls kind with the pencil of its editor on the right: a button with a drawn pencil. */
-    private KindRow kindRow(android.widget.RadioButton rb, View beside, String pencilName, Runnable pencilClick) {
+    private KindRow kindRow(android.widget.CompoundButton rb, View beside, String pencilName, Runnable pencilClick) {
         KindRow row = new KindRow(this);  // the buttons under the name when both do not fit
         row.addView(rb, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         if (beside != null) {  // left of the pencil (the profile in use), as high as it
@@ -1730,7 +1744,7 @@ public class GameActivity extends SDLActivity {
         driveBox.setTextSize(14);
         driveBox.setChecked(DriveKeys.enabled(this));
         driveBox.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("driveKeys", on).apply());
-        stdBox.addView(driveBox);
+        stdBox.addView(kindRow(driveBox, null, Tr.t("Расположение кнопок транспорта"), this::openDriveEditor));
         stdBox.addView(menuNote(Tr.t("В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. "
                 + "Паукотрон — стиком.")));
         android.widget.CheckBox fingerBox = new android.widget.CheckBox(this);
@@ -3181,6 +3195,7 @@ public class GameActivity extends SDLActivity {
         gamepad.setVisibility(View.GONE);
         buttonsAlpha = buttonsAlphaOf(getSharedPreferences("game", MODE_PRIVATE));
         gamepad.setAlpha(buttonsAlpha);
+        if (drive != null) drive.setAlpha(buttonsAlpha);
         overlay.addView(gamepad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         chosenMode = controlMode(getSharedPreferences("game", MODE_PRIVATE));
         gamepadMode = chosenMode == 2;

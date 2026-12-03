@@ -23,7 +23,7 @@ import org.libsdl.app.SDLActivity;
  */
 final class DriveKeys {
     private final GameActivity a;
-    private final LinearLayout leftBox, rightBox;
+    private final FrameLayout box;
     private final TextView course;
     private final TextView[] keys;
     private final int[] codes = {KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_D};
@@ -63,41 +63,20 @@ final class DriveKeys {
             });
             keys[i] = t;
         }
-        int size = a.dp(76), gap = a.dp(10);
-        // left: forward above back, right of the key column
-        leftBox = new LinearLayout(a);
-        leftBox.setOrientation(LinearLayout.VERTICAL);
-        for (int i = 0; i < 2; i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-            lp.topMargin = i == 0 ? 0 : gap;
-            leftBox.addView(keys[i], lp);
-        }
-        FrameLayout.LayoutParams lb = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
-        lb.setMargins(a.dp(96), 0, 0, a.dp(16));
-        overlay.addView(leftBox, lb);
-        // right: the course, then left and right side by side, above the gear
-        rightBox = new LinearLayout(a);
-        rightBox.setOrientation(LinearLayout.VERTICAL);
-        rightBox.setGravity(Gravity.CENTER_HORIZONTAL);
+        // the keys and the course over the whole screen, each where it was put (DriveEditor), see-through as the keys
+        box = new FrameLayout(a);
+        box.setClipChildren(false);
+        for (TextView t : keys) box.addView(t, new FrameLayout.LayoutParams(1, 1));
         course = new TextView(a);
         course.setTextSize(12);
         course.setTextColor(0xFFFFFFFF);
         course.setShadowLayer(a.dp(2f), 0, a.dp(1f), 0xFF000000);
-        rightBox.addView(course);
-        LinearLayout row = new LinearLayout(a);
-        for (int i = 2; i < 4; i++) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-            lp.leftMargin = i == 2 ? 0 : gap;
-            row.addView(keys[i], lp);
-        }
-        rightBox.addView(row);
-        FrameLayout.LayoutParams rb = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-        rb.setMargins(0, 0, a.dp(16), a.dp(72));  // clear of the gear
-        overlay.addView(rightBox, rb);
-        leftBox.setVisibility(View.GONE);
-        rightBox.setVisibility(View.GONE);
+        box.addView(course, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        overlay.addView(box, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        box.addOnLayoutChangeListener((v, l, t, r, b2, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b2 - t != ob - ot) v.post(this::place);
+        });
+        box.setVisibility(View.GONE);
 
         coin = 11.6f / 25.4f * a.getResources().getDisplayMetrics().xdpi;
         field = new View(a);
@@ -125,7 +104,7 @@ final class DriveKeys {
         });
         // the stick drive: the left part of the screen, as the standard stick's zone; under the driving keys
         stick = new StickZone(a);
-        overlay.addView(stick, overlay.indexOfChild(leftBox), new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.START));
+        overlay.addView(stick, overlay.indexOfChild(box), new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.START));
         overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             FrameLayout.LayoutParams zp = (FrameLayout.LayoutParams) stick.getLayoutParams();
             int zw = Math.round((r - l) * 0.4f), zh = Math.round((b - t) * 0.75f);
@@ -174,6 +153,11 @@ final class DriveKeys {
 
         StickZone(android.content.Context c) {
             super(c);
+        }
+
+        @Override
+        public boolean hasOverlappingRendering() {
+            return false;  // see-through without a layer cut to the zone
         }
 
         @Override
@@ -265,6 +249,71 @@ final class DriveKeys {
         return deg;
     }
 
+    // ---- where the keys are: per key its middle (parts of the screen) and its size (dp); defaults as first made
+
+    /** Key i's place {middle x, middle y (0..1 of the screen), size dp} for a w x h screen: saved, or the default. */
+    float[] placeOf(int i, int w, int h) {
+        String saved = a.gamePrefs().getString("driveKey" + i, null);
+        if (saved != null) try {
+            String[] p = saved.split(",");
+            return new float[] {Float.parseFloat(p[0]), Float.parseFloat(p[1]), Float.parseFloat(p[2])};
+        } catch (RuntimeException broken) {
+            // the default
+        }
+        return standardPlace(a, i, w, h);
+    }
+
+    /** As first made: forward above back right of the key column; left and right side by side above the gear. */
+    static float[] standardPlace(GameActivity a, int i, int w, int h) {
+        float s = a.dp(76), g = a.dp(10), x, y;
+        switch (i) {
+            case 0: x = a.dp(96) + s / 2; y = h - a.dp(16) - s - g - s / 2; break;
+            case 1: x = a.dp(96) + s / 2; y = h - a.dp(16) - s / 2; break;
+            case 2: x = w - a.dp(16) - s - g - s / 2; y = h - a.dp(72) - s / 2; break;
+            default: x = w - a.dp(16) - s / 2; y = h - a.dp(72) - s / 2; break;
+        }
+        return new float[] {x / Math.max(1, w), y / Math.max(1, h), 76};
+    }
+
+    void save(int i, float[] place) {
+        a.gamePrefs().edit().putString("driveKey" + i, place[0] + "," + place[1] + "," + place[2]).apply();
+    }
+
+    static void reset(GameActivity a) {
+        android.content.SharedPreferences.Editor e = a.gamePrefs().edit();
+        for (int i = 0; i < 4; i++) e.remove("driveKey" + i);
+        e.apply();
+    }
+
+    /** The keys where they are put; the course above the middle of left and right. */
+    void place() {
+        int w = box.getWidth(), h = box.getHeight();
+        if (w == 0 || h == 0) return;
+        for (int i = 0; i < 4; i++) {
+            float[] p = placeOf(i, w, h);
+            int s = Math.round(a.dp(p[2]));
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) keys[i].getLayoutParams();
+            lp.width = lp.height = s;
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.leftMargin = Math.round(Math.max(0, Math.min(w - s, p[0] * w - s / 2f)));
+            lp.topMargin = Math.round(Math.max(0, Math.min(h - s, p[1] * h - s / 2f)));
+            keys[i].setLayoutParams(lp);
+        }
+        FrameLayout.LayoutParams l2 = (FrameLayout.LayoutParams) keys[2].getLayoutParams(), l3 = (FrameLayout.LayoutParams) keys[3].getLayoutParams();
+        FrameLayout.LayoutParams cp = (FrameLayout.LayoutParams) course.getLayoutParams();
+        cp.gravity = Gravity.TOP | Gravity.START;
+        int mid = (l2.leftMargin + l2.width / 2 + l3.leftMargin + l3.width / 2) / 2;
+        cp.leftMargin = Math.max(0, mid - a.dp(24));
+        cp.topMargin = Math.max(0, Math.min(l2.topMargin, l3.topMargin) - a.dp(18));
+        course.setLayoutParams(cp);
+    }
+
+    /** The see-through buttons (gear menu). */
+    void setAlpha(float al) {
+        box.setAlpha(al);
+        stick.setAlpha(al);
+    }
+
     static boolean enabled(GameActivity a) {
         return a.gamePrefs().getBoolean("driveKeys", true);
     }
@@ -302,8 +351,7 @@ final class DriveKeys {
         if (on == shown) return;
         shown = on;
         if (!on) for (int i = 0; i < 4; i++) press(i, false);
-        leftBox.setVisibility(on ? View.VISIBLE : View.GONE);
-        rightBox.setVisibility(on ? View.VISIBLE : View.GONE);
+        box.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     boolean shown() {
