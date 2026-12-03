@@ -1741,6 +1741,13 @@ public class GameActivity extends SDLActivity {
         stdBox.addView(fingerBox);
         stdBox.addView(menuNote(Tr.t("Машина и танк: коснись середины экрана (поле с монету) и тяни — палец впереди машины: едет вперёд, "
                 + "сзади: назад, и поворачивает, пока не встанет на палец.")));
+        android.widget.CheckBox stickDriveBox = new android.widget.CheckBox(this);
+        stickDriveBox.setText(Tr.t("Управление стиком (эксперимент)"));
+        stickDriveBox.setTextSize(14);
+        stickDriveBox.setChecked(DriveKeys.stickEnabled(this));
+        stickDriveBox.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("stickDrive", on).apply());
+        stdBox.addView(stickDriveBox);
+        stdBox.addView(menuNote(Tr.t("Машина и танк: стик слева, но как управление пальцем — куда стик, туда и машина.")));
         padBox.addView(kindRow(padKind, padName, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();

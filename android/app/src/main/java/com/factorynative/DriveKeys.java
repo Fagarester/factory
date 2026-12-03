@@ -37,6 +37,9 @@ final class DriveKeys {
     private boolean wayChosen;  // forward or back is chosen for this touch
     private int turn;  // the turn held: -1 left (A), 1 right (D), 0 none
     private final float coin;  // the field's radius, px
+    private float dead;  // the drive's dead radius now: the coin (finger drive) or the stick's middle (stick drive)
+    private View source;  // the view the driving finger is on (the field or the stick)
+    private final StickZone stick;  // the stick drive's zone
 
     DriveKeys(GameActivity a, FrameLayout overlay) {
         this.a = a;
@@ -101,11 +104,8 @@ final class DriveKeys {
         field.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    fieldPointer = e.getPointerId(0);
-                    fx = fy = 0;
-                    reverse = wayChosen = false;
-                    turn = 0;
-                    field.postOnAnimation(drive);
+                    if (fieldPointer >= 0) return true;  // the stick drives now
+                    start(field, e.getPointerId(0), coin);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     int i = e.findPointerIndex(fieldPointer);
@@ -117,16 +117,111 @@ final class DriveKeys {
                 }
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    fieldPointer = -1;
-                    for (int k = 0; k < 4; k++) press(k, false);
+                    if (source == field) stop();
                     return true;
                 default:
                     return true;
             }
         });
+        // the stick drive: the left part of the screen, as the standard stick's zone; under the driving keys
+        stick = new StickZone(a);
+        overlay.addView(stick, overlay.indexOfChild(leftBox), new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.START));
+        overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            FrameLayout.LayoutParams zp = (FrameLayout.LayoutParams) stick.getLayoutParams();
+            int zw = Math.round((r - l) * 0.4f), zh = Math.round((b - t) * 0.75f);
+            if (zp.width != zw || zp.height != zh) {
+                zp.width = zw;
+                zp.height = zh;
+                stick.post(() -> stick.setLayoutParams(zp));
+            }
+        });
+        stick.setVisibility(View.GONE);
         int d = Math.round(coin * 2);
         overlay.addView(field, new FrameLayout.LayoutParams(d, d, Gravity.CENTER));
         field.setVisibility(View.GONE);
+    }
+
+    /** A driving touch begins on view v (its finger p): the way and the turn chosen anew. */
+    private void start(View v, int p, float deadRadius) {
+        source = v;
+        fieldPointer = p;
+        dead = deadRadius;
+        fx = fy = 0;
+        reverse = wayChosen = false;
+        turn = 0;
+        v.postOnAnimation(drive);
+    }
+
+    private void stop() {
+        fieldPointer = -1;
+        source = null;
+        for (int k = 0; k < 4; k++) press(k, false);
+        stick.invalidate();
+    }
+
+    static boolean stickEnabled(GameActivity a) {
+        return a.gamePrefs().getBoolean("stickDrive", false);
+    }
+
+    /**
+     * The stick drive: a stick in the left part of the screen (where the finger lands, a ring and a knob), its way
+     * driving as the finger drive's finger.
+     */
+    private final class StickZone extends View {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float cx, cy;
+        private final float ring = a.dp(56f);
+
+        StickZone(android.content.Context c) {
+            super(c);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (fieldPointer >= 0) return false;  // the field drives now
+                    cx = e.getX();
+                    cy = e.getY();
+                    start(this, e.getPointerId(0), a.dp(14f));
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    int i = e.findPointerIndex(fieldPointer);
+                    if (i >= 0 && source == this) {
+                        float dx = e.getX(i) - cx, dy = e.getY(i) - cy, len = (float) Math.hypot(dx, dy);
+                        if (len > ring) {  // on a leash, as the standard stick
+                            cx += dx / len * (len - ring);
+                            cy += dy / len * (len - ring);
+                            dx = e.getX(i) - cx;
+                            dy = e.getY(i) - cy;
+                        }
+                        fx = dx;
+                        fy = dy;
+                        invalidate();
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (source == this) stop();
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            if (source != this) return;
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(a.dp(2f));
+            p.setColor(0x99FFFFFF);
+            c.drawCircle(cx, cy, ring, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor(0x88FFFFFF);
+            c.drawCircle(cx + fx, cy + fy, a.dp(22f), p);
+        }
     }
 
     static boolean fingerEnabled(GameActivity a) {
@@ -143,7 +238,7 @@ final class DriveKeys {
                 state[0] = 0;
             }
             boolean[] want = new boolean[4];  // W, S, A, D
-            if (Math.round(state[0]) == 1 && Math.hypot(fx, fy) > coin) {
+            if (Math.round(state[0]) == 1 && Math.hypot(fx, fy) > dead) {
                 float finger = (float) Math.toDegrees(Math.atan2(fx, -fy));  // 0 up, clockwise
                 if (!wayChosen) {  // once a touch: the finger ahead goes forward, behind goes back; kept (a sharp
                     wayChosen = true;  // turn of the finger turns the car round, it does not start backing)
@@ -158,7 +253,7 @@ final class DriveKeys {
                 want[2] = turn < 0;
             } else turn = 0;
             for (int k = 0; k < 4; k++) press(k, want[k]);
-            field.postOnAnimation(this);
+            if (source != null) source.postOnAnimation(this);
         }
     };
 
@@ -196,12 +291,11 @@ final class DriveKeys {
         if (on) course.setText(Tr.t("курс ") + Math.round(state[1]) % 360 + "°");
         show(on);
         boolean finger = recent && fingerEnabled(a) && kind == 1;  // the finger drive: car and tank
-        if (!finger && fieldPointer >= 0) {
-            fieldPointer = -1;
-            for (int k = 0; k < 4; k++) press(k, false);
-        }
+        boolean stickOn = recent && stickEnabled(a) && kind == 1;  // the stick drive: car and tank
+        if ((source == field && !finger) || (source == stick && !stickOn)) stop();
         field.setVisibility(finger ? View.VISIBLE : View.GONE);
-        return on || finger;
+        stick.setVisibility(stickOn ? View.VISIBLE : View.GONE);
+        return on || finger || stickOn;
     }
 
     void show(boolean on) {
