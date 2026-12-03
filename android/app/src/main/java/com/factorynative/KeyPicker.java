@@ -1,6 +1,7 @@
 package com.factorynative;
 
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -51,14 +52,8 @@ final class KeyPicker {
     };
 
     /** The keyboard window; none: a "— нет —" key too (a binding that may be empty). */
-    private static float textPx;  // one text size for every key of the window (a key's own shrinking made them unlike)
-
     static void show(GameActivity a, String title, String current, boolean none, Got got) {
         PadDialog w = new PadDialog(a, title);
-        // the key unit from the window's width (PadDialog.width below: 92 % of the screen, at most 760 dp, its frame)
-        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
-        float inner = Math.min(dm.widthPixels * 0.92f, a.dp(760)) - a.dp(44), unit = inner / 15f;
-        textPx = Math.max(a.dp(7f), Math.min(a.dp(12f), unit * 0.36f));
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(PadLook.page(a));
@@ -68,7 +63,42 @@ final class KeyPicker {
         box.addView(gap, new LinearLayout.LayoutParams(1, a.dp(6)));
         for (Object[][] row : BELOW) box.addView(row(a, w, row, current, none, got));
         w.content(box).button(Tr.t("Отмена"), null).show();
+        fit(a, w, box);
+        // the screen turned while it is open: the window's width, the keys' height and text again
+        View screen = a.getWindow().getDecorView();
+        int[] was = {screen.getWidth(), screen.getHeight()};
+        View.OnLayoutChangeListener turned = (v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l == was[0] && b - t == was[1]) return;
+            was[0] = r - l;
+            was[1] = b - t;
+            v.post(() -> fit(a, w, box));
+        };
+        screen.addOnLayoutChangeListener(turned);
+        w.d.setOnDismissListener(x -> screen.removeOnLayoutChangeListener(turned));
+    }
+
+    /**
+     * Sizes for the screen as it is now: the window's width (92 % of the screen, at most 760 dp), one key unit of it
+     * (15 a row), the keys' text from it; the keys' height from the screen's height (12 rows, 24..34 dp) so the
+     * whole keyboard is seen also lying down.
+     */
+    private static void fit(GameActivity a, PadDialog w, LinearLayout box) {
+        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
         w.width(760);
+        float inner = Math.min(dm.widthPixels * 0.92f, a.dp(760)) - a.dp(44), unit = inner / 15f;
+        float text = Math.max(a.dp(7f), Math.min(a.dp(12f), unit * 0.36f));
+        int keyH = Math.round(Math.max(a.dp(24f), Math.min(a.dp(34f), (dm.heightPixels * 0.92f - a.dp(150)) / 12f)));
+        for (int i = 0; i < box.getChildCount(); i++) {
+            if (!(box.getChildAt(i) instanceof LinearLayout)) continue;
+            LinearLayout row = (LinearLayout) box.getChildAt(i);
+            for (int k = 0; k < row.getChildCount(); k++) {
+                View v = row.getChildAt(k);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+                lp.height = keyH;
+                v.setLayoutParams(lp);
+                if (v instanceof TextView) ((TextView) v).setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, text);
+            }
+        }
     }
 
     private static LinearLayout row(GameActivity a, PadDialog w, Object[][] keys, String current, boolean none, Got got) {
@@ -128,8 +158,7 @@ final class KeyPicker {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 0, 0, 0);
         PadLook.choice(a, t, binding.equals(current));  // the game's button, the current one lit
-        t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);  // the window's one size, not its own
-        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx);
+        t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);  // the window's one size (fit), not its own
         t.setIncludeFontPadding(false);
         t.setOnClickListener(v -> {
             w.dismiss();
