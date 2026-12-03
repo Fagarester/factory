@@ -43,7 +43,7 @@ final class PadControls {
     }
 
     static String chosen(android.content.Context c) {
-        return c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).getString("padProfile", "controls-1" + PadProfile.EXT);
+        return c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).getString("padProfile", "controls-2" + PadProfile.EXT);  // new installs: the game-styled one
     }
 
     static void choose(android.content.Context c, String file) {
