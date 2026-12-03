@@ -116,6 +116,14 @@ final class QuickBarPanel {
         qbPanel = panel;
     }
 
+    private static final android.graphics.ColorMatrixColorFilter GREY;
+
+    static {
+        android.graphics.ColorMatrix m = new android.graphics.ColorMatrix();
+        m.setSaturation(0);
+        GREY = new android.graphics.ColorMatrixColorFilter(m);
+    }
+
     void openQuickBar() {
         String[] names = null;
         try {
@@ -123,11 +131,22 @@ final class QuickBarPanel {
         } catch (UnsatisfiedLinkError e) {
             // an older libfnative: empty slots
         }
+        float[] counts = new float[20];
+        java.util.Arrays.fill(counts, -1);
+        try {
+            GameActivity.nativeQuickBarCounts(counts);
+        } catch (UnsatisfiedLinkError e) {
+            // an older libfnative: every slot as having its item
+        }
         for (int i = 0; i < 20; i++) {
             String n = names != null && i < names.length ? names[i] : "";
             android.graphics.Bitmap b = n.isEmpty() ? null : itemIcon(n);
             qbIcons[i].setImageBitmap(b);
             qbNames[i].setText(b == null ? n.replace('-', ' ') : "");
+            // none in the inventory: grey and dim, as the game's own bar draws it
+            boolean none = counts[i] == 0 && !n.isEmpty();
+            qbIcons[i].setColorFilter(none ? GREY : null);
+            qbIcons[i].setImageAlpha(none ? 110 : 255);
         }
         qbLayer.setVisibility(View.VISIBLE);
         qbPanel.animate().cancel();
