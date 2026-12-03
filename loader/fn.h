@@ -72,6 +72,8 @@ void fn_restart_hooks(fn_image *img);
 void *fn_game_lookup(const char *name);
 // quickbar.c: the player's quick bar, read from the game's memory
 void fn_quickbar_init(fn_image *img);
+void fn_vehicle_init(fn_image *img);
+void fn_vehicle_state(float out[3]);
 void fn_vibrate_init(fn_image *img);
 void fn_inputmethod_init(fn_image *img);
 void fn_alloc_init(void);

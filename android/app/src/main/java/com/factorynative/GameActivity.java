@@ -218,6 +218,10 @@ public class GameActivity extends SDLActivity {
     static native String[] nativeQuickBar();
     /** 1 in a game, 0 in the menus, -1 unknown (libfnative, GameView hooks). */
     private static native int nativeInGame();
+    /** {vehicle kind: 0 none, 1 car/tank, 2 train, 3 spidertron; course in degrees; ms since the game last asked} */
+    static native void nativeVehicle(float[] out);
+    private DriveKeys drive;  // the driving keys of the standard controls (an experiment)
+    private boolean driving;
     /** The game's input method (0 keyboard and mouse, 1 game controller), switched on its main thread soon. */
     private static native void nativeSetInputMethod(int method);
     /** 1 while the game's text input is on (libfnsdl → libfnative). */
@@ -441,6 +445,17 @@ public class GameActivity extends SDLActivity {
             if (state < 0) state = android.os.SystemClock.uptimeMillis() - gameStateSince > 15000 ? 1 : 0;
             showKeys(state != 0);
             firstWorldTutorial(world);
+            // in a car, a tank or a train: the driving keys instead of the left stick (the standard keys only)
+            if (drive != null) {
+                boolean std = keysShown && keyColumn == standardColumn && !editorOpen() && state > 0;
+                boolean now = drive.update(std);
+                if (now != driving && stickView != null) {
+                    driving = now;
+                    stickView.animate().cancel();
+                    stickView.setVisibility(now || !keysShown || keyColumn != standardColumn ? View.GONE : View.VISIBLE);
+                    if (!now) stickView.setAlpha(buttonsAlpha);
+                }
+            }
             // SDL's joysticks run: the on-screen gamepad may be plugged in
             if (!sdlReady && org.libsdl.app.SDLControllerManager.fnJoysticksReady) {
                 sdlReady = true;
@@ -1710,6 +1725,14 @@ public class GameActivity extends SDLActivity {
         stdRow.addView(learn, learnLp);
         stdBox.addView(stdRow);
         stdBox.addView(menuNote(Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
+        android.widget.CheckBox driveBox = new android.widget.CheckBox(this);
+        driveBox.setText(Tr.t("Кнопки транспорта (эксперимент)"));
+        driveBox.setTextSize(14);
+        driveBox.setChecked(DriveKeys.enabled(this));
+        driveBox.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("driveKeys", on).apply());
+        stdBox.addView(driveBox);
+        stdBox.addView(menuNote(Tr.t("В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. "
+                + "Паукотрон — стиком.")));
         padBox.addView(kindRow(padKind, padName, Tr.t("Редактор профилей"), () -> {
             padKind.setChecked(true);
             openPadEditor();
@@ -3078,6 +3101,7 @@ public class GameActivity extends SDLActivity {
         Stick stick = new Stick(this);
         stickView = stick;
         overlay.addView(stick, new FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM | Gravity.START));
+        drive = new DriveKeys(this, overlay);
         overlay.setClipChildren(false);  // the ring may reach past the zone's edge
         // the zone: left 40 % of the screen, below the top quarter
         overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {

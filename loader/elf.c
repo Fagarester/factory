@@ -275,6 +275,7 @@ int fn_load(fn_image *img, const char *path) {
     hooked = fn_tick_hook(img, tick_symbols[i]) == 0;
   if (!hooked) fn_log("UPS counter: no known tick function in this game version");
   fn_quickbar_init(img);
+  fn_vehicle_init(img);  // the driving keys' vehicle (vehicle.c)
   fn_vibrate_init(img);
   fn_inputmethod_init(img);
   fn_restart_hooks(img);  // the game's update being installed (restart.c)
