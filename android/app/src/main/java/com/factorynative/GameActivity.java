@@ -493,12 +493,14 @@ public class GameActivity extends SDLActivity {
             firstWorldTutorial(world);
             // in a car, a tank or a train: the driving keys instead of the left stick (the standard keys only)
             if (drive != null) {
-                boolean std = keysShown && keyColumn == standardColumn && !editorOpen() && state > 0;
+                // "Стандартные кнопки": the plain column or the own Lua keys (the code editor's) — both drive
+                boolean stdKeys = keyColumn == standardColumn || (customKeys != null && keyColumn == customKeys.layer);
+                boolean std = keysShown && stdKeys && !editorOpen() && state > 0;
                 boolean now = drive.update(std);
                 if (now != driving && stickView != null) {
                     driving = now;
                     stickView.animate().cancel();
-                    stickView.setVisibility(now || !keysShown || keyColumn != standardColumn ? View.GONE : View.VISIBLE);
+                    stickView.setVisibility(now || !keysShown || !stdKeys ? View.GONE : View.VISIBLE);
                     if (!now) stickView.setAlpha(buttonsAlpha);
                 }
             }
