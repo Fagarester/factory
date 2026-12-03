@@ -34,21 +34,72 @@ final class QuickBarPanel {
 
     /** The item's icon from the game's files (first mip level, 64 x 64), or null. */
     android.graphics.Bitmap itemIcon(String name) {
-        if (qbIconCache.containsKey(name)) return qbIconCache.get(name);
+        return icon(name, name);
+    }
+
+    /** The first of the game's icons graphics/icons/<rel>.png found in its mods (cached by key), or null. */
+    private android.graphics.Bitmap icon(String key, String... rels) {
+        if (qbIconCache.containsKey(key)) return qbIconCache.get(key);
         android.graphics.Bitmap icon = null;
         File game = a.gameDir();
-        if (game != null) for (String mod : new String[] {"base", "space-age", "quality", "elevated-rails", "core"}) {
-            File f = new File(game, "data/" + mod + "/graphics/icons/" + name + ".png");
-            if (!f.isFile()) continue;
-            android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getPath());
-            if (b != null) {
-                int side = Math.min(b.getWidth(), b.getHeight());
-                icon = side < b.getWidth() || side < b.getHeight() ? android.graphics.Bitmap.createBitmap(b, 0, 0, side, side) : b;
+        search:
+        for (String rel : rels) {
+            if (game == null) break;
+            for (String mod : new String[] {"base", "space-age", "quality", "elevated-rails", "core"}) {
+                File f = new File(game, "data/" + mod + "/graphics/icons/" + rel + ".png");
+                if (!f.isFile()) continue;
+                android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(f.getPath());
+                if (b != null) {
+                    int side = Math.min(b.getWidth(), b.getHeight());  // the first mip (the file holds them side by side)
+                    icon = side < b.getWidth() || side < b.getHeight() ? android.graphics.Bitmap.createBitmap(b, 0, 0, side, side) : b;
+                    break search;
+                }
             }
-            break;
         }
-        qbIconCache.put(name, icon);
+        qbIconCache.put(key, icon);
         return icon;
+    }
+
+    /** A blueprint's icon ("type/name" from the loader): where the game keeps each type's pictures. */
+    private android.graphics.Bitmap signalIcon(String typed) {
+        int slash = typed.indexOf('/');
+        String type = slash > 0 ? typed.substring(0, slash) : "item", name = typed.substring(slash + 1);
+        switch (type) {
+            case "fluid": return icon(typed, "fluid/" + name, name);
+            case "virtual": return icon(typed, "signal/" + name, "signal/" + name.replaceFirst("^signal-", "signal_"), name);
+            case "quality": return icon(typed, "quality-" + name, name);
+            case "space-location": return icon(typed, name, "starmap-planet-" + name);
+            default: return icon(typed, name);
+        }
+    }
+
+    /**
+     * A blueprint (book) as the game's bar draws it: its own picture, its icons over it (one big in the middle, two side
+     * by side, three or four in a square).
+     */
+    private android.graphics.Bitmap blueprint(android.graphics.Bitmap base, String[] icons) {
+        java.util.List<android.graphics.Bitmap> got = new java.util.ArrayList<>();
+        for (String n : icons) if (n != null && !n.isEmpty()) {
+            android.graphics.Bitmap b = signalIcon(n);
+            if (b != null) got.add(b);
+        }
+        if (got.isEmpty() || base == null) return base;
+        int s = 64;
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(s, s, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        c.drawBitmap(base, null, new android.graphics.RectF(0, 0, s, s), p);
+        float m = s * 0.12f, w = s - 2 * m;
+        android.graphics.RectF[] at;
+        if (got.size() == 1) at = new android.graphics.RectF[] {new android.graphics.RectF(s * 0.2f, s * 0.2f, s * 0.8f, s * 0.8f)};
+        else if (got.size() == 2) at = new android.graphics.RectF[] {
+                new android.graphics.RectF(m, s / 2f - w / 4, m + w / 2, s / 2f + w / 4),
+                new android.graphics.RectF(m + w / 2, s / 2f - w / 4, s - m, s / 2f + w / 4)};
+        else at = new android.graphics.RectF[] {
+                new android.graphics.RectF(m, m, m + w / 2, m + w / 2), new android.graphics.RectF(m + w / 2, m, s - m, m + w / 2),
+                new android.graphics.RectF(m, m + w / 2, m + w / 2, s - m), new android.graphics.RectF(m + w / 2, m + w / 2, s - m, s - m)};
+        for (int i = 0; i < got.size() && i < at.length; i++) c.drawBitmap(got.get(i), null, at[i], p);
+        return out;
     }
 
     private android.graphics.drawable.Drawable qbSlotBackground() {
@@ -131,6 +182,12 @@ final class QuickBarPanel {
         } catch (UnsatisfiedLinkError e) {
             // an older libfnative: empty slots
         }
+        String[] bpIcons = null;
+        try {
+            bpIcons = GameActivity.nativeQuickBarIcons();
+        } catch (UnsatisfiedLinkError e) {
+            // an older libfnative: plain blueprints
+        }
         float[] counts = new float[20];
         java.util.Arrays.fill(counts, -1);
         try {
@@ -141,6 +198,8 @@ final class QuickBarPanel {
         for (int i = 0; i < 20; i++) {
             String n = names != null && i < names.length ? names[i] : "";
             android.graphics.Bitmap b = n.isEmpty() ? null : itemIcon(n);
+            if (b != null && bpIcons != null && bpIcons.length >= 80)
+                b = blueprint(b, java.util.Arrays.copyOfRange(bpIcons, i * 4, i * 4 + 4));
             qbIcons[i].setImageBitmap(b);
             qbNames[i].setText(b == null ? n.replace('-', ' ') : "");
             // none in the inventory: grey and dim, as the game's own bar draws it

@@ -11,6 +11,7 @@
 // each place (0: none in the inventory, the game draws it grey). The offsets come from the game's instructions.
 #include "fn.h"
 
+#include <stdio.h>
 #include <string.h>
 #ifdef __ANDROID__
 #include <jni.h>
@@ -21,6 +22,14 @@ static volatile uint64_t qb_ptr;     // QuickBar*
 static uintptr_t index_to_proto;     // &std::vector<ItemPrototype*>
 static unsigned count_off, place_off;  // QuickBarItemSlot: its count (double), its place (u16); 0: not found
 static volatile float qb_count[10][10];  // per page and slot: the count the game last set, -1 unknown
+// A blueprint's (book's) own icons, up to 4 SignalIDs per page and slot (0xffffffff: none), read in the game's thread
+// when it sets the slot's count. A SignalID: u16 prototype ID, u8 type (0 item, 1 fluid, 2 virtual, 3 entity,
+// 4 recipe, 5 space location, 6 quality, 7 asteroid chunk); the vector<SignalID> (8 bytes each) begins the icons.
+static volatile uint32_t qb_icon[10][10][4];
+static uintptr_t vt_bp_item, vt_bp_book, vt_rec_bp, vt_rec_book;
+static unsigned off_item_icons, off_book_icons, off_rec_icons, off_recbook_icons;
+typedef uint64_t (*proto_of_fn)(uint32_t signal);
+static proto_of_fn proto_of;  // SignalIDBase::getPrototypeSafe() const: a prototype, or null
 
 // Android heap pointers carry a tag in the top byte (0xb4…): compare and check without it.
 #define UNTAG(v) ((uint64_t)(v) & 0x00ffffffffffffffull)
@@ -45,11 +54,101 @@ static int plausible_ptr(uint64_t v) {
 
 static void gamestate_init(fn_image *img);
 
+static uintptr_t slot_at(unsigned page, unsigned index);
+static void read_icons(uint64_t self, unsigned page, unsigned index);
+
 // QuickBarItemSlot::setCount(double): x0 the slot, d0 its count (the stub keeps both).
 static void count_set(uint64_t self, double count) {
   uint16_t place = *(uint16_t *)(uintptr_t)(UNTAG(self) + place_off);
   unsigned page = place & 0xff, slot = place >> 8;
-  if (page < 10 && slot < 10) qb_count[page][slot] = (float)count;
+  if (page < 10 && slot < 10) {
+    qb_count[page][slot] = (float)count;
+    read_icons(self, page, slot);
+  }
+}
+
+// "add x0, x0, #imm; ret": imm, or 0
+static unsigned add_imm(uintptr_t fn) {
+  if (!fn) return 0;
+  uint32_t a = ((const uint32_t *)fn)[0], r = ((const uint32_t *)fn)[1];
+  if ((a & 0xffc003ffu) != 0x91000000u || r != 0xd65f03c0u) return 0;
+  return (a >> 10) & 0xfff;
+}
+
+static void icons_init(fn_image *img) {
+  for (int p = 0; p < 10; p++)
+    for (int i = 0; i < 10; i++)
+      for (int k = 0; k < 4; k++) qb_icon[p][i][k] = 0xffffffffu;
+  off_item_icons = add_imm(fn_find_symbol(img, "_ZNK13BlueprintItem15getPreviewIconsEv"));
+  off_book_icons = add_imm(fn_find_symbol(img, "_ZNK13BlueprintBook15getPreviewIconsEv"));
+  off_rec_icons = add_imm(fn_find_symbol(img, "_ZNK21SingleBlueprintRecord21getPreviewIconsDirectEv"));
+  off_recbook_icons = add_imm(fn_find_symbol(img, "_ZNK19BlueprintBookRecord21getPreviewIconsDirectEv"));
+  uintptr_t v;
+  if ((v = fn_find_symbol(img, "_ZTV13BlueprintItem"))) vt_bp_item = v + 16;
+  if ((v = fn_find_symbol(img, "_ZTV13BlueprintBook"))) vt_bp_book = v + 16;
+  if ((v = fn_find_symbol(img, "_ZTV21SingleBlueprintRecord"))) vt_rec_bp = v + 16;
+  if ((v = fn_find_symbol(img, "_ZTV19BlueprintBookRecord"))) vt_rec_book = v + 16;
+  proto_of = (proto_of_fn)fn_find_symbol(img, "_ZNK12SignalIDBase16getPrototypeSafeEv");
+  fn_log("quickbar: blueprint icons at 0x%x 0x%x, records 0x%x 0x%x", off_item_icons, off_book_icons, off_rec_icons,
+         off_recbook_icons);
+}
+
+// The vector<SignalID> at icons: up to 4 into out (0xffffffff: none)
+static void copy_icons(uintptr_t icons, uint32_t out[4]) {
+  for (int k = 0; k < 4; k++) out[k] = 0xffffffffu;
+  uint64_t b = *(uint64_t *)icons, e = *(uint64_t *)(icons + 8);
+  if (!plausible_ptr(b) || UNTAG(e) < UNTAG(b) || UNTAG(e) - UNTAG(b) > 64) return;
+  int n = (int)((UNTAG(e) - UNTAG(b)) / 8);
+  for (int k = 0; k < n && k < 4; k++) {
+    uint32_t sig = *(uint32_t *)(uintptr_t)(UNTAG(b) + k * 8);
+    if (((sig >> 16) & 0xff) <= 7) out[k] = sig;
+  }
+}
+
+// In the game's thread (count_set): a blueprint's or book's icons, in the inventory (type 2) or the library (type 3).
+// The library's records: a map at gui+0x20 → +0x5c0 keyed by the slot's u16 +0x50 and u32 +0x54 (as
+// QuickBarItemSlot::refreshCount looks them up, 2.1.25); every pointer checked, every class checked by its vtable.
+static void read_icons(uint64_t self, unsigned page, unsigned index) {
+  uint32_t out[4] = {0xffffffffu, 0xffffffffu, 0xffffffffu, 0xffffffffu};
+  uintptr_t slot = slot_at(page, index);
+  if (slot) {
+    unsigned type = *(uint8_t *)(slot + 0x88);
+    if (type == 2) {
+      uint64_t item = *(uint64_t *)(slot + 0x18);
+      if (plausible_ptr(item)) {
+        uintptr_t it = (uintptr_t)UNTAG(item), vp = (uintptr_t)UNTAG(*(uint64_t *)it);
+        if (vp == vt_bp_item && off_item_icons) copy_icons(it + off_item_icons, out);
+        else if (vp == vt_bp_book && off_book_icons) copy_icons(it + off_book_icons, out);
+      }
+    } else if (type == 3) {
+      uint64_t gui = *(uint64_t *)(uintptr_t)(UNTAG(self) + 0x440);
+      uint64_t owner = plausible_ptr(gui) ? *(uint64_t *)(uintptr_t)(UNTAG(gui) + 0x20) : 0;
+      if (plausible_ptr(owner)) {
+        uint16_t ka = *(uint16_t *)(slot + 0x50);
+        uint32_t kb = *(uint32_t *)(slot + 0x54);
+        uintptr_t header = (uintptr_t)UNTAG(owner) + 0x5c0, found = 0;
+        uint64_t node = *(uint64_t *)(header + 8);
+        for (int depth = 0; depth < 64 && plausible_ptr(node); depth++) {  // std::map: left +0x10, right +0x18
+          uintptr_t n = (uintptr_t)UNTAG(node);
+          uint16_t na = *(uint16_t *)(n + 0x20);
+          uint32_t nb = *(uint32_t *)(n + 0x24);
+          if (na == ka && nb == kb) {
+            found = n;
+            break;
+          }
+          int less = na != ka ? na < ka : nb < kb;
+          node = *(uint64_t *)(n + (less ? 0x18 : 0x10));
+        }
+        uint64_t rec = found ? *(uint64_t *)(found + 0x28) : 0;
+        if (plausible_ptr(rec)) {
+          uintptr_t r = (uintptr_t)UNTAG(rec), vp = (uintptr_t)UNTAG(*(uint64_t *)r);
+          if (vp == vt_rec_bp && off_rec_icons) copy_icons(r + off_rec_icons, out);
+          else if (vp == vt_rec_book && off_recbook_icons) copy_icons(r + off_recbook_icons, out);
+        }
+      }
+    }
+  }
+  for (int k = 0; k < 4; k++) qb_icon[page][index][k] = out[k];
 }
 
 static void counts_init(fn_image *img) {
@@ -67,6 +166,7 @@ static void counts_init(fn_image *img) {
     uint32_t ins = ((const uint32_t *)elem)[i];
     if ((ins & 0xffc003ffu) == 0x79400001u) place_off = ((ins >> 10) & 0xfff) * 2;
   }
+  icons_init(img);
   if (!count_off || !place_off || fn_hook_call(img, "_ZN16QuickBarItemSlot8setCountEd", (void (*)(void))count_set) != 0) {
     count_off = place_off = 0;
     fn_log("quickbar: unknown slot code, no counts");
@@ -93,6 +193,47 @@ static void rows_shown(uintptr_t qb, int pages, int rowpage[2]) {
     if (rows[0] < pages) rowpage[0] = rows[0];
     if (rows[1] < pages) rowpage[1] = rows[1];
   }
+}
+
+// The game's slot at page / index (QuickBar pages: vector<vector<QuickBarSlot>>), or 0.
+static uintptr_t slot_at(unsigned page, unsigned index) {
+  uintptr_t qb = (uintptr_t)qb_ptr;
+  if (!qb) return 0;
+  uint64_t pb = *(uint64_t *)(qb + 0x10), pe = *(uint64_t *)(qb + 0x18);
+  if (!plausible_ptr(pb) || !plausible_ptr(pe) || UNTAG(pe) <= UNTAG(pb) || (UNTAG(pe) - UNTAG(pb)) % 24) return 0;
+  if (page >= (UNTAG(pe) - UNTAG(pb)) / 24) return 0;
+  uintptr_t pg = (uintptr_t)UNTAG(pb) + page * 24;
+  uint64_t sb = *(uint64_t *)pg, se = *(uint64_t *)(pg + 8);
+  if (!plausible_ptr(sb) || UNTAG(se) < UNTAG(sb) || index >= (UNTAG(se) - UNTAG(sb)) / 0x90) return 0;
+  return (uintptr_t)UNTAG(sb) + index * 0x90;
+}
+
+// A SignalID's icon name for the app: "<type>/<prototype name>" (item, fluid, virtual, …), "" when not known.
+static void signal_name(uint32_t sig, char *out, size_t cap) {
+  static const char *const types[8] = {"item", "fluid", "virtual", "entity", "recipe", "space-location", "quality", "asteroid-chunk"};
+  out[0] = 0;
+  unsigned type = (sig >> 16) & 0xff;
+  if (sig == 0xffffffffu || type > 7 || !proto_of) return;
+  uint64_t proto = proto_of(sig);
+  char name[64];
+  if (!plausible_ptr(proto) || !readable_string((uintptr_t)UNTAG(proto) + 8, name, sizeof name)) return;
+  snprintf(out, cap, "%s/%s", types[type], name);
+}
+
+// The blueprints' icons of the two visible rows: 4 per slot ("" none), as the game's bar last had them.
+int fn_quickbar_icons(char out[80][80]) {
+  for (int i = 0; i < 80; i++) out[i][0] = 0;
+  uintptr_t qb = (uintptr_t)qb_ptr;
+  if (!qb || !count_off) return 0;
+  uint64_t pb = *(uint64_t *)(qb + 0x10), pe = *(uint64_t *)(qb + 0x18);
+  if (!plausible_ptr(pb) || !plausible_ptr(pe) || UNTAG(pe) <= UNTAG(pb) || (UNTAG(pe) - UNTAG(pb)) % 24) return 0;
+  int rowpage[2];
+  rows_shown(qb, (int)((UNTAG(pe) - UNTAG(pb)) / 24), rowpage);
+  for (int r = 0; r < 2; r++)
+    for (int i = 0; i < 10; i++)
+      for (int k = 0; k < 4; k++)
+        if (rowpage[r] < 10) signal_name(qb_icon[rowpage[r]][i][k], out[(r * 10 + i) * 4 + k], 80);
+  return 1;
 }
 
 // The counts of the two visible rows' slots (-1: not known), as the game's bar shows them. 0 when no bar yet.
@@ -150,6 +291,22 @@ int fn_quickbar_names(char names[20][64]) {
 }
 
 #ifdef __ANDROID__
+// GameActivity.nativeQuickBarIcons(): 80 names (4 per visible slot: "type/name", "" none), or null without a bar.
+__attribute__((visibility("default"))) jobjectArray Java_com_factorynative_GameActivity_nativeQuickBarIcons(JNIEnv *env,
+                                                                                                         jclass cls) {
+  (void)cls;
+  static char names[80][80];
+  if (!fn_quickbar_icons(names)) return NULL;
+  jclass str = (*env)->FindClass(env, "java/lang/String");
+  jobjectArray out = (*env)->NewObjectArray(env, 80, str, NULL);
+  for (int i = 0; i < 80; i++) {
+    jstring s = (*env)->NewStringUTF(env, names[i]);
+    (*env)->SetObjectArrayElement(env, out, i, s);
+    (*env)->DeleteLocalRef(env, s);
+  }
+  return out;
+}
+
 // GameActivity.nativeQuickBarCounts(float[20]): the visible slots' counts (-1 unknown).
 __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeQuickBarCounts(JNIEnv *env, jclass cls,
                                                                                                    jfloatArray out) {

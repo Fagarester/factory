@@ -218,6 +218,8 @@ public class GameActivity extends SDLActivity {
     static native String[] nativeQuickBar();
     /** The visible quick bar slots' counts as the game's bar has them (-1: not known; 0: none, drawn grey). */
     static native void nativeQuickBarCounts(float[] out);
+    /** A blueprint's (book's) own icons in the visible quick bar slots: 4 per slot, "type/name" ("" none), or null. */
+    static native String[] nativeQuickBarIcons();
     /** 1 in a game, 0 in the menus, -1 unknown (libfnative, GameView hooks). */
     private static native int nativeInGame();
     /** {vehicle kind: 0 none, 1 car/tank, 2 train, 3 spidertron; course in degrees; ms since the game last asked} */
