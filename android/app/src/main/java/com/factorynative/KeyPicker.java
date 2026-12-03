@@ -51,8 +51,14 @@ final class KeyPicker {
     };
 
     /** The keyboard window; none: a "— нет —" key too (a binding that may be empty). */
+    private static float textPx;  // one text size for every key of the window (a key's own shrinking made them unlike)
+
     static void show(GameActivity a, String title, String current, boolean none, Got got) {
         PadDialog w = new PadDialog(a, title);
+        // the key unit from the window's width (PadDialog.width below: 92 % of the screen, at most 760 dp, its frame)
+        android.util.DisplayMetrics dm = a.getResources().getDisplayMetrics();
+        float inner = Math.min(dm.widthPixels * 0.92f, a.dp(760)) - a.dp(44), unit = inner / 15f;
+        textPx = Math.max(a.dp(7f), Math.min(a.dp(12f), unit * 0.36f));
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(PadLook.page(a));
@@ -76,7 +82,7 @@ final class KeyPicker {
                 continue;
             }
             String binding = b.equals(PadBinding.NONE) || b.startsWith("MOUSE_") ? b : "KEY_" + b;
-            String label = b.equals(PadBinding.NONE) ? Tr.t("— нет —") : PadBinding.label(binding);
+            String label = b.equals(PadBinding.NONE) ? Tr.t("— нет —") : shortLabel(binding);
             r.addView(key(a, w, binding, label, current, got), weighted(a, units));
         }
         return r;
@@ -88,13 +94,43 @@ final class KeyPicker {
         return lp;
     }
 
+    /** A key's name on the keyboard: short (the block says what it is: the number pad's "7", the mouse's "М↑"). */
+    private static String shortLabel(String b) {
+        if (b.startsWith("KEY_KP_")) {
+            switch (b) {
+                case "KEY_KP_ADD": return "+";
+                case "KEY_KP_SUBTRACT": return "−";
+                case "KEY_KP_MULTIPLY": return "*";
+                case "KEY_KP_DIVIDE": return "/";
+                case "KEY_KP_DOT": return ".";
+                case "KEY_KP_ENTER": return "⏎";
+                default: return b.substring(7);
+            }
+        }
+        switch (b) {
+            case "KEY_CAPS_LOCK": return "Caps";
+            case "KEY_INSERT": return "Ins";
+            case "KEY_PRTSCN": return "PrtSc";
+            case "KEY_BKSP": return "⌫";
+            case "MOUSE_SCROLL_UP": return "Кол↑";
+            case "MOUSE_SCROLL_DOWN": return "Кол↓";
+            case "MOUSE_MOVE_UP": return "М↑";
+            case "MOUSE_MOVE_DOWN": return "М↓";
+            case "MOUSE_MOVE_LEFT": return "М←";
+            case "MOUSE_MOVE_RIGHT": return "М→";
+            default: return PadBinding.label(b);
+        }
+    }
+
     private static TextView key(GameActivity a, PadDialog w, String binding, String label, String current, Got got) {
         TextView t = new TextView(a);
         t.setText(label);
-        t.setTextSize(12);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(a.dp(1), 0, a.dp(1), 0);
-        PadLook.choice(a, t, binding.equals(current));  // the game's button, the current one lit; a long name shrinks
+        t.setPadding(0, 0, 0, 0);
+        PadLook.choice(a, t, binding.equals(current));  // the game's button, the current one lit
+        t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);  // the window's one size, not its own
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textPx);
+        t.setIncludeFontPadding(false);
         t.setOnClickListener(v -> {
             w.dismiss();
             got.got(binding);
