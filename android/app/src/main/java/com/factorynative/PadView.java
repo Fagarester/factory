@@ -700,7 +700,7 @@ final class PadView extends View {
                 break;
             case "STICK":
                 letGo();
-                if (ok && !sMoved && t - downTime < 300)  // a tap: a left click there (cursor mode: at the cursor)
+                if (ok && !sMoved && t - downTime < 300 && PadBinding.padStick(e.binding(0)) < 0)  // a tap: a left click there
                     c.clickAt(getLeft() + x, getTop() + y);
                 sK = 0;
                 break;
@@ -771,7 +771,13 @@ final class PadView extends View {
         invalidate();
     }
 
+    private boolean sAnalog;  // a gamepad stick sends its axes now
+
     private void letGo() {
+        if (sAnalog) {
+            sAnalog = false;
+            c.stick(e.binding(0), 0, 0, false);
+        }
         for (int i = 0; i < 4; i++) {
             if (states[i]) c.bind(e.binding(i), false);
             states[i] = false;
@@ -792,6 +798,8 @@ final class PadView extends View {
 
     private void stickSteer(float x, float y) {
         float dx = x - scx, dy = y - scy, r = Math.max(u, stickRadius()), dead = c.a.dp(14f);
+        String analog = PadBinding.padStick(e.binding(0)) >= 0 ? e.binding(0) : null;  // the gamepad's stick
+        if (analog != null) dead = c.a.dp(4f);
         float len = (float) Math.hypot(dx, dy);
         if (len > r) {  // on a leash: the centre follows, one radius behind the finger
             scx += dx / len * (len - r);
@@ -804,6 +812,12 @@ final class PadView extends View {
         skx = scx + dx;
         sky = scy + dy;
         sK = Math.min(1f, len / r);
+        if (analog != null) {  // its axes, all the way round (a small dead zone)
+            boolean start = !sAnalog;
+            sAnalog = true;
+            c.stick(analog, len >= dead ? dx / r : 0, len >= dead ? dy / r : 0, start);
+            return;
+        }
         boolean[] want = new boolean[4];
         if (len >= dead) {
             double ang = Math.atan2(dy, dx), cos = Math.cos(ang), sin = Math.sin(ang);

@@ -176,6 +176,24 @@ public class PadTest {
         check(rm.bindings.length == 6 && rm.bindings[0].equals("KEY_1") && rm.bindings[5].equals("NONE"), "radial menu grows to 6 bindings");
         check(PadFormat.color("#80FF0000", 0) == 0x80FF0000 && PadFormat.color("#00FF00", 0) == 0xFF00FF00 && PadFormat.color("x", 7) == 7,
                 "colour text: #AARRGGBB, #RRGGBB, a broken one");
+        // the on-screen gamepad's bindings: buttons, triggers, sticks; kept through the file
+        check(PadBinding.padKey("GAMEPAD_A") == android.view.KeyEvent.KEYCODE_BUTTON_A && PadBinding.padKey("GAMEPAD_LT") == 0
+                && PadBinding.padTrigger("GAMEPAD_RT") == PadBinding.AXIS_RT && PadBinding.padStick("GAMEPAD_RSTICK") == PadBinding.AXIS_RX
+                && PadBinding.padStick("KEY_W") == -1 && PadBinding.padKey("GAMEPAD_DPAD_LEFT") == android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+                "gamepad bindings: button key codes, trigger and stick axes");
+        int padControls = 0;
+        for (String pc : PadBinding.GAMEPAD) {
+            String b = "GAMEPAD_" + pc;
+            if (PadBinding.padKey(b) != 0 || PadBinding.padTrigger(b) >= 0 || PadBinding.padStick(b) >= 0) padControls++;
+        }
+        check(padControls == PadBinding.GAMEPAD.length && PadBinding.padButtons().size() == PadBinding.GAMEPAD.length - 1,
+                "every gamepad control sends something; buttons offer all but the two sticks (and none)");
+        PadProfile.Element gs = PadProfile.Element.of("STICK");
+        gs.bindings = new String[] {"GAMEPAD_LSTICK", PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
+        PadProfile.Element gb = PadProfile.Element.of("BUTTON");
+        gb.bindings = new String[] {"GAMEPAD_LT", "GAMEPAD_A", PadBinding.NONE, PadBinding.NONE};
+        check(trip(gs).binding(0).equals("GAMEPAD_LSTICK") && trip(gb).bindings[0].equals("GAMEPAD_LT")
+                && trip(gb).bindings[1].equals("GAMEPAD_A"), "gamepad stick and button bindings round trip");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

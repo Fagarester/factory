@@ -26,6 +26,8 @@ final class PadControls {
     private float alpha = 1f;
     private final Map<Integer, Integer> keys = new HashMap<>();
     private final Map<Integer, Integer> buttons = new HashMap<>();
+    private final Map<Integer, Integer> padKeys = new HashMap<>(), triggers = new HashMap<>();
+    GamepadView gamepad;  // the on-screen gamepad's layout: its GAMEPAD_ bindings go to this virtual gamepad
     private View catcher;  // over everything while a radial menu is open: taps beside its view
     private PadView openMenu, catcherMenu;  // the open menu; the one that took the catcher's finger
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -149,6 +151,12 @@ final class PadControls {
         keys.clear();
         if (!buttons.isEmpty()) a.mouseAtGame(0, false);
         buttons.clear();
+        if (gamepad != null) {
+            for (int k : padKeys.keySet()) gamepad.button(k, false);
+            for (int t : triggers.keySet()) gamepad.trigger(t, false);
+        }
+        padKeys.clear();
+        triggers.clear();
         h.removeCallbacksAndMessages(null);
     }
 
@@ -173,6 +181,13 @@ final class PadControls {
     /** A binding pressed or let go (counted: the game gets the first press and the last release). */
     void bind(String b, boolean down) {
         if (b == null || b.equals(PadBinding.NONE)) return;
+        if (PadBinding.isPad(b)) {  // the on-screen gamepad's (elsewhere: nothing)
+            if (gamepad == null) return;
+            int k = PadBinding.padKey(b), t = PadBinding.padTrigger(b);
+            if (k != 0 && count(padKeys, k, down)) gamepad.button(k, down);
+            if (t >= 0 && count(triggers, t, down)) gamepad.trigger(t, down);
+            return;
+        }
         int code = PadBinding.keyCode(b);
         if (code != 0) {
             if (count(keys, code, down)) {
@@ -220,6 +235,18 @@ final class PadControls {
         }
         bind(b, true);
         h.postDelayed(() -> bind(b, false), 30);
+    }
+
+    /** A gamepad stick (GAMEPAD_LSTICK / RSTICK) pushed to x, y (-1..1, y down); start: a new touch (rest first). */
+    void stick(String b, float x, float y, boolean start) {
+        int ax = PadBinding.padStick(b);
+        if (gamepad == null || ax < 0) return;
+        if (start) {
+            gamepad.axis(ax, 0f);
+            gamepad.axis(ax + 1, 0f);
+        }
+        gamepad.axis(ax, x);
+        gamepad.axis(ax + 1, y);
     }
 
     void click(String b) {

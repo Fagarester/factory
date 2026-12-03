@@ -62,3 +62,17 @@ label, look) and is chosen and moved in the editor by touch.
 `tests/pads/run.sh`: the bundled profile and tests/pads/data/controls-5.fnp (a drawer, an own menu, a radial menu, a
 wheel) read, every binding is known, write → read → write is the same, every part of an element and of a look survives a
 round trip, a file that is not .fnp is refused. Drawing and touches (PadView, PadEditor) are not covered: phone only.
+
+## The on-screen gamepad's layout (0.296)
+
+Gear menu → "Управление" → "Геймпад" ✎ opens the same editor (PadEditor with `gamepad` on) for one layout:
+`PadProfile.dir()/gamepad.fnpad` (not `.fnp`: not listed among the profiles), the standard one made by
+`GamepadView.standard()` (as the old fixed gamepad) until the player saves; "Сбросить" brings it back.
+
+- Bindings `GAMEPAD_A B X Y LB RB LT RT BACK START L3 R3 DPAD_UP/RIGHT/DOWN/LEFT` on buttons (PadBinding.padKey,
+  the triggers as axes: padTrigger), `GAMEPAD_LSTICK` / `GAMEPAD_RSTICK` as a stick's first binding: its axes,
+  analog, a 4 dp dead zone, no tap click (PadView.stickSteer, PadControls.stick).
+- They go to the virtual SDL gamepad (GamepadView: attachPad, button, axis, trigger); the rest value is sent first on
+  each touch (SDL takes the first value as the rest). Elsewhere (profiles) GAMEPAD_ bindings do nothing.
+- "＋" offers the gamepad's controls only; the binding pickers offer the gamepad's buttons; no "Вид" row.
+- Test: tests/pads/run.sh (gamepad bindings and their round trip).

@@ -42,8 +42,16 @@ final class PadEditor extends FrameLayout {
     private boolean moved;
 
 
+    /** The on-screen gamepad's layout (one file, its controls only), not a profile. */
+    private final boolean gamepad;
+
     PadEditor(GameActivity a, PadControls pads) {
+        this(a, pads, false);
+    }
+
+    PadEditor(GameActivity a, PadControls pads, boolean gamepad) {
         super(a);
+        this.gamepad = gamepad;
         setWillNotDraw(false);  // the grid is drawn under the tools a while after it is chosen
         this.a = a;
         this.pads = pads;
@@ -74,7 +82,13 @@ final class PadEditor extends FrameLayout {
         iconTool("↶", Tr.t("Шаг назад"), this::undo);
         iconTool("↷", Tr.t("Шаг вперёд"), this::redo);
         iconTool("＋", Tr.t("Элемент"), this::add);
-        tool(Tr.t("Профиль ▾"), this::profileMenu);
+        if (gamepad) tool(Tr.t("Сбросить"), () -> PadDialog.confirm(a, Tr.t("Вернуть стандартную раскладку геймпада?"),
+                Tr.t("Сбросить"), () -> {
+                    work = GamepadView.standard();
+                    rebuild(null);
+                    edited();
+                }));
+        else tool(Tr.t("Профиль ▾"), this::profileMenu);
         tool("⇅", () -> {
             barBottom = !barBottom;
             ((LayoutParams) top.getLayoutParams()).gravity = (barBottom ? Gravity.BOTTOM : Gravity.TOP) | Gravity.END;
@@ -233,7 +247,8 @@ final class PadEditor extends FrameLayout {
         pads.editing = true;
         pads.apply(work);
         resetHistory();
-        a.padsForEditor(true);
+        if (gamepad) a.gamepadForEditor(true);
+        else a.padsForEditor(true);
         select(null);
         closePanel();
         setBackgroundColor(0x1A000000);  // barely dimmed: colours and glows show as in the game
@@ -258,7 +273,8 @@ final class PadEditor extends FrameLayout {
         closePanel();
         pads.editing = false;
         setVisibility(GONE);
-        a.padsForEditor(null);
+        if (gamepad) a.gamepadForEditor(false);
+        else a.padsForEditor(null);
     }
 
     private void cancel() {
@@ -272,7 +288,7 @@ final class PadEditor extends FrameLayout {
         work.userModified = true;
         try {
             work.save();
-            PadControls.choose(a, work.file);
+            if (!gamepad) PadControls.choose(a, work.file);
             select(null);
             pads.editing = false;
             pads.apply(work);
@@ -451,6 +467,25 @@ final class PadEditor extends FrameLayout {
     }
 
     private void add() {
+        if (gamepad) {  // the gamepad's controls: a button (its label as on a gamepad) or a stick
+            String[] vals = new String[PadBinding.GAMEPAD.length];
+            for (int i = 0; i < vals.length; i++) vals[i] = "GAMEPAD_" + PadBinding.GAMEPAD[i];
+            pick(Tr.t("Новый элемент"), vals, PadBinding::label, b -> {
+                PadProfile.Element e;
+                if (PadBinding.padStick(b) >= 0) {
+                    e = PadProfile.Element.of("STICK");
+                    e.bindings = new String[] {b, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
+                } else {
+                    e = PadProfile.Element.of("BUTTON");
+                    e.bindings[0] = b;
+                    e.text = PadBinding.label(b);
+                }
+                work.elements.add(e);
+                rebuild(e);
+                openPanel();
+            });
+            return;
+        }
         String[] names = new String[PadProfile.NEW_TYPES.length];
         for (int i = 0; i < names.length; i++) names[i] = typeName(PadProfile.NEW_TYPES[i]);
         PadDialog.list(a, Tr.t("Новый элемент"), names, -1, i -> {
@@ -964,7 +999,26 @@ final class PadEditor extends FrameLayout {
             lookSection(e);
             return;
         }
-        choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.NEW_TYPES, this::typeName, t -> {
+        if (gamepad && e.type.equals("STICK")) {  // the gamepad's stick: which of the two, its zone
+            choice(Tr.t("Стик"), PadBinding.label(e.binding(0)), () -> pick(Tr.t("Стик"),
+                    new String[] {"GAMEPAD_LSTICK", "GAMEPAD_RSTICK"}, PadBinding::label, v -> {
+                        e.bindings = new String[] {v, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
+                        changed(e);
+                        openPanel();
+                    }));
+            header(Tr.t("Зона стика"));
+            note(Tr.t("Касание в зоне ставит стик под палец, им и управляешь."));
+            slider(Tr.t("Ширина зоны, % экрана"), 5, 100, Math.round(e.zoneW * 100), v -> {
+                e.zoneW = v / 100f;
+                changed(e);
+            });
+            slider(Tr.t("Высота зоны, % экрана"), 5, 100, Math.round(e.zoneH * 100), v -> {
+                e.zoneH = v / 100f;
+                changed(e);
+            });
+            return;
+        }
+        if (!gamepad) choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.NEW_TYPES, this::typeName, t -> {
             if (t.equals(e.type)) return;
             PadProfile.Element n = PadProfile.Element.of(t);
             n.x = e.x;
@@ -980,7 +1034,7 @@ final class PadEditor extends FrameLayout {
             case "BUTTON":
                 hotkeys(e);
                 check(Tr.t("Залипание (касание — нажать, ещё касание — отпустить)"), e.toggle, v -> e.toggle = v);
-                check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
+                if (!gamepad) check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
                 break;
             case "D_PAD":
             case "STICK":
@@ -1725,7 +1779,7 @@ final class PadEditor extends FrameLayout {
      * The file keeps Factory's four places: the keys first, NONE after them.
      */
     private void hotkeys(PadProfile.Element e) {
-        panel.addView(title(Tr.t("Горячие клавиши (нажимаются вместе)")));
+        panel.addView(title(gamepad ? Tr.t("Кнопки геймпада (нажимаются вместе)") : Tr.t("Горячие клавиши (нажимаются вместе)")));
         java.util.List<String> keys = new java.util.ArrayList<>();
         for (String b : e.bindings) if (!b.equals(PadBinding.NONE)) keys.add(b);
         if (keys.isEmpty()) note(Tr.t("Нет клавиш: кнопка ничего не нажимает."));
@@ -1768,7 +1822,7 @@ final class PadEditor extends FrameLayout {
 
     /** The list of keys and mouse actions (no "none": a key is removed with the bin). */
     private void pickBinding(String title, Got<String> got) {
-        java.util.List<String> all = PadBinding.all();
+        java.util.List<String> all = gamepad ? PadBinding.padButtons() : PadBinding.all();
         all.remove(PadBinding.NONE);
         pick(title, all.toArray(new String[0]), v -> PadBinding.label(v) + "   " + v, got);
     }
@@ -1776,7 +1830,7 @@ final class PadEditor extends FrameLayout {
     private void bindingRow(PadProfile.Element e, int i, String title) {
         String b = e.binding(i);
         choice(title, b.equals(PadBinding.NONE) ? Tr.t("нет") : PadBinding.label(b) + "  (" + b + ")", () -> {
-            List<String> all = PadBinding.all();
+            List<String> all = gamepad ? PadBinding.padButtons() : PadBinding.all();
             String[] vals = all.toArray(new String[0]);
             pick(title, vals, v -> v.equals(PadBinding.NONE) ? Tr.t("— нет —") : PadBinding.label(v) + "   " + v, v -> {
                 if (i >= e.bindings.length) {

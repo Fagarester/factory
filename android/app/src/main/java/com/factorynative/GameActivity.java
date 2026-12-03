@@ -230,7 +230,7 @@ public class GameActivity extends SDLActivity {
     ControlsEditor controlsEditor;
 
     PadControls pads;  // the profile controls ("Управление" → "Профили"), null until switched on
-    PadEditor padEditor;
+    PadEditor padEditor, gamepadEditor;  // the profiles' editor; the on-screen gamepad's (its layout)
     private View padAnchor;  // the place of the profile's elements in the keys' overlay; the "key column" of that kind
 
     static final int KIND_STANDARD = 0, KIND_PROFILE = 1, KIND_LUA = 2;
@@ -320,6 +320,30 @@ public class GameActivity extends SDLActivity {
         padEditor.open();
     }
 
+    /** The on-screen gamepad's editor over the game (the gear menu's pencil sets the gamepad mode first). */
+    void openGamepadEditor() {
+        if (gamepad == null) return;
+        if (gamepadEditor == null) {
+            gamepadEditor = new PadEditor(this, gamepad.pads, true);
+            mLayout.addView(gamepadEditor, new RelativeLayout.LayoutParams(
+                    RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        }
+        showMenu(false);
+        gamepadEditor.open();
+    }
+
+    /** The gamepad's elements for its editor: shown, not see-through; or back to the game's state. */
+    void gamepadForEditor(boolean on) {
+        if (gamepad == null) return;
+        if (on) {
+            gamepad.setVisibility(View.VISIBLE);
+            gamepad.pads.setAlpha(1f);
+        } else {
+            gamepad.pads.setAlpha(buttonsAlpha);
+            updateGamepad();
+        }
+    }
+
     /** The profile's elements for its editor: shown whatever the game shows, or null: back to the game's state. */
     void padsForEditor(Boolean shown) {
         if (pads == null) return;
@@ -381,7 +405,8 @@ public class GameActivity extends SDLActivity {
     }
 
     private boolean editorOpen() {
-        return (controlsEditor != null && controlsEditor.shown()) || (padEditor != null && padEditor.shown());
+        return (controlsEditor != null && controlsEditor.shown()) || (padEditor != null && padEditor.shown())
+                || (gamepadEditor != null && gamepadEditor.shown());
     }
     private boolean keysShown = true;
     // the on-screen controls' opacity (gear menu "Управление": see-through buttons, off by default)
@@ -918,6 +943,7 @@ public class GameActivity extends SDLActivity {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && editorOpen()) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 if (padEditor != null && padEditor.shown()) padEditor.back();
+                else if (gamepadEditor != null && gamepadEditor.shown()) gamepadEditor.back();
                 else controlsEditor.back();
             }
             return true;
@@ -1710,7 +1736,11 @@ public class GameActivity extends SDLActivity {
         android.widget.RadioButton[] modes = {touchBtn, cursorBtn, padBtn};
         for (android.widget.RadioButton rb : modes) {
             rb.setTextSize(15);
-            (rb == padBtn ? padModeBox : touchBox).addView(rb);
+            if (rb == padBtn) padModeBox.addView(kindRow(padBtn, null, Tr.t("Редактор геймпада"), () -> {
+                padBtn.setChecked(true);
+                openGamepadEditor();
+            }));
+            else touchBox.addView(rb);
             if (rb == touchBtn) touchBox.addView(menuNote(Tr.t("Касание экрана — клик в этом месте.")));
             if (rb == cursorBtn) touchBox.addView(menuNote(Tr.t("Экран как тачпад: палец двигает курсор, касание — клик, касание и сразу ведение — перетаскивание.")));
         }

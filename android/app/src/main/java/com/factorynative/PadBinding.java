@@ -10,7 +10,8 @@ import java.util.Map;
  * What a profile element sends (PadProfile): a binding is a name as in the profile files of Factory (KEY_Q,
  * MOUSE_RIGHT_BUTTON, MOUSE_SCROLL_UP, MOUSE_MOVE_LEFT, NONE ...), so its layouts load as they are. Keys go to the
  * game as Android key codes, mouse buttons where the game's mouse is, the wheel as notches, mouse moves move the
- * cursor. Gamepad names of old files are kept in the file but do nothing (the on-screen gamepad is its own mode).
+ * cursor. GAMEPAD_ names are the on-screen gamepad's (gear menu → Геймпад, its own layout): they go to the
+ * virtual SDL gamepad (GamepadView) — buttons, the triggers as axes, the two sticks' axes.
  */
 final class PadBinding {
     private PadBinding() {}
@@ -31,7 +32,16 @@ final class PadBinding {
         "MOUSE_LEFT_BUTTON", "MOUSE_RIGHT_BUTTON", "MOUSE_MIDDLE_BUTTON", "MOUSE_SCROLL_UP", "MOUSE_SCROLL_DOWN",
         "MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"};
 
+    /** The on-screen gamepad's controls, in the editor's order (GAMEPAD_ dropped); the sticks are analog. */
+    static final String[] GAMEPAD = {
+        "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START", "L3", "R3",
+        "DPAD_UP", "DPAD_RIGHT", "DPAD_DOWN", "DPAD_LEFT", "LSTICK", "RSTICK"};
+
+    /** The virtual gamepad's axes (GamepadView): the sticks' x and y, the triggers. */
+    static final int AXIS_LX = 0, AXIS_LY = 1, AXIS_RX = 2, AXIS_RY = 3, AXIS_LT = 4, AXIS_RT = 5;
+
     private static final Map<String, Integer> CODES = new HashMap<>();
+    private static final Map<String, Integer> PAD_KEYS = new HashMap<>();
 
     static {
         for (char c = 'A'; c <= 'Z'; c++) CODES.put("KEY_" + c, KeyEvent.KEYCODE_A + (c - 'A'));
@@ -60,6 +70,43 @@ final class PadBinding {
             // names Factory accepted for the left modifiers
             {"KEY_CTRL", KeyEvent.KEYCODE_CTRL_LEFT}, {"KEY_SHIFT", KeyEvent.KEYCODE_SHIFT_LEFT}, {"KEY_ALT", KeyEvent.KEYCODE_ALT_LEFT}};
         for (Object[] n : named) CODES.put((String) n[0], (Integer) n[1]);
+        Object[][] pad = {
+            {"GAMEPAD_A", KeyEvent.KEYCODE_BUTTON_A}, {"GAMEPAD_B", KeyEvent.KEYCODE_BUTTON_B},
+            {"GAMEPAD_X", KeyEvent.KEYCODE_BUTTON_X}, {"GAMEPAD_Y", KeyEvent.KEYCODE_BUTTON_Y},
+            {"GAMEPAD_LB", KeyEvent.KEYCODE_BUTTON_L1}, {"GAMEPAD_RB", KeyEvent.KEYCODE_BUTTON_R1},
+            {"GAMEPAD_BACK", KeyEvent.KEYCODE_BUTTON_SELECT}, {"GAMEPAD_START", KeyEvent.KEYCODE_BUTTON_START},
+            {"GAMEPAD_L3", KeyEvent.KEYCODE_BUTTON_THUMBL}, {"GAMEPAD_R3", KeyEvent.KEYCODE_BUTTON_THUMBR},
+            {"GAMEPAD_DPAD_UP", KeyEvent.KEYCODE_DPAD_UP}, {"GAMEPAD_DPAD_RIGHT", KeyEvent.KEYCODE_DPAD_RIGHT},
+            {"GAMEPAD_DPAD_DOWN", KeyEvent.KEYCODE_DPAD_DOWN}, {"GAMEPAD_DPAD_LEFT", KeyEvent.KEYCODE_DPAD_LEFT}};
+        for (Object[] n : pad) PAD_KEYS.put((String) n[0], (Integer) n[1]);
+    }
+
+    /** The gamepad button's Android key code of a GAMEPAD_ binding (not the triggers, not the sticks), or 0. */
+    static int padKey(String b) {
+        Integer c = PAD_KEYS.get(b);
+        return c != null ? c : 0;
+    }
+
+    /** The trigger's axis (AXIS_LT / AXIS_RT) of GAMEPAD_LT / GAMEPAD_RT, or -1. */
+    static int padTrigger(String b) {
+        return b.equals("GAMEPAD_LT") ? AXIS_LT : b.equals("GAMEPAD_RT") ? AXIS_RT : -1;
+    }
+
+    /** The stick's first axis (x; y is the next) of GAMEPAD_LSTICK / GAMEPAD_RSTICK, or -1. */
+    static int padStick(String b) {
+        return b == null ? -1 : b.equals("GAMEPAD_LSTICK") ? AXIS_LX : b.equals("GAMEPAD_RSTICK") ? AXIS_RX : -1;
+    }
+
+    static boolean isPad(String b) {
+        return b != null && b.startsWith("GAMEPAD_");
+    }
+
+    /** The gamepad's controls a button may send: all but the sticks. */
+    static List<String> padButtons() {
+        List<String> l = new ArrayList<>();
+        l.add(NONE);
+        for (String g : GAMEPAD) if (!g.endsWith("STICK")) l.add("GAMEPAD_" + g);
+        return l;
     }
 
     /** The Android key code of a KEY_ binding, or 0. */
@@ -142,7 +189,19 @@ final class PadBinding {
             String s = b.substring(4);
             return s.length() <= 3 ? s : s.charAt(0) + s.substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
         }
-        if (b.startsWith("GAMEPAD_")) return "🎮";
+        if (b.startsWith("GAMEPAD_")) {
+            switch (b) {
+                case "GAMEPAD_DPAD_UP": return "▲";
+                case "GAMEPAD_DPAD_RIGHT": return "▶";
+                case "GAMEPAD_DPAD_DOWN": return "▼";
+                case "GAMEPAD_DPAD_LEFT": return "◀";
+                case "GAMEPAD_BACK": return "Back";
+                case "GAMEPAD_START": return "Start";
+                case "GAMEPAD_LSTICK": return "Левый стик";
+                case "GAMEPAD_RSTICK": return "Правый стик";
+                default: return b.substring(8);
+            }
+        }
         return b;
     }
 
