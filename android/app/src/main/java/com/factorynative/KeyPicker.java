@@ -1,0 +1,101 @@
+package com.factorynative;
+
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * A key picked on a keyboard instead of a long list (the profile editor's hotkeys and bindings): the keys where a
+ * real keyboard has them (found by habit), in the gear menu's look, the current one lit; under it the arrows, the
+ * keys above them and the number pad, and a row of the mouse. A tap picks and closes.
+ */
+final class KeyPicker {
+    private KeyPicker() {}
+
+    interface Got {
+        void got(String binding);
+    }
+
+    // rows of {binding without KEY_ (or "" a gap), width in key units}; 15 units a row
+    private static final Object[][][] MAIN = {
+        {{"ESC", 1.5f}, {"", 0.5f}, {"F1", 1f}, {"F2", 1f}, {"F3", 1f}, {"F4", 1f}, {"", 0.25f}, {"F5", 1f}, {"F6", 1f},
+            {"F7", 1f}, {"F8", 1f}, {"", 0.25f}, {"F9", 1f}, {"F10", 1f}, {"F11", 1f}, {"F12", 1f}},
+        {{"1", 1f}, {"2", 1f}, {"3", 1f}, {"4", 1f}, {"5", 1f}, {"6", 1f}, {"7", 1f}, {"8", 1f}, {"9", 1f}, {"0", 1f},
+            {"MINUS", 1f}, {"", 1f}, {"BKSP", 3f}},
+        {{"TAB", 1.5f}, {"Q", 1f}, {"W", 1f}, {"E", 1f}, {"R", 1f}, {"T", 1f}, {"Y", 1f}, {"U", 1f}, {"I", 1f}, {"O", 1f},
+            {"P", 1f}, {"BRACKET_LEFT", 1f}, {"BRACKET_RIGHT", 1f}, {"BACKSLASH", 1.5f}},
+        {{"CAPS_LOCK", 1.75f}, {"A", 1f}, {"S", 1f}, {"D", 1f}, {"F", 1f}, {"G", 1f}, {"H", 1f}, {"J", 1f}, {"K", 1f},
+            {"L", 1f}, {"SEMICOLON", 1f}, {"APOSTROPHE", 1f}, {"ENTER", 2.25f}},
+        {{"SHIFT_L", 2.25f}, {"Z", 1f}, {"X", 1f}, {"C", 1f}, {"V", 1f}, {"B", 1f}, {"N", 1f}, {"M", 1f}, {"COMMA", 1f},
+            {"PERIOD", 1f}, {"SLASH", 1f}, {"SHIFT_R", 2.75f}},
+        {{"CTRL_L", 1.5f}, {"", 1f}, {"ALT_L", 1.5f}, {"SPACE", 7f}, {"ALT_R", 1.5f}, {"", 1f}, {"CTRL_R", 1.5f}},
+    };
+    // under it: the keys over the arrows and the arrows (left), the number pad (right)
+    private static final Object[][][] BELOW = {
+        {{"PRTSCN", 1f}, {"INSERT", 1f}, {"HOME", 1f}, {"PG_UP", 1f}, {"", 1.5f}, {"NUM_LOCK", 1f}, {"KP_7", 1f}, {"KP_8", 1f},
+            {"KP_9", 1f}, {"KP_ADD", 1f}},
+        {{"", 1f}, {"DEL", 1f}, {"END", 1f}, {"PG_DOWN", 1f}, {"", 1.5f}, {"", 1f}, {"KP_4", 1f}, {"KP_5", 1f}, {"KP_6", 1f},
+            {"", 1f}},
+        {{"", 1f}, {"", 1f}, {"UP", 1f}, {"", 1f}, {"", 1.5f}, {"", 1f}, {"KP_1", 1f}, {"KP_2", 1f}, {"KP_3", 1f}, {"", 1f}},
+        {{"", 1f}, {"LEFT", 1f}, {"DOWN", 1f}, {"RIGHT", 1f}, {"", 1.5f}, {"", 1f}, {"KP_0", 2f}, {"", 1f}, {"", 1f}},
+    };
+
+    /** The keyboard window; none: a "— нет —" key too (a binding that may be empty). */
+    static void show(GameActivity a, String title, String current, boolean none, Got got) {
+        PadDialog w = new PadDialog(a, title);
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(PadLook.page(a));
+        box.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+        for (Object[][] row : MAIN) box.addView(row(a, w, row, current, got));
+        TextView gap = new TextView(a);
+        box.addView(gap, new LinearLayout.LayoutParams(1, a.dp(6)));
+        for (Object[][] row : BELOW) box.addView(row(a, w, row, current, got));
+        // the mouse: its buttons, the wheel, its moves
+        LinearLayout mouse = new LinearLayout(a);
+        mouse.setPadding(0, a.dp(6), 0, 0);
+        java.util.List<String> m = new java.util.ArrayList<>(java.util.Arrays.asList(PadBinding.MOUSE));
+        if (none) m.add(0, PadBinding.NONE);
+        for (String b : m) mouse.addView(key(a, w, b, b.equals(PadBinding.NONE) ? Tr.t("— нет —") : PadBinding.label(b), current, got),
+                weighted(a, 1f));
+        box.addView(mouse);
+        w.content(box).button(Tr.t("Отмена"), null).show();
+        w.width(760);
+    }
+
+    private static LinearLayout row(GameActivity a, PadDialog w, Object[][] keys, String current, Got got) {
+        LinearLayout r = new LinearLayout(a);
+        r.setWeightSum(15f);  // one key unit the same in every row: the keys stand in columns as on a keyboard
+        for (Object[] k : keys) {
+            String b = (String) k[0];
+            float units = (Float) k[1];
+            if (b.isEmpty()) {
+                r.addView(new android.view.View(a), weighted(a, units));
+                continue;
+            }
+            String binding = "KEY_" + b;
+            r.addView(key(a, w, binding, PadBinding.label(binding), current, got), weighted(a, units));
+        }
+        return r;
+    }
+
+    private static LinearLayout.LayoutParams weighted(GameActivity a, float units) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(34), units);
+        lp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
+        return lp;
+    }
+
+    private static TextView key(GameActivity a, PadDialog w, String binding, String label, String current, Got got) {
+        TextView t = new TextView(a);
+        t.setText(label);
+        t.setTextSize(12);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(a.dp(1), 0, a.dp(1), 0);
+        PadLook.choice(a, t, binding.equals(current));  // the game's button, the current one lit; a long name shrinks
+        t.setOnClickListener(v -> {
+            w.dismiss();
+            got.got(binding);
+        });
+        return t;
+    }
+}

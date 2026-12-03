@@ -1783,10 +1783,22 @@ final class PadEditor extends FrameLayout {
      * The file keeps Factory's four places: the keys first, NONE after them.
      */
     private void hotkeys(PadProfile.Element e) {
-        panel.addView(title(gamepad ? Tr.t("Кнопки геймпада (нажимаются вместе)") : Tr.t("Горячие клавиши (нажимаются вместе)")));
+        // in a framed box, as the gear menu's
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(PadLook.choiceBox(a, false));
+        box.setPadding(a.dp(6), a.dp(2), a.dp(6), a.dp(6));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.setMargins(0, a.dp(4), 0, a.dp(4));
+        panel.addView(box, blp);
+        box.addView(title(gamepad ? Tr.t("Кнопки геймпада (нажимаются вместе)") : Tr.t("Горячие клавиши (нажимаются вместе)")));
         java.util.List<String> keys = new java.util.ArrayList<>();
         for (String b : e.bindings) if (!b.equals(PadBinding.NONE)) keys.add(b);
-        if (keys.isEmpty()) note(Tr.t("Нет клавиш: кнопка ничего не нажимает."));
+        if (keys.isEmpty()) {
+            TextView none = title(Tr.t("Нет клавиш: кнопка ничего не нажимает."));
+            none.setTextSize(12);
+            box.addView(none);
+        }
         for (int i = 0; i < keys.size(); i++) {
             final int at = i;
             LinearLayout row = new LinearLayout(a);  // the bin, "Выбрать", the key
@@ -1798,7 +1810,7 @@ final class PadEditor extends FrameLayout {
             });
             bin.setContentDescription(Tr.t("Удалить"));
             row.addView(bin);
-            row.addView(chip(Tr.t("Выбрать"), () -> pickBinding(Tr.t("Горячая клавиша"), v -> {
+            row.addView(chip(Tr.t("Выбрать"), () -> pickBinding(Tr.t("Горячая клавиша"), keys.get(at), v -> {
                 keys.set(at, v);
                 setHotkeys(e, keys);
             })));
@@ -1808,9 +1820,9 @@ final class PadEditor extends FrameLayout {
             name.setTextColor(Color.WHITE);
             name.setPadding(a.dp(6), 0, 0, 0);
             row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            panel.addView(row);
+            box.addView(row);
         }
-        if (keys.size() < 4) panel.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), v -> {
+        if (keys.size() < 4) box.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), null, v -> {
             keys.add(v);
             setHotkeys(e, keys);
         })));
@@ -1824,9 +1836,13 @@ final class PadEditor extends FrameLayout {
         changed(e);
     }
 
-    /** The list of keys and mouse actions (no "none": a key is removed with the bin). */
-    private void pickBinding(String title, Got<String> got) {
-        java.util.List<String> all = gamepad ? PadBinding.padButtons() : PadBinding.all();
+    /** A key or mouse action on a keyboard (KeyPicker; no "none": a key is removed with the bin); the gamepad's: a list. */
+    private void pickBinding(String title, String current, Got<String> got) {
+        if (!gamepad) {
+            KeyPicker.show(a, title, current, false, got::got);
+            return;
+        }
+        java.util.List<String> all = PadBinding.padButtons();
         all.remove(PadBinding.NONE);
         pick(title, all.toArray(new String[0]), v -> PadBinding.label(v) + "   " + v, got);
     }
@@ -1834,6 +1850,19 @@ final class PadEditor extends FrameLayout {
     private void bindingRow(PadProfile.Element e, int i, String title) {
         String b = e.binding(i);
         choice(title, b.equals(PadBinding.NONE) ? Tr.t("нет") : PadBinding.label(b) + "  (" + b + ")", () -> {
+            if (!gamepad) {  // the keyboard, with "— нет —"
+                KeyPicker.show(a, title, b, true, v -> {
+                    if (i >= e.bindings.length) {
+                        String[] nb = java.util.Arrays.copyOf(e.bindings, i + 1);
+                        for (int k = e.bindings.length; k < nb.length; k++) nb[k] = PadBinding.NONE;
+                        e.bindings = nb;
+                    }
+                    e.bindings[i] = v;
+                    changed(e);
+                    openPanel();
+                });
+                return;
+            }
             List<String> all = gamepad ? PadBinding.padButtons() : PadBinding.all();
             String[] vals = all.toArray(new String[0]);
             pick(title, vals, v -> v.equals(PadBinding.NONE) ? Tr.t("— нет —") : PadBinding.label(v) + "   " + v, v -> {
