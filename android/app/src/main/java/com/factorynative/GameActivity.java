@@ -1655,16 +1655,21 @@ public class GameActivity extends SDLActivity {
         showPadName.run();
         padName.setOnClickListener(v -> choosePadProfile(showPadName));
         int kindNow = controlsKind();
+        // the gamepad and the kinds of keys exclude each other (the keys are hidden in the gamepad mode): the gamepad
+        // takes the kinds' mark off, a kind (or its pencil) brings back the last touch / cursor mode
+        boolean[] kindSync = {false};  // marks set by hand: no kind switched
+        Runnable[] leaveGamepad = {null};
         for (int i = 0; i < kinds.length; i++) {
             final int k = i;
             kinds[i].setTextSize(15);
             kinds[i].setChecked(i == kindNow);
             kinds[i].setOnCheckedChangeListener((b, checked) -> {
-                if (!checked) return;
+                if (!checked || kindSync[0]) return;
                 for (android.widget.RadioButton o : kinds) if (o != b) o.setChecked(false);
                 prefs.edit().putInt("controlsKind", k).putBoolean("customControls", k == KIND_LUA).apply();
                 useControlsKind(k);
                 showPadName.run();
+                if (leaveGamepad[0] != null) leaveGamepad[0].run();  // a kind of keys: out of the gamepad mode
             });
         }
         // framed boxes: the standard keys and the own Lua keys (both of the keys' column) in one, first;
@@ -1756,7 +1761,20 @@ public class GameActivity extends SDLActivity {
                 if (!checked) return;
                 for (android.widget.RadioButton o : modes) if (o != b) o.setChecked(false);
                 setControlMode(m);
+                if (m != 2) prefs.edit().putInt("lastScreenMode", m).apply();
+                kindSync[0] = true;
+                int kindNow2 = controlsKind();
+                for (int k = 0; k < kinds.length; k++) kinds[k].setChecked(m != 2 && k == kindNow2);
+                kindSync[0] = false;
             });
+        }
+        leaveGamepad[0] = () -> {
+            if (padBtn.isChecked()) modes[prefs.getInt("lastScreenMode", 1) == 0 ? 0 : 1].setChecked(true);
+        };
+        if (controlMode == 2) {  // the gamepad mode: no kind marked
+            kindSync[0] = true;
+            for (android.widget.RadioButton k : kinds) k.setChecked(false);
+            kindSync[0] = false;
         }
         padModeBox.setOnClickListener(v -> padBtn.setChecked(true));
         for (LinearLayout b : new LinearLayout[] {touchBox, padModeBox}) {
