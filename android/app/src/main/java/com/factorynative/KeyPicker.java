@@ -52,16 +52,62 @@ final class KeyPicker {
     };
 
     /** The keyboard window; none: a "— нет —" key too (a binding that may be empty). */
+    /** A tap of a key: true closes the window. */
+    private interface Tap {
+        boolean tap(String binding, TextView key);
+    }
+
     static void show(GameActivity a, String title, String current, boolean none, Got got) {
+        open(a, title, current, none, true, (b, t) -> {
+            got.got(b);
+            return true;
+        });
+    }
+
+    /**
+     * The keyboard that presses keys in the game (it waits for a key: Settings → Controls, "Ожидание"): no mouse block
+     * (the mouse clicks the game as it is), Shift / Ctrl / Alt stick until the next key, which goes with them. Stays
+     * open: the caller closes it when the game no longer waits.
+     */
+    static PadDialog presser(GameActivity a) {
+        java.util.Map<String, TextView> held = new java.util.LinkedHashMap<>();
+        return open(a, Tr.t("Нажми клавишу"), null, false, false, (b, t) -> {
+            if (b.startsWith("KEY_SHIFT") || b.startsWith("KEY_CTRL") || b.startsWith("KEY_ALT")) {
+                boolean on = held.remove(b) == null;
+                if (on) held.put(b, t);
+                lit(a, t, on);
+                return false;
+            }
+            int code = PadBinding.keyCode(b);
+            if (code == 0) return false;
+            for (String m : held.keySet()) org.libsdl.app.SDLActivity.onNativeKeyDown(PadBinding.keyCode(m));
+            org.libsdl.app.SDLActivity.onNativeKeyDown(code);
+            org.libsdl.app.SDLActivity.onNativeKeyUp(code);
+            for (String m : held.keySet()) org.libsdl.app.SDLActivity.onNativeKeyUp(PadBinding.keyCode(m));
+            for (TextView m : held.values()) lit(a, m, false);
+            held.clear();
+            return false;
+        });
+    }
+
+    /** A key lit or not, its text size kept (the look's own shrinking off). */
+    private static void lit(GameActivity a, TextView t, boolean on) {
+        float size = t.getTextSize();
+        PadLook.choice(a, t, on);
+        t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+    }
+
+    private static PadDialog open(GameActivity a, String title, String current, boolean none, boolean mouse, Tap got) {
         PadDialog w = new PadDialog(a, title);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(PadLook.page(a));
         box.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
-        for (Object[][] row : MAIN) box.addView(row(a, w, row, current, none, got));
+        for (Object[][] row : MAIN) box.addView(row(a, w, row, current, none, mouse, got));
         TextView gap = new TextView(a);
         box.addView(gap, new LinearLayout.LayoutParams(1, a.dp(6)));
-        for (Object[][] row : BELOW) box.addView(row(a, w, row, current, none, got));
+        for (Object[][] row : BELOW) box.addView(row(a, w, row, current, none, mouse, got));
         // no buttons (a tap beside the window or Back closes it), no scroll: the keys are sized to the screen (fit)
         w.noScroll();
         w.d.setCanceledOnTouchOutside(true);
@@ -79,6 +125,7 @@ final class KeyPicker {
         };
         screen.addOnLayoutChangeListener(turned);
         w.d.setOnDismissListener(x -> screen.removeOnLayoutChangeListener(turned));
+        return w;
     }
 
     /**
@@ -106,13 +153,13 @@ final class KeyPicker {
         }
     }
 
-    private static LinearLayout row(GameActivity a, PadDialog w, Object[][] keys, String current, boolean none, Got got) {
+    private static LinearLayout row(GameActivity a, PadDialog w, Object[][] keys, String current, boolean none, boolean mouse, Tap got) {
         LinearLayout r = new LinearLayout(a);
         r.setWeightSum(15f);  // one key unit the same in every row: the keys stand in columns as on a keyboard
         for (Object[] k : keys) {
             String b = (String) k[0];
             float units = (Float) k[1];
-            if (b.isEmpty() || (b.equals(PadBinding.NONE) && !none)) {
+            if (b.isEmpty() || (b.equals(PadBinding.NONE) && !none) || (!mouse && b.startsWith("MOUSE_"))) {
                 r.addView(new android.view.View(a), weighted(a, units));
                 continue;
             }
@@ -157,7 +204,7 @@ final class KeyPicker {
         }
     }
 
-    private static TextView key(GameActivity a, PadDialog w, String binding, String label, String current, Got got) {
+    private static TextView key(GameActivity a, PadDialog w, String binding, String label, String current, Tap got) {
         TextView t = new TextView(a);
         t.setText(label);
         t.setGravity(Gravity.CENTER);
@@ -166,8 +213,7 @@ final class KeyPicker {
         t.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);  // the window's one size (fit), not its own
         t.setIncludeFontPadding(false);
         t.setOnClickListener(v -> {
-            w.dismiss();
-            got.got(binding);
+            if (got.tap(binding, t)) w.dismiss();
         });
         return t;
     }

@@ -242,6 +242,10 @@ public class GameActivity extends SDLActivity {
     private static native int nativeTextWanted();
     /** The game's text input is a number field (1), text (0), not known (-1). */
     private static native int nativeTextNumeric();
+    /** The game waits for a key (Settings → Controls, a binding being assigned): 1, 0, -1 not known. */
+    private static native int nativeKeyWanted();
+    private PadDialog keyPresser;  // the keyboard that presses keys while the game waits for one
+    private boolean keyPresserPut;  // put away by the user during this wait: not again until the next
 
     // ---- the keys only in a game: hidden in the menus (pausing does not hide them)
     private View keyColumn;  // the keys in use: the standard column, or the own keys' layer
@@ -493,6 +497,7 @@ public class GameActivity extends SDLActivity {
             if (state < 0) state = android.os.SystemClock.uptimeMillis() - gameStateSince > 15000 ? 1 : 0;
             showKeys(state != 0);
             firstWorldTutorial(world);
+            keyWait();
             // in a car, a tank or a train: the driving keys instead of the left stick (the standard keys only)
             if (drive != null) {
                 // "Стандартные кнопки": the plain column or the own Lua keys (the code editor's) — both drive
@@ -728,6 +733,28 @@ public class GameActivity extends SDLActivity {
     /** The own keyboard: chosen in the gear menu, the game's files there (its look), no keyboard plugged in. */
     private boolean ownKeyboardOn() {
         return ownKeyboard != null && skin != null && !externalInput && gamePrefs().getBoolean("ownKeyboard", true);
+    }
+
+    /** While the game waits for a key: a keyboard that presses keys (KeyPicker.presser); it goes when the wait ends. */
+    private void keyWait() {
+        int w;
+        try {
+            w = nativeKeyWanted();
+        } catch (UnsatisfiedLinkError e) {
+            w = -1;
+        }
+        boolean wanted = w == 1 && !externalInput;
+        if (wanted && keyPresser == null && !keyPresserPut) {
+            keyPresser = KeyPicker.presser(this);
+            keyPresser.onCancel(() -> {  // ✕, a tap beside it, Back: the game's mouse may assign instead
+                keyPresser = null;
+                keyPresserPut = true;
+            });
+        } else if (!wanted) {
+            if (keyPresser != null) keyPresser.dismiss();
+            keyPresser = null;
+            keyPresserPut = false;
+        }
     }
 
     // ---- the number pad (NumPad) for the game's number fields; its two keys open the chosen keyboard past it

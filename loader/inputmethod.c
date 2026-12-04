@@ -44,6 +44,7 @@ static void apply(int method) {
 
 // From libfnsdl, on the game's main thread (its event polling).
 __attribute__((visibility("default"))) void fn_game_poll(void) {
+  fn_keywait_poll();  // a key being assigned (keywait.c)
   int m = wanted;
   if (m < 0 || !global_var) return;
   wanted = -1;

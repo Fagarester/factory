@@ -74,6 +74,8 @@ void *fn_game_lookup(const char *name);
 void fn_quickbar_init(fn_image *img);
 void fn_vehicle_init(fn_image *img);
 void fn_textnum_init(fn_image *img);
+void fn_keywait_init(fn_image *img);
+void fn_keywait_poll(void);
 void fn_vehicle_state(float out[3]);
 void fn_vibrate_init(fn_image *img);
 void fn_inputmethod_init(fn_image *img);
