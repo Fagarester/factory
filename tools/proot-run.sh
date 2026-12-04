@@ -1,7 +1,7 @@
 #!/bin/sh
 # Offscreen game run in proot (GLES or nvk): proot-run.sh <seconds> [game args...]
 # The loader and its libraries run from copies under the Termux cache: in proot a program under /root sees no Vulkan
-# device (LEARNING.md). Environment: FN_RENDERER (gles|nvk, default gles), FN_OFFSCREEN_SIZE (default 1600x720),
+# device (docs/learning/build.md, graphics.md). Environment: FN_RENDERER (gles|nvk, default gles), FN_OFFSCREEN_SIZE (default 1600x720),
 # FNR_DIR (test folder: config.ini, write data; default /tmp/fnr), GAME (factorio binary), and any FN_* switch.
 T=${1:?seconds}
 shift

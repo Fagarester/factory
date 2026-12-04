@@ -21,7 +21,7 @@ Images keep GL row order; only the present blit flips.
 
 Switch: launcher settings "Рендер Vulkan"; the lab run (launcher, measurement section) compares OpenGL ES and Vulkan.
 Analysis (not in git): analysis/gl-backend.s (the game's GL backend, GL calls annotated).
-Proot tests: see LEARNING.md (program location), FNGL_PROF=1 (per-frame GL time), FNGL_PROF_DUMP=N|all.
+Proot tests: see docs/learning/build.md and graphics.md, FNGL_PROF=1 (per-frame GL time), FNGL_PROF_DUMP=N|all.
 
 Open (lab10, 2026-11-21): lab9 energy per frame = GLES on Adreno 830 (before deferred clears); GPU compression path loses the device (FNVK_BC_READBACK=1, LEARNING); no GSR in Vulkan (bilinear); no pre-rotation (system rotates); timestamps are CPU time.
 Passes per frame (nauvis_lab): 11 -> 6, color loads 7 -> 3, depth loads 1 -> 0, depth stores 1 -> 0.
