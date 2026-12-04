@@ -734,8 +734,14 @@ public class GameActivity extends SDLActivity {
     private NumPad numPad;
     private boolean numPadBypass;  // the next keyboard asked is the one chosen (the pad's "Клавиатура" / "Символы")
 
-    private boolean numberField() {
+    /**
+     * The game's text input is a number field: the game says so itself (SDLWindow::updateTextInput starts the input
+     * with SDL_TEXTINPUT_TYPE_NUMBER for a TextField set numeric; SDL gives it as TYPE_CLASS_NUMBER), or the loader
+     * saw the field (textnum.c).
+     */
+    private boolean numberField(int inputType) {
         if (externalInput) return false;  // a keyboard plugged in types the digits
+        if ((inputType & android.text.InputType.TYPE_MASK_CLASS) == android.text.InputType.TYPE_CLASS_NUMBER) return true;
         try {
             return nativeTextNumeric() == 1;
         } catch (UnsatisfiedLinkError e) {
@@ -780,16 +786,19 @@ public class GameActivity extends SDLActivity {
 
     /** A moment after a keyboard was asked: the game may mark the field a number field just after asking. */
     private final Runnable numberCheck = () -> {
-        if (!numPadShown() && numberField() && (keyboardShown() || (ownKeyboard != null && ownKeyboard.shown()))) showNumPad();
+        if (!numPadShown() && numberField(0) && (keyboardShown() || (ownKeyboard != null && ownKeyboard.shown()))) showNumPad();
     };
+
+    private int lastInputType;  // the game's last text input's type (a tap of its field after ✕ asks again with it)
 
     @Override
     protected boolean showOwnKeyboard(int inputType) {
+        if (inputType != 0) lastInputType = inputType;
         AppLog.i("text input asked (type 0x" + Integer.toHexString(inputType) + "): " + (ownKeyboardOn() ? "own keyboard" : "system keyboard"));
         hudHandler.removeCallbacks(numberCheck);
         if (numPadBypass) numPadBypass = false;  // the pad's keyboard keys: the chosen keyboard
         else {
-            if (numberField()) {
+            if (numberField(inputType)) {
                 showNumPad();
                 return true;
             }
@@ -847,7 +856,7 @@ public class GameActivity extends SDLActivity {
             } catch (UnsatisfiedLinkError e) {
                 wanted = 0;
             }
-            if (ownKeyboardClosed && wanted == 1) showOwnKeyboard(0);
+            if (ownKeyboardClosed && wanted == 1) showOwnKeyboard(lastInputType);
         }, 300);
     }
 

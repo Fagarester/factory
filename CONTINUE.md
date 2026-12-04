@@ -2,7 +2,7 @@
 
 Рабочая копия: /root/factorio-native, ветка master, последний коммит — смотри `git log -1`. С релиза v0.206 (a6ba621)
 18+ локальных коммитов, НИЧЕГО не опубликовано (push и релиз — только по команде пользователя).
-Последний APK: out/FNative-0.321-native-test.apk (копия в /sdcard/Download), подпись = ключ FNative.
+Последний APK: out/FNative-0.322-native-test.apk (копия в /sdcard/Download), подпись = ключ FNative.
 На телефоне пользователь проверял до 0.214 по скриншотам (редактор открывается, панель кода работает); полностью
 поведение своих кнопок в игре пользователь не подтверждал.
 
@@ -377,7 +377,10 @@ PadBinding: KEY_EQUALS, KEY_GRAVE, KEY_KP_SUBTRACT/MULTIPLY/DIVIDE/DOT/ENTER.
 0.321: цифровые поля — loader/textnum.c (перехват TextField::queryTextInputInfo + TextBox::queryTextInputInfo, байт «только
 цифры» по смещению из setNumeric, 2.1.25 +0xa64), NumPad.java (окно 2,5 см, ПИН-раскладка, таскается за заголовок, ✕,
 «Клавиатура»/«Символы» → SDLActivity.showTextInput в обход). Вызывает ли игра queryTextInputInfo при каждом вводе — не проверено.
-Дальше: проверка 0.321 пользователем на телефоне и правки по скриншотам; стиль — вернуться позже с новым подходом.
+0.321 на телефоне: окно не появилось (queryTextInputInfo-перехват не даёт признака). Разбор: SDLWindow::updateTextInput сама
+запускает ввод с SDL_TEXTINPUT_TYPE_NUMBER (6) для цифрового TextField (+0x30 структуры), SDL даёт TYPE_CLASS_NUMBER в
+showOwnKeyboard. 0.322: окно по inputType NUMBER (и по перехвату), lastInputType для повторного открытия после ✕.
+Дальше: проверка 0.322 пользователем на телефоне и правки по скриншотам; стиль — вернуться позже с новым подходом.
 
 Старое (история версий 0.4–0.215, план Vulkan (nvk), старые открытые вопросы, ETC2/Mali, лабораторные прогоны в
 work/lab-inbox) — в docs/history/continue-to-2026-12-01.md. Читать при работе с этими темами.
