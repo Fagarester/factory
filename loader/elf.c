@@ -278,6 +278,7 @@ int fn_load(fn_image *img, const char *path) {
   fn_vehicle_init(img);  // the driving keys' vehicle (vehicle.c)
   fn_vibrate_init(img);
   fn_inputmethod_init(img);
+  fn_textnum_init(img);  // number fields (textnum.c)
   fn_restart_hooks(img);  // the game's update being installed (restart.c)
   fn_prof_start();        // the launcher's CPU diagnostics (prof.c)
 

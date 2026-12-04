@@ -240,6 +240,8 @@ public class GameActivity extends SDLActivity {
     private static native void nativeSetInputMethod(int method);
     /** 1 while the game's text input is on (libfnsdl → libfnative). */
     private static native int nativeTextWanted();
+    /** The game's text input is a number field (1), text (0), not known (-1). */
+    private static native int nativeTextNumeric();
 
     // ---- the keys only in a game: hidden in the menus (pausing does not hide them)
     private View keyColumn;  // the keys in use: the standard column, or the own keys' layer
@@ -728,9 +730,72 @@ public class GameActivity extends SDLActivity {
         return ownKeyboard != null && skin != null && !externalInput && gamePrefs().getBoolean("ownKeyboard", true);
     }
 
+    // ---- the number pad (NumPad) for the game's number fields; its two keys open the chosen keyboard past it
+    private NumPad numPad;
+    private boolean numPadBypass;  // the next keyboard asked is the one chosen (the pad's "Клавиатура" / "Символы")
+
+    private boolean numberField() {
+        if (externalInput) return false;  // a keyboard plugged in types the digits
+        try {
+            return nativeTextNumeric() == 1;
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
+
+    private void showNumPad() {
+        if (numPad == null) {
+            numPad = new NumPad(this, () -> {
+                ownKeyboardClosed = true;  // a tap of the game's field brings it back (ownKeyboardAfterTap)
+                hideNumPad();
+            }, symbols -> {
+                hideNumPad();
+                numPadBypass = true;
+                org.libsdl.app.SDLActivity.showTextInput(symbols ? android.text.InputType.TYPE_CLASS_NUMBER
+                        : android.text.InputType.TYPE_CLASS_TEXT, 0, 0, 1, 1);
+            });
+            RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(NumPad.widthPx(this), RelativeLayout.LayoutParams.WRAP_CONTENT);
+            p.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
+            p.addRule(RelativeLayout.CENTER_VERTICAL);
+            p.rightMargin = dp(76);  // clear of the right column of keys
+            mLayout.addView(numPad, p);
+        }
+        if (keyboardShown()) hideKeyboard();  // the system one
+        if (ownKeyboard != null && ownKeyboard.shown()) ownKeyboard.hide();
+        ownKeyboardClosed = false;
+        numPad.setVisibility(View.VISIBLE);
+        numPad.bringToFront();
+        liftCorner();
+        hudHandler.removeCallbacks(ownKeyboardWatch);
+        hudHandler.postDelayed(ownKeyboardWatch, 250);
+    }
+
+    private void hideNumPad() {
+        if (numPad != null) numPad.setVisibility(View.GONE);
+    }
+
+    private boolean numPadShown() {
+        return numPad != null && numPad.getVisibility() == View.VISIBLE;
+    }
+
+    /** A moment after a keyboard was asked: the game may mark the field a number field just after asking. */
+    private final Runnable numberCheck = () -> {
+        if (!numPadShown() && numberField() && (keyboardShown() || (ownKeyboard != null && ownKeyboard.shown()))) showNumPad();
+    };
+
     @Override
     protected boolean showOwnKeyboard(int inputType) {
         AppLog.i("text input asked (type 0x" + Integer.toHexString(inputType) + "): " + (ownKeyboardOn() ? "own keyboard" : "system keyboard"));
+        hudHandler.removeCallbacks(numberCheck);
+        if (numPadBypass) numPadBypass = false;  // the pad's keyboard keys: the chosen keyboard
+        else {
+            if (numberField()) {
+                showNumPad();
+                return true;
+            }
+            if (numPadShown()) return true;  // a call while the pad is up (the game does that): as it is
+            hudHandler.postDelayed(numberCheck, 150);
+        }
         if (!ownKeyboardOn()) return false;
         if (keyboardShown()) hideKeyboard();  // the system one, if it was up
         ownKeyboard.setSkin(skin);
@@ -745,7 +810,7 @@ public class GameActivity extends SDLActivity {
     private final Runnable ownKeyboardWatch = new Runnable() {
         @Override
         public void run() {
-            if (ownKeyboard == null || !ownKeyboard.shown()) return;
+            if ((ownKeyboard == null || !ownKeyboard.shown()) && !numPadShown()) return;
             int wanted;
             try {
                 wanted = nativeTextWanted();
@@ -760,6 +825,7 @@ public class GameActivity extends SDLActivity {
     @Override
     protected void hideOwnKeyboard() {
         ownKeyboardClosed = false;
+        hideNumPad();
         if (ownKeyboard != null) ownKeyboard.hide();
         liftCorner();
     }
