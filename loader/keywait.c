@@ -12,6 +12,8 @@
 static unsigned assigning_off;  // 0: not known
 static uint64_t gui;            // the controls window, 0 none (the game's thread only)
 static volatile int waiting;
+static volatile int stop_asked;  // the app's keyboard put away: the game stops waiting (its own stopAssigningControl)
+static void (*stop_assigning)(uint64_t gui);
 
 static void gui_seen(uint64_t self) {
   gui = UNTAG(self);
@@ -30,6 +32,7 @@ void fn_keywait_init(fn_image *img) {
     return;
   }
   assigning_off = ((f[1] >> 10) & 0xfff) * 8;
+  stop_assigning = (void (*)(uint64_t))fn_find_symbol(img, "_ZN18ControlSettingsGui20stopAssigningControlEv");
   if (fn_hook_call(img, "_ZN18ControlSettingsGui11addCategoryEONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEN12ControlInput8CategoryE",
                    (void (*)(void))gui_seen) != 0 ||
       fn_hook_call(img, "_ZN18ControlSettingsGui17refreshCategoriesEv", (void (*)(void))gui_seen) != 0 ||
@@ -47,10 +50,24 @@ void fn_keywait_poll(void) {
   if (!assigning_off) return;
   uint64_t g = gui;
   waiting = g && *(volatile uint64_t *)(uintptr_t)(g + assigning_off) != 0;
+  if (stop_asked) {
+    stop_asked = 0;
+    if (waiting && stop_assigning) {
+      stop_assigning(g);  // as the game ends a wait itself: the button shows its keys again
+      waiting = 0;
+    }
+  }
 }
 
 #ifdef __ANDROID__
 #include <jni.h>
+// GameActivity.nativeStopKeyWait(): the app's keyboard was put away (✕, beside it, Back): no key is assigned.
+__attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeStopKeyWait(JNIEnv *env, jclass cls) {
+  (void)env;
+  (void)cls;
+  stop_asked = 1;
+}
+
 // GameActivity.nativeKeyWanted(): 1 the game waits for a key, 0 not, -1 not known.
 __attribute__((visibility("default"))) jint Java_com_factorynative_GameActivity_nativeKeyWanted(JNIEnv *env, jclass cls) {
   (void)env;

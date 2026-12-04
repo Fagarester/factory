@@ -244,6 +244,8 @@ public class GameActivity extends SDLActivity {
     private static native int nativeTextNumeric();
     /** The game waits for a key (Settings → Controls, a binding being assigned): 1, 0, -1 not known. */
     private static native int nativeKeyWanted();
+    /** The game stops waiting for a key (as its own stopAssigningControl): the keyboard was put away. */
+    private static native void nativeStopKeyWait();
     private PadDialog keyPresser;  // the keyboard that presses keys while the game waits for one
     private boolean keyPresserPut;  // put away by the user during this wait: not again until the next
 
@@ -746,9 +748,14 @@ public class GameActivity extends SDLActivity {
         boolean wanted = w == 1 && !externalInput;
         if (wanted && keyPresser == null && !keyPresserPut) {
             keyPresser = KeyPicker.presser(this);
-            keyPresser.onCancel(() -> {  // ✕, a tap beside it, Back: the game's mouse may assign instead
+            keyPresser.onCancel(() -> {  // ✕, a tap beside it, Back: changed one's mind — the game stops waiting too
                 keyPresser = null;
-                keyPresserPut = true;
+                keyPresserPut = true;  // until the wait has ended (the next poll)
+                try {
+                    nativeStopKeyWait();
+                } catch (UnsatisfiedLinkError ignored) {
+                    // an older libfnative: the game still waits
+                }
             });
         } else if (!wanted) {
             if (keyPresser != null) keyPresser.dismiss();
