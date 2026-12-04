@@ -407,3 +407,9 @@
   +0x88 (функции «add x0,x0,#imm; ret»). Записи библиотеки — std::map по +0x5c0 у объекта QuickBarGui+0x20, ключ
   (u16 +0x50, u32 +0x54 слота). Имя — SignalIDBase::getPrototypeSafe(u32) → прототип +8. Иконки сигналов-букв: signal/signal_A.png.
   Подтверждение: llvm-objdump 2.1.25, 2026-12-03; на телефоне пользователя работает (2026-12-03).
+- 2026-12-04, цифровые поля (0.321–0.323): в Factorio 2.x поля чисел (NumberInputGui: запросы, лимиты) — обычные
+  agui::TextField без setNumeric (допускают выражения «2*50», «1k»), игра запускает их ввод как ТЕКСТ. setNumeric-поля
+  игра сама запускает с SDL_TEXTINPUT_TYPE_NUMBER (SDLWindow::updateTextInput) → TYPE_CLASS_NUMBER в showOwnKeyboard.
+  TextField::queryTextInputInfo-перехват признака не дал. Рабочий путь: поле NumberInputGui (+0x18) в списке от
+  конструктора до деструктора + фокус из TextBox::focusGained/focusLost. Подтверждение: телефон пользователя
+  2026-12-04 (0.321, 0.322 — буквы), llvm-objdump 2.1.25; 0.323 — проверка за пользователем.
