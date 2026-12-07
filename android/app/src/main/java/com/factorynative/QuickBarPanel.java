@@ -342,6 +342,10 @@ final class QuickBarPanel {
         android.graphics.Bitmap b = null;
         File game = a.gameDir();
         if (rel != null && game != null) b = android.graphics.BitmapFactory.decodeFile(new File(game, rel).getPath());
+        if (b != null && b.getWidth() != b.getHeight()) {  // 84 x 56: the icon, then its smaller mips beside it
+            int side = Math.min(b.getWidth(), b.getHeight());
+            b = android.graphics.Bitmap.createBitmap(b, 0, 0, side, side);
+        }
         qbIconCache.put(key, b);
         return b;
     }
