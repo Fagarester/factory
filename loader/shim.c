@@ -259,31 +259,18 @@ static int s_sigaction(int sig, const g_sigaction *act, g_sigaction *old) {
   struct sigaction a, o;
   if (act) {
     memset(&a, 0, sizeof a);
-    a.sa_sigaction = fn_crash_wrap(sig, act->handler);  // a crash: our report first (crash.c)
+    a.sa_sigaction = act->handler;
     memcpy(&a.sa_mask, act->mask, sizeof a.sa_mask);
     a.sa_flags = act->flags & ~0x04000000;  // SA_RESTORER is set by libc itself
-    if ((void *)a.sa_sigaction != act->handler) a.sa_flags |= SA_SIGINFO;
   }
   int r = sigaction(sig, act ? &a : NULL, old ? &o : NULL);
   if (r == 0 && old) {
     memset(old, 0, sizeof *old);
-    old->handler = fn_crash_unwrap(sig, (void *)o.sa_sigaction);
+    old->handler = (void *)o.sa_sigaction;
     memcpy(old->mask, &o.sa_mask, sizeof o.sa_mask);
     old->flags = (int)o.sa_flags;
   }
   return r;
-}
-
-// glibc signal(): BSD semantics (kept after a signal, calls restarted); the game's crash handler comes this way.
-static void *s_signal(int sig, void *h) {
-  struct sigaction a, o;
-  memset(&a, 0, sizeof a);
-  a.sa_sigaction = fn_crash_wrap(sig, h);  // a crash: our report first (crash.c)
-  a.sa_flags = SA_RESTART;
-  if ((void *)a.sa_sigaction != h) a.sa_flags |= SA_SIGINFO;
-  sigemptyset(&a.sa_mask);
-  if (sigaction(sig, &a, &o) != 0) return (void *)SIG_ERR;
-  return fn_crash_unwrap(sig, (void *)o.sa_sigaction);
 }
 
 // ---------------------------------------------------------------- netdb
@@ -553,7 +540,6 @@ static const struct { const char *name; void *fn; } shims[] = {
   S("makecontext", fn_makecontext),
   // signals
   S("sigaction", s_sigaction),
-  S("signal", s_signal),
   // netdb / resolver
   S("getaddrinfo", s_getaddrinfo),
   S("freeaddrinfo", s_freeaddrinfo),

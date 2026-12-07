@@ -65,8 +65,9 @@
   (lzma_stream_decoder_mt): у архива игры 697 блоков. Подтверждение: tests/xz/run.sh — SHA-256 2,19 ГБ распакованного
   factorio_linux_arm64_2.1.24.tar.xz = xz -dc; склеенные потоки, обрезанный, повреждённый, не-xz — ошибки без падения.
 - 2026-12-07, вылет игры (SIGSEGV): обработчик игры пишет в factorio-current.log (Download/factorio) только
-  «Generating symbolized stacktrace» и процесс умирает до стека; LogFox такой вылет не ловит. Стек даёт свой
-  отчёт загрузчика loader/crash.c → Download/FactorioNative/crash.txt (с 0.343: игра ставит обработчик через signal(), не sigaction; проверен тестовой программой в proot).
+  «Generating symbolized stacktrace» и процесс умирает до стека; LogFox такой вылет не ловит. Стек дал свой
+  отчёт загрузчика (0.343–0.345, loader/crash.c, убран в 0.346; есть в истории git, коммит 2134e7d): обработчик
+  перед обработчиком игры, писал crash.txt; игра ставит свой через signal(), не sigaction.
 - 2026-12-07, деструкторы: у ShortcutButton игра удаляет через D0, а D0 содержит тело D2 внутри и D2 не вызывает
   (objdump 2.1.25). Перехват одного D2 пропускал удаление → обращение к освобождённому объекту, SIGSEGV
   (crash.txt 0.343: pc 0x14 из fn_shortcut_poll). Перехват D0 тоже не помог (0.344: снова освобождённый объект) —

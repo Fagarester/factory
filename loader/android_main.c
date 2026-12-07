@@ -84,12 +84,6 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char **argv) {
   }
   fnlog_init();
   open_log(argv[2]);
-  {
-    char crash[PATH_MAX], logdir[PATH_MAX];
-    snprintf(logdir, sizeof logdir, "%s", argv[2]);
-    snprintf(crash, sizeof crash, "%s/crash.txt", dirname(logdir));
-    fn_crash_path(crash);
-  }
   if (FNLOG_ON(FNLOG_CORE))
     for (int i = 3; i < first; i += 2) fn_log("setting: %s", argv[i + 1]);
 

@@ -80,11 +80,6 @@ void fn_shortcut_init(fn_image *img);
 void fn_shortcut_poll(void);
 void fn_sidemenu_init(fn_image *img);
 void fn_sidemenu_poll(void);
-
-// crash.c: a crash report (crash.txt) before the game's crash handler; the shim's sigaction wraps the game's
-void fn_crash_path(const char *path);
-void *fn_crash_wrap(int sig, void *handler);
-void *fn_crash_unwrap(int sig, void *handler);
 void fn_vehicle_state(float out[3]);
 void fn_vibrate_init(fn_image *img);
 void fn_inputmethod_init(fn_image *img);
