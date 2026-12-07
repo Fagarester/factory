@@ -594,6 +594,10 @@ public class GameActivity extends SDLActivity {
     final GameFilesSection files = new GameFilesSection(this);
     final StylePicker picker = new StylePicker(this);
     private Hud hud;
+
+    Hud hud() {
+        return hud;
+    }
     private Benchmark bench;
 
     /**
@@ -2152,6 +2156,12 @@ public class GameActivity extends SDLActivity {
         hudBox.addView(menuNote(Tr.t("Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. "
                 + "Полоса шириной по своим пунктам.")));
         java.util.List<View> hudParts = new java.util.ArrayList<>();
+        android.widget.CheckBox gpuNameBox = new android.widget.CheckBox(this);  // first: it stands left of the strip
+        gpuNameBox.setText(Tr.t("Название ГП — слева от полосы, она остаётся по центру своих пунктов"));
+        gpuNameBox.setTextSize(14);
+        gpuNameBox.setChecked(hud.gpuNameOn());
+        gpuNameBox.setOnCheckedChangeListener((b, on) -> hud.setGpuName(on));
+        hudParts.add(gpuNameBox);
         String[] itemNotes = {
             Tr.t("кадры в секунду"), Tr.t("скорость игры, обновления в секунду"), Tr.t("расход батареи (на зарядке — «зарядка»)"),
             Tr.t("нагрузка процессора"), Tr.t("нагрузка видеочипа"),

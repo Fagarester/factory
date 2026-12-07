@@ -25,6 +25,9 @@ final class Hud {
     private final int[] gamePing = new int[5];
     private View root;
     private TextView fpsT, upsT, wattT, cpuLoad, ramLoad, gpuLoad, pingLoad;
+    // the GPU's name: at the strip's left, outside its centring (the strip stays centred on its own items)
+    private TextView gpuNameT;
+    private View column;
     private LinearLayout row;
     private FrameGraph graph;
     // the gear menu's switch of the frame-time graph (made here: it acts on the graph)
@@ -123,10 +126,93 @@ final class Hud {
         FrameLayout overlay = new FrameLayout(act);
         overlay.addView(column, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        this.column = column;
+        gpuNameT = new TextView(act);
+        gpuNameT.setTextColor(Color.WHITE);
+        gpuNameT.setTextSize(14);
+        gpuNameT.setTypeface(android.graphics.Typeface.MONOSPACE);
+        gpuNameT.setBackgroundColor(0x77000000);  // as the strip
+        gpuNameT.setGravity(Gravity.CENTER_VERTICAL);
+        gpuNameT.setPadding(dp(8), 0, dp(8), 0);
+        gpuNameT.setText(gpuName(act));
+        overlay.addView(gpuNameT, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+        // right against the strip's left edge, as high as it, wherever the centred strip is
+        View.OnLayoutChangeListener follow = (v, l, t, r, b, ol, ot, or, ob) -> v.post(this::placeGpuName);
+        column.addOnLayoutChangeListener(follow);
+        gpuNameT.addOnLayoutChangeListener(follow);
+        gpuNameT.setVisibility(act.gamePrefs().getBoolean("hudGpuName", false) ? View.VISIBLE : View.GONE);
         layout.addView(overlay, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT,
                 RelativeLayout.LayoutParams.WRAP_CONTENT));
         root = overlay;
         show(on);
+    }
+
+    private void placeGpuName() {
+        if (gpuNameT == null || row == null) return;
+        int h = row.getHeight();
+        if (h > 0 && gpuNameT.getHeight() != h) {
+            android.view.ViewGroup.LayoutParams lp = gpuNameT.getLayoutParams();
+            lp.height = h;
+            gpuNameT.setLayoutParams(lp);
+        }
+        gpuNameT.setX(column.getLeft() - gpuNameT.getWidth());
+        gpuNameT.setY(column.getTop());
+    }
+
+    boolean gpuNameOn() {
+        return act.gamePrefs().getBoolean("hudGpuName", false);
+    }
+
+    /** "Название ГП" (gear menu): the GPU's name at the strip's left; remembered. */
+    void setGpuName(boolean on) {
+        act.gamePrefs().edit().putBoolean("hudGpuName", on).apply();
+        if (gpuNameT != null) gpuNameT.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    /**
+     * The GPU's name as its driver gives it (GL_RENDERER: "Adreno (TM) 740", "Mali-G715"), asked once from a 1 x 1
+     * EGL context of our own on a thread and kept; until then the kind the device's files tell (Adreno, Mali).
+     */
+    private static String gpuName(GameActivity act) {
+        String kept = act.gamePrefs().getString("gpuRenderer", null);
+        if (kept != null) return kept;
+        new Thread(() -> {
+            String r = glRenderer();
+            if (r == null || r.isEmpty()) return;
+            act.gamePrefs().edit().putString("gpuRenderer", r).apply();
+            act.runOnUiThread(() -> {
+                Hud h = act.hud();
+                if (h != null && h.gpuNameT != null) h.gpuNameT.setText(r);
+            });
+        }, "fnative-gpuname").start();
+        return DeviceStats.gpuName();
+    }
+
+    private static String glRenderer() {
+        android.opengl.EGLDisplay d = android.opengl.EGL14.eglGetDisplay(android.opengl.EGL14.EGL_DEFAULT_DISPLAY);
+        if (d == android.opengl.EGL14.EGL_NO_DISPLAY) return null;
+        int[] v = new int[2];
+        if (!android.opengl.EGL14.eglInitialize(d, v, 0, v, 1)) return null;
+        android.opengl.EGLConfig[] cfg = new android.opengl.EGLConfig[1];
+        int[] n = new int[1];
+        int[] attrs = {android.opengl.EGL14.EGL_RENDERABLE_TYPE, android.opengl.EGL14.EGL_OPENGL_ES2_BIT,
+            android.opengl.EGL14.EGL_SURFACE_TYPE, android.opengl.EGL14.EGL_PBUFFER_BIT, android.opengl.EGL14.EGL_NONE};
+        if (!android.opengl.EGL14.eglChooseConfig(d, attrs, 0, cfg, 0, 1, n, 0) || n[0] == 0) return null;
+        android.opengl.EGLContext c = android.opengl.EGL14.eglCreateContext(d, cfg[0], android.opengl.EGL14.EGL_NO_CONTEXT,
+                new int[] {android.opengl.EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, android.opengl.EGL14.EGL_NONE}, 0);
+        android.opengl.EGLSurface s = android.opengl.EGL14.eglCreatePbufferSurface(d, cfg[0],
+                new int[] {android.opengl.EGL14.EGL_WIDTH, 1, android.opengl.EGL14.EGL_HEIGHT, 1, android.opengl.EGL14.EGL_NONE}, 0);
+        String r = null;
+        if (c != android.opengl.EGL14.EGL_NO_CONTEXT && s != android.opengl.EGL14.EGL_NO_SURFACE
+                && android.opengl.EGL14.eglMakeCurrent(d, s, s, c)) {
+            r = android.opengl.GLES20.glGetString(android.opengl.GLES20.GL_RENDERER);
+            android.opengl.EGL14.eglMakeCurrent(d, android.opengl.EGL14.EGL_NO_SURFACE, android.opengl.EGL14.EGL_NO_SURFACE,
+                    android.opengl.EGL14.EGL_NO_CONTEXT);
+        }
+        if (s != android.opengl.EGL14.EGL_NO_SURFACE) android.opengl.EGL14.eglDestroySurface(d, s);
+        if (c != android.opengl.EGL14.EGL_NO_CONTEXT) android.opengl.EGL14.eglDestroyContext(d, c);
+        return r;
     }
 
     /** On or off (the gear menu); remembered. */
