@@ -64,3 +64,6 @@
   lzma/container.h, пример doc/examples/02_decompress.c). liblzma 5.8 умеет многопоточную распаковку
   (lzma_stream_decoder_mt): у архива игры 697 блоков. Подтверждение: tests/xz/run.sh — SHA-256 2,19 ГБ распакованного
   factorio_linux_arm64_2.1.24.tar.xz = xz -dc; склеенные потоки, обрезанный, повреждённый, не-xz — ошибки без падения.
+- 2026-12-07, вылет игры (SIGSEGV): обработчик игры пишет в factorio-current.log (Download/factorio) только
+  «Generating symbolized stacktrace» и процесс умирает до стека; LogFox такой вылет не ловит. Стек даёт свой
+  отчёт загрузчика loader/crash.c → Download/FactorioNative/crash.txt (с 0.342; проверен тестовой программой в proot).
