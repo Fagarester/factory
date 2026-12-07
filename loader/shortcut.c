@@ -3,25 +3,28 @@
 // ShortcutButton keeps its ShortcutBehavior at +imm and the behavior its ShortcutPrototype at +imm2
 // (ShortcutButton::getBasePrototype: "ldr x8, [x0, #imm]; ...; ldr x0, [x8, #imm2]", 2.1.25: +0x2a8, +0x10);
 // ShortcutButton::mouseClick uses it with the behavior's virtual at slot S ("ldr x0, [x19, #imm]; …; ldr x8, [x8, #S]",
-// 2.1.25: 0x38, actuate). The buttons are known from their update() until their destructor (D2 and D0: the game's
-// delete has D2 inside D0, not called — missed, a freed button's behavior crashed 0.343); all of it in the game's
-// thread (the update hook, fn_game_poll). Offsets from the game's instructions; another version: no shortcuts.
+// 2.1.25: 0x38, actuate). A button is read only in its update(), alive then, and never kept
+// (kept till its destructor, freed ones were read: crashes 0.343–0.344); all of it in the game's thread (the update
+// hook, fn_game_poll). Offsets from the game's instructions; another version: no shortcuts.
 #include "fn.h"
 
 #include <stdint.h>
 #include <string.h>
+#include <time.h>
 
 #define UNTAG(v) ((uint64_t)(v) & 0x00ffffffffffffffull)
 #define MAX 48
 
 static unsigned behavior_off, proto_off, actuate_slot;  // 0: not known
-static uint64_t buttons[MAX];        // the bar's buttons alive (the game's thread only)
 static char names[MAX][64];          // their shortcuts' names, for the app (copied in poll)
 static volatile int name_count;
 static volatile int states[MAX];     // per name: bit 0 a switch (toggleable), bit 1 on (toggled)
 static unsigned toggleable_slot, toggled_slot;  // ShortcutBehavior's virtuals (found in its vtable); 0: not known
 static char wanted[64];              // a shortcut the app asked to use
 static volatile int wanted_set;
+static char seen_names[MAX][64];     // this round's buttons (their update() since the last poll)
+static int seen_states[MAX], seen_count, quiet_polls;
+static uint64_t wanted_at;           // when the app asked (ms), to give up on it
 
 static int plausible(uint64_t v) {
   v = UNTAG(v);
@@ -38,22 +41,6 @@ static void *virtual_at(uint64_t obj, unsigned slot) {
   return (void *)(uintptr_t)f;
 }
 
-static void button_seen(uint64_t self) {
-  uint64_t b = UNTAG(self);
-  int free = -1;
-  for (int i = 0; i < MAX; i++) {
-    if (buttons[i] == b) return;
-    if (!buttons[i] && free < 0) free = i;
-  }
-  if (free >= 0) buttons[free] = b;
-}
-
-static void button_gone(uint64_t self) {
-  uint64_t b = UNTAG(self);
-  for (int i = 0; i < MAX; i++)
-    if (buttons[i] == b) buttons[i] = 0;
-}
-
 // The prototype's name (PrototypeBase::name, a std::string at +8) into out, or "".
 static void proto_name(uint64_t behavior, char out[64]) {
   out[0] = 0;
@@ -66,6 +53,42 @@ static void proto_name(uint64_t behavior, char out[64]) {
     if (p[i] < 0x20 || p[i] > 0x7e) return;
   memcpy(out, p, len);
   out[len] = 0;
+}
+
+static uint64_t now_ms(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+// ShortcutButton::update (the game's thread, each button while the bar is shown): the button is alive now, so its
+// name and state are read here, and a shortcut the app asked for is used here (no pointer kept: a button kept till
+// its destructor was used after it was freed, 0.343–0.344 — the game deletes them by more than D2 and D0).
+static void button_seen(uint64_t self) {
+  uint64_t beh = *(uint64_t *)(uintptr_t)(UNTAG(self) + behavior_off);
+  if (!plausible(beh)) return;
+  char nm[64];
+  proto_name(beh, nm);
+  if (!nm[0]) return;
+  if (wanted_set && !strcmp(nm, wanted)) {
+    wanted_set = 0;
+    void (*actuate)(uint64_t) = (void (*)(uint64_t))virtual_at(beh, actuate_slot);
+    if (actuate) actuate(beh);  // as a click on its button does
+  }
+  for (int k = 0; k < seen_count; k++)
+    if (!strcmp(seen_names[k], nm)) return;
+  if (seen_count >= MAX) return;
+  int st = 0;
+  if (toggleable_slot && toggled_slot) {  // a switch, and whether it is on (as the button draws it)
+    int (*q)(uint64_t) = (int (*)(uint64_t))virtual_at(beh, toggleable_slot);
+    if (q && (q(beh) & 1)) {
+      st = 1;
+      q = (int (*)(uint64_t))virtual_at(beh, toggled_slot);
+      if (q && (q(beh) & 1)) st |= 2;
+    }
+  }
+  seen_states[seen_count] = st;
+  memcpy(seen_names[seen_count++], nm, 64);
 }
 
 void fn_shortcut_init(fn_image *img) {
@@ -92,9 +115,7 @@ void fn_shortcut_init(fn_image *img) {
     if (fb && vt[k] == fb) toggled_slot = (k - 2) * 8;
   }
   if (!behavior_off || !proto_off || !actuate_slot ||
-      fn_hook_call(img, "_ZN14ShortcutButton6updateEv", (void (*)(void))button_seen) != 0 ||
-      fn_hook_call(img, "_ZN14ShortcutButtonD2Ev", (void (*)(void))button_gone) != 0 ||
-      fn_hook_call(img, "_ZN14ShortcutButtonD0Ev", (void (*)(void))button_gone) != 0) {
+      fn_hook_call(img, "_ZN14ShortcutButton6updateEv", (void (*)(void))button_seen) != 0) {
     behavior_off = 0;
     fn_log("shortcuts: not known in this game version");
     return;
@@ -102,43 +123,22 @@ void fn_shortcut_init(fn_image *img) {
   fn_log("shortcuts: behavior +0x%x, prototype +0x%x, actuate slot 0x%x", behavior_off, proto_off, actuate_slot);
 }
 
-// From fn_game_poll (the game's thread): the names for the app; a shortcut asked for is used.
+// From fn_game_poll (the game's thread): the names the buttons gave since the last poll, for the app. No update for
+// a while: no bar (no names); a shortcut asked for and not on the bar for a second is forgotten.
 void fn_shortcut_poll(void) {
   if (!behavior_off) return;
-  int n = 0;
-  int use = wanted_set;
-  for (int i = 0; i < MAX; i++) {
-    if (!buttons[i]) continue;
-    uint64_t beh = *(uint64_t *)(uintptr_t)(buttons[i] + behavior_off);
-    if (!plausible(beh)) continue;
-    char nm[64];
-    proto_name(beh, nm);
-    if (!nm[0]) continue;
-    int dup = 0;
-    for (int k = 0; k < n; k++)
-      if (!strcmp(names[k], nm)) dup = 1;
-    if (!dup && n < MAX) {
-      int st = 0;
-      if (toggleable_slot && toggled_slot) {  // a switch, and whether it is on (as the button draws it)
-        int (*q)(uint64_t) = (int (*)(uint64_t))virtual_at(beh, toggleable_slot);
-        if (q && (q(beh) & 1)) {
-          st = 1;
-          q = (int (*)(uint64_t))virtual_at(beh, toggled_slot);
-          if (q && (q(beh) & 1)) st |= 2;
-        }
-      }
-      states[n] = st;
-      memcpy(names[n++], nm, 64);
+  if (seen_count) {
+    for (int i = 0; i < seen_count; i++) {
+      states[i] = seen_states[i];
+      memcpy(names[i], seen_names[i], 64);
     }
-    if (use && !strcmp(nm, wanted)) {
-      use = 0;
-      wanted_set = 0;
-      void (*actuate)(uint64_t) = (void (*)(uint64_t))virtual_at(beh, actuate_slot);
-      if (actuate) actuate(beh);  // as a click on its button does
-    }
+    name_count = seen_count;
+    seen_count = 0;
+    quiet_polls = 0;
+  } else if (++quiet_polls > 600) {
+    name_count = 0;
   }
-  if (use) wanted_set = 0;  // not on the bar now
-  name_count = n;
+  if (wanted_set && now_ms() - wanted_at > 1000) wanted_set = 0;
 }
 
 #ifdef __ANDROID__
@@ -178,6 +178,7 @@ __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_
   size_t len = strlen(s);
   if (len < sizeof wanted) {
     memcpy(wanted, s, len + 1);
+    wanted_at = now_ms();
     wanted_set = 1;
   }
   (*env)->ReleaseStringUTFChars(env, name, s);
