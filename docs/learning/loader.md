@@ -66,4 +66,4 @@
   factorio_linux_arm64_2.1.24.tar.xz = xz -dc; склеенные потоки, обрезанный, повреждённый, не-xz — ошибки без падения.
 - 2026-12-07, вылет игры (SIGSEGV): обработчик игры пишет в factorio-current.log (Download/factorio) только
   «Generating symbolized stacktrace» и процесс умирает до стека; LogFox такой вылет не ловит. Стек даёт свой
-  отчёт загрузчика loader/crash.c → Download/FactorioNative/crash.txt (с 0.342; проверен тестовой программой в proot).
+  отчёт загрузчика loader/crash.c → Download/FactorioNative/crash.txt (с 0.343: игра ставит обработчик через signal(), не sigaction; проверен тестовой программой в proot).

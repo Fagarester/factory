@@ -19,8 +19,19 @@
 static char path[512];
 static void *game_handler[32];  // the game's sa_sigaction per signal (0: none)
 
+static void on_crash(int sig, siginfo_t *si, void *uc_);
+
+// The report's file; ours is the handler until the game sets its own (then ours goes first, fn_crash_wrap).
 void fn_crash_path(const char *p) {
   snprintf(path, sizeof path, "%s", p);
+  static const int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
+  for (int i = 0; i < 5; i++) {
+    struct sigaction a;
+    memset(&a, 0, sizeof a);
+    a.sa_sigaction = on_crash;
+    a.sa_flags = SA_SIGINFO;
+    sigaction(sigs[i], &a, NULL);
+  }
 }
 
 static int fd = -1;
