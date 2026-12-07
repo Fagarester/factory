@@ -114,6 +114,7 @@ final class PadView extends View {
                 if (e.orientation == 1) { float t = w; w = h; h = t; }
                 break;
             case "RADIAL_MENU": w = h = 3; break;
+            case "VEHICLE": w = h = 3; break;
             default: {  // BUTTON, CUSTOM_MENU, SCROLL_WHEEL: the look's form at rest, turned; the view holds it
                 PadProfile.Layer t = e.look.rest;
                 if (e.type.equals("SCROLL_WHEEL")) e.orientation = t.aspect <= 1 ? 1 : 0;  // a high strip runs up and down
@@ -1623,6 +1624,16 @@ final class PadView extends View {
                 break;
             case "RANGE_BUTTON": drawRange(cv, sw); break;
             case "SCROLL_WHEEL": drawStrip(cv, sw); break;
+            case "VEHICLE":  // only in the editor (PadControls hides it in the game): a dashed square with its label
+                r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
+                fill(argb(st.outlineColor, st.outlineAlpha * 0.15f));
+                cv.drawRoundRect(r, u, u, p);
+                stroke(outline());
+                p.setPathEffect(new android.graphics.DashPathEffect(new float[] {u * 0.6f, u * 0.4f}, 0));
+                cv.drawRoundRect(r, u, u, p);
+                p.setPathEffect(null);
+                drawContent(cv, cx, cy, w * 0.6f, h * 0.6f, content(), label());
+                break;
             case "RADIAL_MENU": {
                 // the editor shows the chosen one open (its sectors to see and set), "Тест" too
                 boolean show = open || (c.editing && marked);

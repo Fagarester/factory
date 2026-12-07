@@ -1053,6 +1053,21 @@ final class PadEditor extends FrameLayout {
                 check(Tr.t("Залипание (касание — нажать, ещё касание — отпустить)"), e.toggle, v -> e.toggle = v);
                 if (!gamepad) check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
                 break;
+            case "VEHICLE":
+                note(Tr.t("В машине, танке и поезде включает езду, как «Кнопки транспорта» у стандартных кнопок; стики "
+                        + "профиля на это время прячутся. В игре сам элемент не виден."));
+                choice(Tr.t("Машина и танк"), driveName(e.drive), () -> pick(Tr.t("Машина и танк"), PadProfile.DRIVES,
+                        this::driveName, d -> {
+                            e.drive = d;
+                            changed(e);
+                            openPanel();
+                        }));
+                note(e.drive.equals("FINGER") ? Tr.t("Коснись середины экрана и тяни — едет за пальцем, вперёд или задом.")
+                        : e.drive.equals("STICK") ? Tr.t("Стик слева: машина едет туда, куда стик.")
+                        : Tr.t("Слева вперёд и назад, справа влево и вправо."));
+                note(Tr.t("Поезд — всегда кнопками. Расположение кнопок — карандаш у «Кнопки транспорта» в настройках "
+                        + "управления."));
+                break;
             case "D_PAD":
             case "STICK":
             case "TRACKPAD": {
@@ -2233,7 +2248,16 @@ final class PadEditor extends FrameLayout {
             case "RADIAL_MENU": return Tr.t("Радиальное меню");
             case "SIDE_DRAWER": return Tr.t("Шторка у края");
             case "CUSTOM_MENU": return Tr.t("Своё меню");
+            case "VEHICLE": return Tr.t("Транспорт");
             default: return t;
+        }
+    }
+
+    private String driveName(String d) {
+        switch (d) {
+            case "FINGER": return Tr.t("Езда за пальцем");
+            case "STICK": return Tr.t("Езда стиком");
+            default: return Tr.t("Кнопки");
         }
     }
 

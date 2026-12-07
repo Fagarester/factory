@@ -386,8 +386,12 @@ final class DriveKeys {
         }
     }
 
-    /** Looks at the vehicle (allowed: the standard keys are shown); true while the driving keys are up. */
-    boolean update(boolean allowed) {
+    /**
+     * Looks at the vehicle (allowed: the standard keys are shown, or a profile with a transport element); way: that
+     * element's way to drive (PadProfile.DRIVES, on without the gear menu's switches), null: the gear menu's switches.
+     * True while driving (the keys, the finger or the stick).
+     */
+    boolean update(boolean allowed, String way) {
         try {
             GameActivity.nativeVehicle(state);
         } catch (UnsatisfiedLinkError e) {
@@ -397,10 +401,11 @@ final class DriveKeys {
         // a car or tank (1) or a train (2), the game asked lately (5 s: not every frame asks while standing)
         boolean recent = allowed && state[2] >= 0 && state[2] < 5000;
         // the finger drive or the stick drive (car and tank), under the driving keys' switch: only with it on
-        boolean finger = recent && enabled(a) && fingerEnabled(a) && kind == 1;
-        boolean stickOn = recent && enabled(a) && stickEnabled(a) && !finger && kind == 1;
+        boolean any = way != null || enabled(a);
+        boolean finger = recent && any && (way != null ? way.equals("FINGER") : fingerEnabled(a)) && kind == 1;
+        boolean stickOn = recent && any && (way != null ? way.equals("STICK") : stickEnabled(a)) && !finger && kind == 1;
         // the keys: a train always; a car or tank only when neither the finger nor the stick drives it
-        boolean on = recent && enabled(a) && (kind == 2 || (kind == 1 && !finger && !stickOn));
+        boolean on = recent && any && (kind == 2 || (kind == 1 && !finger && !stickOn));
         if (on) course.setText(Tr.t("курс ") + Math.round(state[1]) % 360 + "°");
         show(on);
         if ((source == field && !finger) || (source == stick && !stickOn)) stop();

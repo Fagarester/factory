@@ -16,9 +16,11 @@ import org.json.JSONObject;
  */
 final class PadProfile {
     static final String[] TYPES = {"BUTTON", "D_PAD", "STICK", "TRACKPAD", "RANGE_BUTTON", "SCROLL_WHEEL", "RADIAL_MENU",
-        "SIDE_DRAWER", "CUSTOM_MENU"};
+        "SIDE_DRAWER", "CUSTOM_MENU", "VEHICLE"};
     /** The kinds a new element can be (the d-pad, the trackpad and the row of keys of older files still work). */
-    static final String[] NEW_TYPES = {"BUTTON", "STICK", "SCROLL_WHEEL", "RADIAL_MENU", "SIDE_DRAWER", "CUSTOM_MENU"};
+    static final String[] NEW_TYPES = {"BUTTON", "STICK", "SCROLL_WHEEL", "RADIAL_MENU", "SIDE_DRAWER", "CUSTOM_MENU", "VEHICLE"};
+    /** How the transport element drives a car or a tank (a train: the keys always), as the standard controls' ways. */
+    static final String[] DRIVES = {"KEYS", "FINGER", "STICK"};
     /** The kinds with a look set as a button's ("Слои"). */
     static final java.util.Set<String> LOOKS = new java.util.HashSet<>(java.util.Arrays.asList("BUTTON", "CUSTOM_MENU", "STICK",
         "SCROLL_WHEEL", "SIDE_DRAWER", "RADIAL_MENU"));
@@ -348,6 +350,7 @@ final class PadProfile {
         float zoneW = 0.4f, zoneH = 0.7f;
         boolean stickShown;  // the stick drawn at rest in its zone's middle (else only under a finger)
         boolean stickFollow;  // a gamepad stick on a leash: its centre follows the finger past the edge (else it stops)
+        String drive = "KEYS";  // the transport element: DRIVES (in the game it is not seen, only in the editor)
         // the own menu: the root's buttons (a tree)
         final List<Node> nodes = new ArrayList<>();
         boolean rootAsButton;
@@ -402,6 +405,11 @@ final class PadProfile {
                 }
                 case "BUTTON":
                     e.bindings[0] = "KEY_G";
+                    break;
+                case "VEHICLE":
+                    e.text = "🚗";
+                    e.x = 0.5f;
+                    e.y = 0.15f;
                     break;
                 case "SIDE_DRAWER":
                     // its buttons look as a button ("Форма"), its panel is the background ("Фон формы", none at first)

@@ -517,7 +517,11 @@ public class GameActivity extends SDLActivity {
                 // "Стандартные кнопки": the plain column or the own Lua keys (the code editor's) — both drive
                 boolean stdKeys = keyColumn == standardColumn || (customKeys != null && keyColumn == customKeys.layer);
                 boolean std = keysShown && stdKeys && !editorOpen() && state > 0;
-                boolean now = drive.update(std);
+                // "Кастомное управление" with a transport element: its way to drive, the profile's sticks hidden then
+                PadProfile.Element ve = padsInUse() ? pads.vehicle() : null;
+                boolean prof = ve != null && keysShown && !editorOpen() && state > 0;
+                boolean now = drive.update(std || prof, prof ? ve.drive : null);
+                if (pads != null) pads.setDriving(prof && now);
                 if (now != driving && stickView != null) {
                     driving = now;
                     stickView.animate().cancel();

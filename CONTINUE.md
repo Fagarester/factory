@@ -51,3 +51,7 @@ setToolTip, семейство IconButton/TipIconButton/IconButtonWithNumber; в
 углами (PadView.roundedSector, corner = доля половины толщины), заливка/контур из вида; «Пузыри» — формы вида. 0.338: шторка у края — 🎒 у каждой кнопки (PadEditor.bagRow, общий с радиальным), картинки
 на ячейках (PadView.drawPicture, общий). 0.339: кнопки радиального и шторки как кнопки — до 4 горячих клавиш вместе
 (bindings[i] + itemMore[i], файл items.moreKeys), свой значок (itemIcons, items.icons) поверх картинки 🎒; PadEditor.itemRows.
+0.342–0.346: вылет ~1 с после нажатий в игре — use-after-free в loader/shortcut.c (кнопки ярлыков хранились до D2, игра
+удаляет их иначе); теперь кнопка читается только в своём update(). Проверено пользователем: вылетов нет, ярлыки работают.
+Временный отчёт crash.txt (loader/crash.c) убран в 0.346. 0.347: элемент профиля «Транспорт» (VEHICLE, drive
+keys/finger/stick, docs/PADS.md) — ждёт проверки на телефоне.

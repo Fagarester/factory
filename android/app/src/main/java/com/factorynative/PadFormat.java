@@ -25,6 +25,7 @@ import org.json.JSONObject;
  *          "fill": { "color": "#AARRGGBB" } | { "center": "#…", "edge": "#…", "centerReach": 0, "edgeReach": 0 },
  *          "line": { "color": "#AARRGGBB" | "style" }, "neon": { "color": "#RRGGBB", "size": 0.5, "over": false },
  *          "effect": { "type": "bloom" | "linear" | "radial", "strength": 0.5, "color": "#RRGGBB" } }
+ * The transport element: { "type": "vehicle", "at": […], "drive": "keys" | "finger" | "stick" }.
  * </pre>
  */
 final class PadFormat {
@@ -35,7 +36,7 @@ final class PadFormat {
 
     private static final String[][] TYPES = {{"BUTTON", "button"}, {"D_PAD", "dpad"}, {"STICK", "stick"},
         {"TRACKPAD", "trackpad"}, {"RANGE_BUTTON", "keyRow"}, {"SCROLL_WHEEL", "wheel"}, {"RADIAL_MENU", "radial"},
-        {"SIDE_DRAWER", "drawer"}, {"CUSTOM_MENU", "menu"}};
+        {"SIDE_DRAWER", "drawer"}, {"CUSTOM_MENU", "menu"}, {"VEHICLE", "vehicle"}};
     private static final String[][] RANGES = {{"FROM_A_TO_Z", "A-Z"}, {"FROM_0_TO_9", "0-9"}, {"FROM_F1_TO_F12", "F1-F12"},
         {"FROM_NP0_TO_NP9", "NP0-NP9"}};
     private static final String[][] FX = {{"BLOOM", "bloom"}, {"GRADIENT_L", "linear"}, {"GRADIENT_R", "radial"}};
@@ -147,6 +148,7 @@ final class PadFormat {
         if (e.type.equals("STICK")) o.put("zone", new JSONArray().put(r4(e.zoneW)).put(r4(e.zoneH)));
         if (e.type.equals("STICK")) o.put("shown", e.stickShown);  // always written: a file without it is older
         if (e.type.equals("STICK") && e.stickFollow) o.put("follow", true);
+        if (e.type.equals("VEHICLE")) o.put("drive", e.drive.toLowerCase(java.util.Locale.ROOT));
         return typeGroups(e, o);
     }
 
@@ -298,6 +300,8 @@ final class PadFormat {
         }
         e.stickShown = o.optBoolean("shown", false);
         e.stickFollow = o.optBoolean("follow", false);
+        String drive = o.optString("drive", "keys").toUpperCase(java.util.Locale.ROOT);
+        e.drive = java.util.Arrays.asList(PadProfile.DRIVES).contains(drive) ? drive : "KEYS";
         return readGroups(o, e);
     }
 

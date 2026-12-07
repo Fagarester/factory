@@ -214,6 +214,15 @@ public class PadTest {
         rq.bindings[0] = "SIDE_production-statistics";
         check(PadBinding.known("SIDE_technology") && !PadBinding.isSide("SIDE_") && trip(rq).bindings[0].equals("SIDE_production-statistics"),
                 "side menu bindings: known, round trip");
+        PadProfile.Element ve = PadProfile.Element.of("VEHICLE");
+        check(ve.drive.equals("KEYS") && trip(ve).type.equals("VEHICLE") && trip(ve).drive.equals("KEYS"), "transport: keys by default, round trip");
+        ve.drive = "FINGER";
+        PadProfile.Element ve2 = trip(ve);
+        ve.drive = "STICK";
+        JSONObject vo = PadFormat.writeElement(ve);
+        vo.put("drive", "fly");
+        check(ve2.drive.equals("FINGER") && trip(ve).drive.equals("STICK") && PadFormat.readElement(vo).drive.equals("KEYS")
+                && vo.getString("type").equals("vehicle"), "transport: finger, stick, unknown way → keys");
         PadProfile.Element rl = PadProfile.Element.of("RADIAL_MENU");
         rl.radialHidden = 0b101;
         rl.sectorLook = new PadProfile.Look();

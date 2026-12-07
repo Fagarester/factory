@@ -45,6 +45,11 @@ pressed state is the look when pushed all the way. The wheel is a strip in its l
 buttons are the form, its panel the background. A button of an own menu has a face (an Element of type BUTTON: keys,
 label, look) and is chosen and moved in the editor by touch.
 
+Transport (0.347, type "vehicle", `"drive": "keys" | "finger" | "stick"`): seen only in the editor (a dashed square
+🚗). With it in the profile in use, DriveKeys drives as the standard controls' «Кнопки транспорта» do, with the
+element's way instead of the gear menu's switches (a train: the keys always); the keys' places are the standard ones
+(drive.json / driveKey*), the profile's sticks hide while driving (PadControls.setDriving). The first such element counts.
+
 ## Rules
 
 - Each element is its own view in the overlay: a full-screen layer that holds a finger gets every further finger

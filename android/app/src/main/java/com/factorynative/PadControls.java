@@ -63,7 +63,7 @@ final class PadControls {
         for (PadProfile.Element e : p.elements) if (!e.type.equals("STICK")) order.add(e);
         for (PadProfile.Element e : order) {
             PadView v = new PadView(this, e);
-            v.setVisibility(shown ? View.VISIBLE : View.GONE);
+            v.setVisibility(shown && !hiddenNow(v) ? View.VISIBLE : View.GONE);
             v.seen(alpha * e.opacity);
             parent.addView(v, at++, new FrameLayout.LayoutParams(1, 1));
             views.add(v);
@@ -90,12 +90,39 @@ final class PadControls {
         }
     }
 
+    /** Not on the screen even when the controls are: the transport element in the game, the sticks while driving. */
+    private boolean hiddenNow(PadView v) {
+        if (editing) return false;
+        return v.e.type.equals("VEHICLE") || (driving && v.e.type.equals("STICK"));
+    }
+
+    /** The profile's transport element (the first), or null: the driving ways of DriveKeys go with it. */
+    PadProfile.Element vehicle() {
+        if (profile == null) return null;
+        for (PadProfile.Element e : profile.elements) if (e.type.equals("VEHICLE")) return e;
+        return null;
+    }
+
+    private boolean driving;
+
+    /** Driving with the transport element: the profile's sticks hide meanwhile (as the standard stick does). */
+    void setDriving(boolean on) {
+        if (driving == on) return;
+        driving = on;
+        for (PadView v : views) if (v.e.type.equals("STICK")) {
+            if (on) v.cancel();
+            stopFade(v);
+            v.setVisibility(shown && !hiddenNow(v) ? View.VISIBLE : View.GONE);
+            v.seen(alpha * v.e.opacity);
+        }
+    }
+
     void show(boolean on) {
         shown = on;
         if (!on) releaseAll();
         for (PadView v : views) {
             stopFade(v);
-            v.setVisibility(on ? View.VISIBLE : View.GONE);
+            v.setVisibility(on && !hiddenNow(v) ? View.VISIBLE : View.GONE);
             v.seen(alpha * v.e.opacity);
         }
     }
@@ -106,6 +133,10 @@ final class PadControls {
         if (!on) releaseAll();
         for (PadView v : views) {
             stopFade(v);
+            if (hiddenNow(v)) {
+                v.setVisibility(View.GONE);
+                continue;
+            }
             if (on) v.setVisibility(View.VISIBLE);
             android.animation.ValueAnimator an = android.animation.ValueAnimator.ofFloat(v.seen(), on ? alpha * v.e.opacity : 0f);
             an.setDuration(200);
