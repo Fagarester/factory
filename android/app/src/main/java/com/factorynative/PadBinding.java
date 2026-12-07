@@ -145,7 +145,24 @@ final class PadBinding {
 
     /** A known binding name (old gamepad names count: kept, inert). */
     static boolean known(String b) {
-        return b.equals(NONE) || isKey(b) || mouseButton(b) != 0 || isWheel(b) || isMouseMove(b) || b.startsWith("GAMEPAD_");
+        return b.equals(NONE) || isKey(b) || mouseButton(b) != 0 || isWheel(b) || isMouseMove(b) || b.startsWith("GAMEPAD_")
+                || quickBarSlot(b) >= 0;
+    }
+
+    /** QUICKBAR_1 … QUICKBAR_20: a slot of the game's quick bar (1–10 the upper row, 11–20 the lower). */
+    static boolean isQuickBar(String b) {
+        return b != null && b.startsWith("QUICKBAR_");
+    }
+
+    /** The slot (0..19) of a QUICKBAR_ binding, or -1. */
+    static int quickBarSlot(String b) {
+        if (!isQuickBar(b)) return -1;
+        try {
+            int n = Integer.parseInt(b.substring(9)) - 1;
+            return n >= 0 && n < 20 ? n : -1;
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     /** The short text of a binding on a button (as Factory showed it). */
@@ -202,6 +219,7 @@ final class PadBinding {
             String s = b.substring(4);
             return s.length() <= 3 ? s : s.charAt(0) + s.substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
         }
+        if (quickBarSlot(b) >= 0) return "Слот " + (quickBarSlot(b) + 1);
         if (b.startsWith("GAMEPAD_")) {
             switch (b) {
                 case "GAMEPAD_DPAD_UP": return "▲";

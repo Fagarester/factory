@@ -539,9 +539,28 @@ final class PadProfile {
         c.getSharedPreferences("game", Context.MODE_PRIVATE).edit().putStringSet("padDeleted", s).apply();
     }
 
+    /** Bundled profiles no longer shipped: their unchanged copies go; the one in use becomes the default. */
+    private static final String[] RETIRED = {"controls-1.fnp"};  // "control" (0.320: "Factorio" replaces it)
+
+    private static void retire(Context c, File d) {
+        for (String n : RETIRED) {
+            File f = new File(d, n);
+            if (!f.isFile()) continue;
+            try {
+                if (parse(read(f)).userModified) continue;  // the player's work stays
+            } catch (Exception broken) {
+                continue;
+            }
+            android.content.SharedPreferences prefs = c.getSharedPreferences("game", Context.MODE_PRIVATE);
+            if (f.delete() && n.equals(prefs.getString("padProfile", n)))  // PadControls.chosen / choose
+                prefs.edit().putString("padProfile", "controls-2" + EXT).apply();
+        }
+    }
+
     /** As installBundled, and with all: the deleted bundled ones too (none of the player's is left). */
     static void installBundled(Context c, boolean all) {
         try {
+            if (dir().isDirectory()) retire(c, dir());
             String[] names = c.getAssets().list("pads/profiles");
             if (names == null) return;
             File d = dir();

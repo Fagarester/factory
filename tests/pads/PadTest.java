@@ -200,6 +200,13 @@ public class PadTest {
                 "stick shown at rest: round trip, written also when off");
         gs.stickFollow = true;
         check(trip(gs).stickFollow && !trip(hid).stickFollow, "gamepad stick follow mode: round trip");
+        // quick bar slots (a radial menu's 🎒): known, 1..20 only, kept through the file
+        PadProfile.Element rq = PadProfile.Element.of("RADIAL_MENU");
+        rq.bindings[0] = "QUICKBAR_1";
+        rq.bindings[1] = "QUICKBAR_20";
+        check(PadBinding.known("QUICKBAR_12") && PadBinding.quickBarSlot("QUICKBAR_12") == 11 && PadBinding.quickBarSlot("QUICKBAR_21") == -1
+                && PadBinding.quickBarSlot("QUICKBAR_0") == -1 && trip(rq).bindings[1].equals("QUICKBAR_20"),
+                "quick bar slot bindings: 1..20, round trip");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

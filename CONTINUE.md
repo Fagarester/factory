@@ -28,4 +28,7 @@ android/app/build.gradle). Тесты на ПК: `tests/pads/run.sh`, `tests/lua
 ## Дальше
 
 0.326: HUD — галочка «Название ГП» (первая): плашка слева от полосы, вне её центровки (Hud.placeGpuName по левому краю
-column), имя — GL_RENDERER из своего 1×1 EGL-контекста один раз (prefs gpuRenderer). Проверка — за пользователем.
+column), имя — GL_RENDERER из своего 1×1 EGL-контекста один раз (prefs gpuRenderer). Проверено пользователем.
+0.327: встроенный «control» убран (PadProfile.RETIRED: неизменённая копия удаляется, выбранный → controls-2); радиальное меню —
+🎒 у каждой кнопки: слот быстрой панели QUICKBAR_1..20 (PadBinding), на секторе картинка слота (QuickBarPanel.slotPicture,
+серая без предмета), нажатие = QuickBarPanel.pressSlot. tests/pads берёт org.json из work/test-libs (кэш Gradle его потерял).

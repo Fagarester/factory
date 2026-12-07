@@ -227,13 +227,60 @@ final class QuickBarPanel {
 
     /** Slot n (0..19): row 1 = keys 1…0, row 2 = Ctrl + 1…0; then the panel closes. */
     private void pickQuickBarSlot(int n) {
+        pressSlot(n);
+        closeQuickBar();
+    }
+
+    /** Slot n (0..19) picked in the game as its bar's key does (a profile's radial menu too). */
+    static void pressSlot(int n) {
         int i = n % 10, key = i == 9 ? KeyEvent.KEYCODE_0 : KeyEvent.KEYCODE_1 + i;
         boolean second = n >= 10;
         if (second) SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_CTRL_LEFT);
         SDLActivity.onNativeKeyDown(key);
         SDLActivity.onNativeKeyUp(key);
         if (second) SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_CTRL_LEFT);
-        closeQuickBar();
     }
+
+    // ---- the slots' pictures for others (a profile's radial menu, its editor): asked of the loader at most twice a
+    //      second, as the panel draws them (the item, a blueprint with its icons; none of it: grey)
+    private final android.graphics.Bitmap[] slotPic = new android.graphics.Bitmap[20];
+    private final float[] slotCount = new float[20];
+    private final String[] slotName = new String[20];
+    private long slotsAt;
+
+    void refreshSlots(boolean now) {
+        long t = android.os.SystemClock.uptimeMillis();
+        if (!now && t - slotsAt < 500) return;
+        slotsAt = t;
+        String[] names = null, bp = null;
+        java.util.Arrays.fill(slotCount, -1);
+        try {
+            names = a.nativeQuickBar();
+            bp = GameActivity.nativeQuickBarIcons();
+            GameActivity.nativeQuickBarCounts(slotCount);
+        } catch (UnsatisfiedLinkError e) {
+            // an older libfnative: no pictures
+        }
+        for (int i = 0; i < 20; i++) {
+            String n = names != null && i < names.length ? names[i] : "";
+            slotName[i] = n;
+            android.graphics.Bitmap b = n.isEmpty() ? null : itemIcon(n);
+            if (b != null && bp != null && bp.length >= 80) b = blueprint(b, java.util.Arrays.copyOfRange(bp, i * 4, i * 4 + 4));
+            slotPic[i] = b;
+        }
+    }
+
+    /** Slot n's picture (null: an empty slot, or no game). */
+    android.graphics.Bitmap slotPicture(int n) {
+        refreshSlots(false);
+        return n >= 0 && n < 20 ? slotPic[n] : null;
+    }
+
+    /** Slot n holds an item none of which is in the inventory (the game draws it grey). */
+    boolean slotNone(int n) {
+        return n >= 0 && n < 20 && slotCount[n] == 0 && slotName[n] != null && !slotName[n].isEmpty();
+    }
+
+    static final android.graphics.ColorMatrixColorFilter GREY_FILTER = GREY;
 
 }

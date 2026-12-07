@@ -1115,7 +1115,20 @@ final class PadEditor extends FrameLayout {
                     e.radialDistance = v / 100f;
                     changed(e);
                 });
-                for (int i = 0; i < e.bindings.length; i++) bindingRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
+                for (int i = 0; i < e.bindings.length; i++) {  // a key, or (🎒) a slot of the game's quick bar
+                    bindingRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
+                    View keyChip = panel.getChildAt(panel.getChildCount() - 1);
+                    panel.removeView(keyChip);
+                    LinearLayout row = new LinearLayout(a);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.addView(keyChip);
+                    final int k = i;
+                    TextView bag = chip("🎒", () -> pickSlot(e, k));
+                    bag.setContentDescription(Tr.t("Слот быстрой панели"));
+                    row.addView(bag);
+                    panel.addView(row);
+                }
+                note(Tr.t("🎒 — слот быстрой панели игры: на кнопке его предмет (серый, если его нет в инвентаре)."));
                 break;
             case "SIDE_DRAWER": {
                 String[] sides = {"0", "1", "2", "3"};
@@ -1852,6 +1865,60 @@ final class PadEditor extends FrameLayout {
         java.util.List<String> all = PadBinding.padButtons();
         all.remove(PadBinding.NONE);
         pick(title, all.toArray(new String[0]), v -> PadBinding.label(v) + "   " + v, got);
+    }
+
+    /** A slot of the game's quick bar for binding i: its two rows (1–10 above, 11–20 below) with their pictures. */
+    private void pickSlot(PadProfile.Element e, int i) {
+        PadDialog w = new PadDialog(a, Tr.t("Слот быстрой панели"));
+        a.qb.refreshSlots(true);
+        int current = PadBinding.quickBarSlot(e.binding(i));
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(PadLook.page(a));
+        box.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = new LinearLayout(a);
+            for (int c = 0; c < 10; c++) {
+                final int n = r * 10 + c;
+                android.widget.FrameLayout slot = new android.widget.FrameLayout(a);
+                TextView face = new TextView(a);
+                PadLook.choice(a, face, n == current);
+                slot.addView(face, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                android.widget.ImageView pic = new android.widget.ImageView(a);
+                pic.setImageBitmap(a.qb.slotPicture(n));
+                if (a.qb.slotNone(n)) {
+                    pic.setColorFilter(QuickBarPanel.GREY_FILTER);
+                    pic.setImageAlpha(110);
+                }
+                pic.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
+                slot.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                TextView num = new TextView(a);
+                num.setText(String.valueOf(c == 9 ? 0 : c + 1));
+                num.setTextSize(9);
+                num.setTextColor(0xFFFFFFFF);
+                num.setShadowLayer(a.dp(2f), 0, 0, 0xFF000000);
+                num.setPadding(a.dp(2), 0, 0, 0);
+                slot.addView(num);
+                slot.setOnClickListener(v -> {
+                    w.dismiss();
+                    e.bindings[i] = "QUICKBAR_" + (n + 1);
+                    changed(e);
+                    openPanel();
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(40), 1f);
+                lp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
+                row.addView(slot, lp);
+            }
+            box.addView(row);
+        }
+        TextView hint = new TextView(a);
+        hint.setText(Tr.t("Верхний ряд — клавиши 1…0, нижний — Ctrl + 1…0, как в игре."));
+        hint.setTextSize(11);
+        hint.setPadding(a.dp(4), a.dp(4), 0, 0);
+        box.addView(hint);
+        w.closeMark();
+        w.content(box).show();
+        w.width(560);
     }
 
     private void bindingRow(PadProfile.Element e, int i, String title) {

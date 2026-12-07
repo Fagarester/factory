@@ -2002,6 +2002,8 @@ final class PadView extends View {
         }
     }
 
+    private final Paint picPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
     private void drawRadial(Canvas cv, float sw) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f, in = innerR(), out = outerR();
         boolean bubbles = e.radialStyle.equals("BUBBLES");
@@ -2029,6 +2031,15 @@ final class PadView extends View {
                 stroke(outline());
                 cv.drawPath(path, p);
                 room = Math.min(out - in, (float) (ring * Math.toRadians(s[1]))) * 0.85f;
+            }
+            int slot = PadBinding.quickBarSlot(e.binding(idx));
+            android.graphics.Bitmap pic = slot >= 0 ? c.a.qb.slotPicture(slot) : null;
+            if (pic != null) {  // a quick bar slot: its item's picture, grey with none in the inventory (as the game's bar)
+                float side = room * 0.8f;
+                picPaint.setColorFilter(c.a.qb.slotNone(slot) ? QuickBarPanel.GREY_FILTER : null);
+                picPaint.setAlpha(c.a.qb.slotNone(slot) ? 110 : 255);
+                cv.drawBitmap(pic, null, new RectF(lx - side / 2, ly - side / 2, lx + side / 2, ly + side / 2), picPaint);
+                continue;
             }
             String t = PadBinding.label(e.binding(idx));
             if (t.isEmpty()) t = "—";  // an empty sector shows it is there

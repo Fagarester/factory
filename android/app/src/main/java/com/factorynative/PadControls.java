@@ -181,6 +181,10 @@ final class PadControls {
     /** A binding pressed or let go (counted: the game gets the first press and the last release). */
     void bind(String b, boolean down) {
         if (b == null || b.equals(PadBinding.NONE)) return;
+        if (PadBinding.isQuickBar(b)) {  // a slot of the game's quick bar: picked on the press
+            if (down) QuickBarPanel.pressSlot(PadBinding.quickBarSlot(b));
+            return;
+        }
         if (PadBinding.isPad(b)) {  // the on-screen gamepad's (elsewhere: nothing)
             if (gamepad == null) return;
             int k = PadBinding.padKey(b), t = PadBinding.padTrigger(b);

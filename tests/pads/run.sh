@@ -4,7 +4,8 @@
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 J=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-arm64}/bin
-JSON=$(ls /root/.gradle/caches/modules-2/files-2.1/org.json/json/20180813/*/json-20180813.jar)
+# org.json for the host (work/test-libs: Maven Central, sha1 8566b2b0…; the Gradle cache may drop it)
+JSON=$(ls "$ROOT"/work/test-libs/json-20180813.jar /root/.gradle/caches/modules-2/files-2.1/org.json/json/20180813/*/json-20180813.jar 2>/dev/null | head -1)
 SDK=/root/android/sdk/platforms/android-36/android.jar
 T=${TMPDIR:-/tmp}/fnpad-test
 rm -rf "$T" && mkdir -p "$T/src/com/factorynative"
