@@ -613,7 +613,7 @@ final class PadView extends View {
                 if (handleR.contains(x, y)) setDrawerOpen(!drawerOpen, true);
                 else if (drawerOpen) {
                     drawerCell = cellAt(x, y);
-                    if (drawerCell >= 0) c.bind(e.binding(drawerCell), true);
+                    if (drawerCell >= 0) c.binds(e.itemKeys(drawerCell), true);
                 }
                 break;
             case "CUSTOM_MENU":
@@ -728,7 +728,7 @@ final class PadView extends View {
                 break;
             case "SIDE_DRAWER":
                 if (drawerCell >= 0) {
-                    c.bind(e.binding(drawerCell), false);
+                    c.binds(e.itemKeys(drawerCell), false);
                     if (e.autoClose) setDrawerOpen(false, true);
                 }
                 drawerCell = -1;
@@ -752,7 +752,7 @@ final class PadView extends View {
         removeCallbacks(mouseLoop);
         if (e.type.equals("BUTTON") && (pressed || on)) c.binds(e.bindings, false);
         if (rangeDown) c.bind(rangeBinding, false);
-        if (drawerCell >= 0) c.bind(e.binding(drawerCell), false);
+        if (drawerCell >= 0) c.binds(e.itemKeys(drawerCell), false);
         drawerCell = -1;
         if (e.type.equals("SIDE_DRAWER")) setDrawerOpen(false, false);
         if (e.type.equals("CUSTOM_MENU")) {
@@ -1126,7 +1126,7 @@ final class PadView extends View {
 
     private void fire(int s) {
         setOpen(false);
-        c.tap(e.binding(s));
+        c.tapAll(e.itemKeys(s));  // all its keys together
     }
 
     private void radialUp(float x, float y, long t) {
@@ -1287,7 +1287,7 @@ final class PadView extends View {
             cellRect(i, cell);
             boolean down = i == drawerCell;
             V v = drawPart(cv, l.rest, l.pressed, down ? 1f : 0f, cell.centerX(), cell.centerY(), dCell / 2f);
-            if (drawPicture(cv, e.binding(i), cell.centerX(), cell.centerY(), Math.min(cell.width(), cell.height()) * 0.72f)) continue;
+            if (drawPicture(cv, e.itemIcon(i), e.binding(i), cell.centerX(), cell.centerY(), Math.min(cell.width(), cell.height()) * 0.72f)) continue;
             String t = PadBinding.label(e.binding(i));
             if (t.isEmpty()) continue;
             int fillc = mixColor(v.color, v.color2, 0.5f);
@@ -2010,11 +2010,18 @@ final class PadView extends View {
      * A binding's picture, side wide at (x, y): a quick bar slot's item (grey with none in the inventory), a shortcut
      * (on its blue / red / green button, orange when a switch is on), a side menu button. False: it has none.
      */
-    private boolean drawPicture(Canvas cv, String b, float x, float y, float side) {
+    private boolean drawPicture(Canvas cv, int icon, String b, float x, float y, float side) {
         int slot = PadBinding.quickBarSlot(b);
         android.graphics.Bitmap pic = slot >= 0 ? c.a.qb.slotPicture(slot) : null;
         if (PadBinding.isShortcut(b)) pic = c.a.qb.shortcutIcon(PadBinding.shortcutName(b));
         if (PadBinding.isSide(b)) pic = c.a.qb.sideIcon(PadBinding.sideName(b));
+        if (icon != 0) {  // the button's own icon over the slot's / shortcut's picture
+            android.graphics.Bitmap own = c.icons.get(icon);
+            if (own != null) {
+                pic = own;
+                slot = -1;  // not greyed: it is not the slot's item
+            }
+        }
         if (pic == null) return false;
         int colour = PadBinding.isShortcut(b) ? c.a.qb.shortcutColour(PadBinding.shortcutName(b)) : 0;
         if (PadBinding.isShortcut(b) && c.a.qb.shortcutOn(PadBinding.shortcutName(b))) colour = 0xFFE8A13A;  // a switch on
@@ -2109,7 +2116,7 @@ final class PadView extends View {
                 cv.drawPath(path, p);
                 room = Math.min(out - in, (float) (ring * Math.toRadians(s[1]))) * 0.85f;
             }
-            if (drawPicture(cv, e.binding(idx), lx, ly, room * 0.8f)) continue;
+            if (drawPicture(cv, e.itemIcon(idx), e.binding(idx), lx, ly, room * 0.8f)) continue;
             String t = PadBinding.label(e.binding(idx));
             if (t.isEmpty()) t = "—";  // an empty sector shows it is there
             fill(hov ? DARK : content());

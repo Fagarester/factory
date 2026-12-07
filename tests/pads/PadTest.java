@@ -223,6 +223,12 @@ public class PadTest {
         check(rl2.radialHidden == 0b101 && rl2.sectorLook != null && Math.abs(rl2.sectorLook.base - 1.7f) < 1e-3
                 && rl2.look.rest.rotation == 30 && trip(PadProfile.Element.of("RADIAL_MENU")).sectorLook == null,
                 "radial menu: hidden buttons, the ring's look, the middle's look round trip");
+        PadProfile.Element ri = PadProfile.Element.of("RADIAL_MENU");
+        ri.setItemKeys(1, java.util.Arrays.asList("KEY_CTRL_L", "KEY_C"));
+        ri.setItemIcon(2, 305);
+        PadProfile.Element ri2 = trip(ri);
+        check(java.util.Arrays.equals(ri2.itemKeys(1), new String[] {"KEY_CTRL_L", "KEY_C"}) && ri2.itemIcon(2) == 305
+                && ri2.itemKeys(0).length == 1 && ri2.itemIcon(0) == 0, "radial / drawer buttons: key combos and own icons round trip");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

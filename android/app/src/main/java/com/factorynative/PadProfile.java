@@ -467,6 +467,40 @@ final class PadProfile {
         }
 
         /** The radial menu's binding count: the sum of its parts' counts (the bindings array follows it). */
+        // a radial menu's or side drawer's button as a button: its keys pressed together (bindings[i], then more[i]),
+        // its own icon over the picture of a slot / shortcut (0: none)
+        String[][] itemMore = new String[0][];
+        int[] itemIcons = new int[0];
+
+        /** Button i's keys, pressed together (none: empty). */
+        String[] itemKeys(int i) {
+            java.util.List<String> l = new java.util.ArrayList<>();
+            if (!binding(i).equals(PadBinding.NONE)) l.add(binding(i));
+            if (i < itemMore.length && itemMore[i] != null)
+                for (String k : itemMore[i]) if (k != null && !k.equals(PadBinding.NONE)) l.add(k);
+            return l.toArray(new String[0]);
+        }
+
+        void setItemKeys(int i, java.util.List<String> keys) {
+            if (i >= bindings.length) {
+                String[] nb = java.util.Arrays.copyOf(bindings, i + 1);
+                for (int k = bindings.length; k <= i; k++) nb[k] = PadBinding.NONE;
+                bindings = nb;
+            }
+            bindings[i] = keys.isEmpty() ? PadBinding.NONE : keys.get(0);
+            if (itemMore.length <= i) itemMore = java.util.Arrays.copyOf(itemMore, i + 1);
+            itemMore[i] = keys.size() > 1 ? keys.subList(1, keys.size()).toArray(new String[0]) : null;
+        }
+
+        int itemIcon(int i) {
+            return i < itemIcons.length ? itemIcons[i] : 0;
+        }
+
+        void setItemIcon(int i, int id) {
+            if (itemIcons.length <= i) itemIcons = java.util.Arrays.copyOf(itemIcons, i + 1);
+            itemIcons[i] = id;
+        }
+
         void fitRadialBindings() {
             int n = 0;
             for (int c : radialPartCounts) n += c;

@@ -126,6 +126,24 @@ final class PadFormat {
         rest.iconFilter = null;
         if (!rest.empty()) o.put("style", rest.json());
         if (LOOKED.contains(e.type)) o.put("look", look(e.look));
+        // a radial menu's / drawer's buttons: their further keys and their own icons (by the button's index)
+        JSONArray more = new JSONArray(), icons = new JSONArray();
+        boolean anyMore = false, anyIcon = false;
+        for (int i = 0; i < Math.max(e.itemMore.length, e.itemIcons.length); i++) {
+            JSONArray m = new JSONArray();
+            if (i < e.itemMore.length && e.itemMore[i] != null) for (String k : e.itemMore[i]) m.put(k);
+            anyMore |= m.length() > 0;
+            more.put(m);
+            int ic = e.itemIcon(i);
+            anyIcon |= ic != 0;
+            icons.put(ic);
+        }
+        if (anyMore || anyIcon) {
+            JSONObject items = new JSONObject();
+            if (anyMore) items.put("moreKeys", more);
+            if (anyIcon) items.put("icons", icons);
+            o.put("items", items);
+        }
         if (e.type.equals("STICK")) o.put("zone", new JSONArray().put(r4(e.zoneW)).put(r4(e.zoneH)));
         if (e.type.equals("STICK")) o.put("shown", e.stickShown);  // always written: a file without it is older
         if (e.type.equals("STICK") && e.stickFollow) o.put("follow", true);
@@ -354,6 +372,23 @@ final class PadFormat {
         }
         JSONObject lk = o.optJSONObject("look");
         if (lk != null) e.look = look(lk);
+        JSONObject items = o.optJSONObject("items");
+        if (items != null) {
+            JSONArray more = items.optJSONArray("moreKeys"), icons = items.optJSONArray("icons");
+            if (more != null) {
+                e.itemMore = new String[more.length()][];
+                for (int i = 0; i < more.length(); i++) {
+                    JSONArray mk = more.optJSONArray(i);
+                    if (mk == null || mk.length() == 0) continue;
+                    e.itemMore[i] = new String[mk.length()];
+                    for (int k = 0; k < mk.length(); k++) e.itemMore[i][k] = mk.optString(k, PadBinding.NONE);
+                }
+            }
+            if (icons != null) {
+                e.itemIcons = new int[icons.length()];
+                for (int i = 0; i < icons.length(); i++) e.itemIcons[i] = icons.optInt(i, 0);
+            }
+        }
         e.shape = e.look.shape();
         return e;
     }

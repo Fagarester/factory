@@ -1130,7 +1130,7 @@ final class PadEditor extends FrameLayout {
                     changed(e);
                 });
                 for (int i = 0; i < e.bindings.length; i++) {  // a key, or (🎒) a slot, a shortcut, a side menu button
-                    bagRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
+                    itemRows(e, i, Tr.t("Кнопка") + " " + (i + 1));
                     final int k = i;
                     if (k < 32) check(Tr.t("Показывать"), (e.radialHidden & (1 << k)) == 0, v -> {  // hidden: its place stays
                         if (v) e.radialHidden &= ~(1 << k);
@@ -1169,7 +1169,7 @@ final class PadEditor extends FrameLayout {
                 }));
                 check(Tr.t("Закрывать после нажатия"), e.autoClose, v -> e.autoClose = v);
                 note(Tr.t("Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края."));
-                for (int i = 0; i < e.bindings.length; i++) bagRow(e, i, Tr.t("Кнопка") + " " + (i + 1));  // a key or 🎒
+                for (int i = 0; i < e.bindings.length; i++) itemRows(e, i, Tr.t("Кнопка") + " " + (i + 1));  // as a button
                 break;
             }
             case "CUSTOM_MENU":
@@ -1896,6 +1896,65 @@ final class PadEditor extends FrameLayout {
     }
 
     /**
+     * A radial menu's / side drawer's button i as a button: its keys pressed together (🗑, «Выбрать», the key in a
+     * frame; ＋ up to 4), 🎒 (a quick bar slot, a shortcut, a side menu button: its keys become that one) and its own
+     * icon (over the slot's / shortcut's picture).
+     */
+    private void itemRows(PadProfile.Element e, int i, String title) {
+        panel.addView(title(title));
+        java.util.List<String> keys = new java.util.ArrayList<>(java.util.Arrays.asList(e.itemKeys(i)));
+        for (int j = 0; j < keys.size(); j++) {
+            final int at = j;
+            LinearLayout row = new LinearLayout(a);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView bin = binChip(() -> {
+                keys.remove(at);
+                e.setItemKeys(i, keys);
+                changed(e);
+                openPanel();
+            });
+            bin.setContentDescription(Tr.t("Удалить"));
+            row.addView(bin);
+            row.addView(chip(Tr.t("Выбрать"), () -> pickBinding(title, keys.get(at), v -> {
+                keys.set(at, v);
+                e.setItemKeys(i, keys);
+                changed(e);
+            })));
+            TextView name = new TextView(a);
+            String k = keys.get(j);
+            boolean special = PadBinding.isShortcut(k) || PadBinding.isQuickBar(k) || PadBinding.isSide(k);
+            name.setText(special ? PadBinding.label(k) : PadBinding.label(k) + "  (" + k + ")");
+            name.setTextSize(13);
+            name.setTextColor(Color.WHITE);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setGravity(Gravity.CENTER_VERTICAL);
+            name.setBackground(PadLook.choiceBox(a, false));
+            name.setPadding(a.dp(8), a.dp(2), a.dp(8), a.dp(2));
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, a.dp(34), 1f);
+            nl.setMargins(a.dp(4), a.dp(2), 0, a.dp(2));
+            row.addView(name, nl);
+            panel.addView(row);
+        }
+        LinearLayout tools = new LinearLayout(a);
+        tools.setGravity(Gravity.CENTER_VERTICAL);
+        if (keys.size() < 4) tools.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(title, null, v -> {
+            keys.add(v);
+            e.setItemKeys(i, keys);
+            changed(e);
+        })));
+        TextView bag = chip("🎒", () -> pickSlot(e, i));
+        bag.setContentDescription(Tr.t("Быстрая панель и ярлыки"));
+        tools.addView(bag);
+        tools.addView(chip(e.itemIcon(i) != 0 ? Tr.t("Значок ✓") : Tr.t("Значок"), () -> pickIcon(e.itemIcon(i), id -> {
+            e.setItemIcon(i, id);
+            changed(e);
+            openPanel();
+        })));
+        panel.addView(tools);
+    }
+
+    /**
      * Binding i's row: the key (the keyboard) and at its right 🎒 (a quick bar slot, a shortcut, a side menu button);
      * a long name ends in …, 🎒 stays seen.
      */
@@ -1953,7 +2012,7 @@ final class PadEditor extends FrameLayout {
                 slot.addView(num);
                 slot.setOnClickListener(v -> {
                     w.dismiss();
-                    e.bindings[i] = "QUICKBAR_" + (n + 1);
+                    e.setItemKeys(i, java.util.Collections.singletonList("QUICKBAR_" + (n + 1)));
                     changed(e);
                     openPanel();
                 });
@@ -2006,7 +2065,7 @@ final class PadEditor extends FrameLayout {
             slot.setContentDescription(cut);
             slot.setOnClickListener(v -> {
                 w.dismiss();
-                e.bindings[i] = "SHORTCUT_" + cut;
+                e.setItemKeys(i, java.util.Collections.singletonList("SHORTCUT_" + cut));
                 changed(e);
                 openPanel();
             });
@@ -2049,7 +2108,7 @@ final class PadEditor extends FrameLayout {
             slot.setContentDescription(sd);
             slot.setOnClickListener(v -> {
                 w.dismiss();
-                e.bindings[i] = "SIDE_" + sd;
+                e.setItemKeys(i, java.util.Collections.singletonList("SIDE_" + sd));
                 changed(e);
                 openPanel();
             });

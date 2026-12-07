@@ -49,4 +49,5 @@ setToolTip, семейство IconButton/TipIconButton/IconButtonWithNumber; в
 кнопки» — общий вид кнопок круга (Element.sectorLook, файл radial.buttonsLook; «Обычные сектора» — null), «Показывать» у
 каждой кнопки (radialHidden, бит на кнопку, место остаётся). 0.337: «Слои: кнопки» + «Сектора» — дуги со скруглёнными
 углами (PadView.roundedSector, corner = доля половины толщины), заливка/контур из вида; «Пузыри» — формы вида. 0.338: шторка у края — 🎒 у каждой кнопки (PadEditor.bagRow, общий с радиальным), картинки
-на ячейках (PadView.drawPicture, общий).
+на ячейках (PadView.drawPicture, общий). 0.339: кнопки радиального и шторки как кнопки — до 4 горячих клавиш вместе
+(bindings[i] + itemMore[i], файл items.moreKeys), свой значок (itemIcons, items.icons) поверх картинки 🎒; PadEditor.itemRows.

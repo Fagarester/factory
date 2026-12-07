@@ -265,6 +265,14 @@ final class PadControls {
         gamepad.axis(ax + 1, y);
     }
 
+    /** Keys pressed together and let go a moment later (a radial menu's button with its keys). */
+    void tapAll(String[] keys) {
+        for (String k : keys) bind(k, true);
+        h.postDelayed(() -> {
+            for (int i = keys.length - 1; i >= 0; i--) bind(keys[i], false);
+        }, 30);
+    }
+
     void click(String b) {
         tap(b);
     }
