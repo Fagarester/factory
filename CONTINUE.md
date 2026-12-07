@@ -40,4 +40,6 @@ column), имя — GL_RENDERER из своего 1×1 EGL-контекста о
 (config.ini locale), иконки side-menu-buttons.png (строка×64); третья группа в окне 🎒. 0.332 на телефоне: не срабатывали
 (подсказка ставится в конструкторе IconButton, не setToolTip). 0.333: ловятся конструкторы IconButton с подсказкой и все
 setToolTip, семейство IconButton/TipIconButton/IconButtonWithNumber; в окне 🎒 число найденных. Ярлыки-переключатели
-подсвечиваются оранжевым (ShortcutBehavior::isToggleable/isToggled, слоты из vtable).
+подсвечиваются оранжевым (ShortcutBehavior::isToggleable/isToggled, слоты из vtable). 0.333 на телефоне: найдено 10, подсветка
+работает, щелчок не срабатывал. 0.334: dispatchClick всем кнопкам с той же подсказкой (скрытые копии быстрой панели
+геймпада), с проверкой, что кнопка жива; список 256.

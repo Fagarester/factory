@@ -10,7 +10,7 @@
 #include <string.h>
 
 #define UNTAG(v) ((uint64_t)(v) & 0x00ffffffffffffffull)
-#define MAX 96
+#define MAX 256
 
 static uintptr_t vt_icon[3];  // IconButton's, TipIconButton's, IconButtonWithNumber's vptrs
 static void (*dispatch_click)(uint64_t widget, const void *event);
@@ -118,14 +118,22 @@ void fn_sidemenu_init(fn_image *img) {
 void fn_sidemenu_poll(void) {
   if (!ready || !wanted_set) return;
   wanted_set = 0;
+  // every button with that tooltip (the side menu's, and the hidden copies of the game's controller quick panel):
+  // dispatchClick itself lets through only the ones that take clicks now (its first checks)
+  uint64_t hit[MAX];
+  int n = 0;
   for (int i = 0; i < MAX; i++)
-    if (widgets[i] && !strcmp(tips[i], wanted)) {
-      uint8_t event[64];  // an agui::MouseEvent: only its button is read (+0xc, 1 = left)
-      memset(event, 0, sizeof event);
-      event[0xc] = 1;
-      dispatch_click(widgets[i], event);
-      return;
-    }
+    if (widgets[i] && !strcmp(tips[i], wanted)) hit[n++] = widgets[i];
+  for (int k = 0; k < n; k++) {
+    int alive = 0;  // a click before may have rebuilt the GUI: only a button still kept (not destroyed since)
+    for (int i = 0; i < MAX && !alive; i++)
+      if (widgets[i] == hit[k]) alive = 1;
+    if (!alive) continue;
+    uint8_t event[64];  // an agui::MouseEvent: only its button is read (+0xc, 1 = left)
+    memset(event, 0, sizeof event);
+    event[0xc] = 1;
+    dispatch_click(hit[k], event);
+  }
 }
 
 #ifdef __ANDROID__
