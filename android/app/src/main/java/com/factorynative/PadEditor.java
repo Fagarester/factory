@@ -1129,26 +1129,9 @@ final class PadEditor extends FrameLayout {
                     e.radialDistance = v / 100f;
                     changed(e);
                 });
-                for (int i = 0; i < e.bindings.length; i++) {  // a key, or (🎒) a slot of the game's quick bar
-                    bindingRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
-                    View keyChip = panel.getChildAt(panel.getChildCount() - 1);
-                    panel.removeView(keyChip);
-                    LinearLayout row = new LinearLayout(a);
-                    row.setGravity(Gravity.CENTER_VERTICAL);
-                    if (keyChip instanceof TextView) {  // a long name ends in …: 🎒 stays seen at the right
-                        TextView kc = (TextView) keyChip;
-                        String bd = e.binding(i);
-                        if (PadBinding.isShortcut(bd) || PadBinding.isQuickBar(bd) || PadBinding.isSide(bd)) kc.setText(PadBinding.label(bd) + "  ▾");
-                        kc.setSingleLine(true);
-                        kc.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    }
-                    LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-                    row.addView(keyChip, kl);
+                for (int i = 0; i < e.bindings.length; i++) {  // a key, or (🎒) a slot, a shortcut, a side menu button
+                    bagRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
                     final int k = i;
-                    TextView bag = chip("🎒", () -> pickSlot(e, k));
-                    bag.setContentDescription(Tr.t("Слот быстрой панели"));
-                    row.addView(bag);
-                    panel.addView(row);
                     if (k < 32) check(Tr.t("Показывать"), (e.radialHidden & (1 << k)) == 0, v -> {  // hidden: its place stays
                         if (v) e.radialHidden &= ~(1 << k);
                         else e.radialHidden |= 1 << k;
@@ -1186,7 +1169,7 @@ final class PadEditor extends FrameLayout {
                 }));
                 check(Tr.t("Закрывать после нажатия"), e.autoClose, v -> e.autoClose = v);
                 note(Tr.t("Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края."));
-                for (int i = 0; i < e.bindings.length; i++) bindingRow(e, i, Tr.t("Кнопка") + " " + (i + 1));
+                for (int i = 0; i < e.bindings.length; i++) bagRow(e, i, Tr.t("Кнопка") + " " + (i + 1));  // a key or 🎒
                 break;
             }
             case "CUSTOM_MENU":
@@ -1910,6 +1893,30 @@ final class PadEditor extends FrameLayout {
         java.util.List<String> all = PadBinding.padButtons();
         all.remove(PadBinding.NONE);
         pick(title, all.toArray(new String[0]), v -> PadBinding.label(v) + "   " + v, got);
+    }
+
+    /**
+     * Binding i's row: the key (the keyboard) and at its right 🎒 (a quick bar slot, a shortcut, a side menu button);
+     * a long name ends in …, 🎒 stays seen.
+     */
+    private void bagRow(PadProfile.Element e, int i, String title) {
+        bindingRow(e, i, title);
+        View keyChip = panel.getChildAt(panel.getChildCount() - 1);
+        panel.removeView(keyChip);
+        LinearLayout row = new LinearLayout(a);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        if (keyChip instanceof TextView) {
+            TextView kc = (TextView) keyChip;
+            String bd = e.binding(i);
+            if (PadBinding.isShortcut(bd) || PadBinding.isQuickBar(bd) || PadBinding.isSide(bd)) kc.setText(PadBinding.label(bd) + "  ▾");
+            kc.setSingleLine(true);
+            kc.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
+        row.addView(keyChip, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView bag = chip("🎒", () -> pickSlot(e, i));
+        bag.setContentDescription(Tr.t("Быстрая панель и ярлыки"));
+        row.addView(bag);
+        panel.addView(row);
     }
 
     /** A slot of the game's quick bar for binding i: its two rows (1–10 above, 11–20 below) with their pictures. */

@@ -1287,6 +1287,7 @@ final class PadView extends View {
             cellRect(i, cell);
             boolean down = i == drawerCell;
             V v = drawPart(cv, l.rest, l.pressed, down ? 1f : 0f, cell.centerX(), cell.centerY(), dCell / 2f);
+            if (drawPicture(cv, e.binding(i), cell.centerX(), cell.centerY(), Math.min(cell.width(), cell.height()) * 0.72f)) continue;
             String t = PadBinding.label(e.binding(i));
             if (t.isEmpty()) continue;
             int fillc = mixColor(v.color, v.color2, 0.5f);
@@ -2006,6 +2007,30 @@ final class PadView extends View {
     private final Paint picPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     /**
+     * A binding's picture, side wide at (x, y): a quick bar slot's item (grey with none in the inventory), a shortcut
+     * (on its blue / red / green button, orange when a switch is on), a side menu button. False: it has none.
+     */
+    private boolean drawPicture(Canvas cv, String b, float x, float y, float side) {
+        int slot = PadBinding.quickBarSlot(b);
+        android.graphics.Bitmap pic = slot >= 0 ? c.a.qb.slotPicture(slot) : null;
+        if (PadBinding.isShortcut(b)) pic = c.a.qb.shortcutIcon(PadBinding.shortcutName(b));
+        if (PadBinding.isSide(b)) pic = c.a.qb.sideIcon(PadBinding.sideName(b));
+        if (pic == null) return false;
+        int colour = PadBinding.isShortcut(b) ? c.a.qb.shortcutColour(PadBinding.shortcutName(b)) : 0;
+        if (PadBinding.isShortcut(b) && c.a.qb.shortcutOn(PadBinding.shortcutName(b))) colour = 0xFFE8A13A;  // a switch on
+        RectF at = new RectF(x - side / 2, y - side / 2, x + side / 2, y + side / 2);
+        if (colour != 0) {
+            fill(colour);
+            cv.drawRoundRect(at, side * 0.12f, side * 0.12f, p);
+        }
+        boolean none = slot >= 0 && c.a.qb.slotNone(slot);
+        picPaint.setColorFilter(none ? QuickBarPanel.GREY_FILTER : null);
+        picPaint.setAlpha(none ? 110 : 255);
+        cv.drawBitmap(pic, null, at, picPaint);
+        return true;
+    }
+
+    /**
      * path = a ring's sector from angle a0 to a1 (degrees, 0 = right, clockwise) between radii in and out, its four
      * corners rounded by corner (0..1 of half its thickness, no more than its arcs allow): the sector stays a sector.
      */
@@ -2084,24 +2109,7 @@ final class PadView extends View {
                 cv.drawPath(path, p);
                 room = Math.min(out - in, (float) (ring * Math.toRadians(s[1]))) * 0.85f;
             }
-            int slot = PadBinding.quickBarSlot(e.binding(idx));
-            android.graphics.Bitmap pic = slot >= 0 ? c.a.qb.slotPicture(slot) : null;
-            if (PadBinding.isShortcut(e.binding(idx))) pic = c.a.qb.shortcutIcon(PadBinding.shortcutName(e.binding(idx)));
-            if (PadBinding.isSide(e.binding(idx))) pic = c.a.qb.sideIcon(PadBinding.sideName(e.binding(idx)));
-            if (pic != null) {  // a quick bar slot: its item's picture, grey with none in the inventory (as the game's bar)
-                float side = room * 0.8f;
-                int colour = PadBinding.isShortcut(e.binding(idx)) ? c.a.qb.shortcutColour(PadBinding.shortcutName(e.binding(idx))) : 0;
-                if (PadBinding.isShortcut(e.binding(idx)) && c.a.qb.shortcutOn(PadBinding.shortcutName(e.binding(idx))))
-                    colour = 0xFFE8A13A;  // a switch that is on: the game's orange
-                if (colour != 0) {  // a shortcut's blue / red / green button under its white picture, as the game's
-                    fill(colour);
-                    cv.drawRoundRect(new RectF(lx - side / 2, ly - side / 2, lx + side / 2, ly + side / 2), side * 0.12f, side * 0.12f, p);
-                }
-                picPaint.setColorFilter(c.a.qb.slotNone(slot) ? QuickBarPanel.GREY_FILTER : null);
-                picPaint.setAlpha(c.a.qb.slotNone(slot) ? 110 : 255);
-                cv.drawBitmap(pic, null, new RectF(lx - side / 2, ly - side / 2, lx + side / 2, ly + side / 2), picPaint);
-                continue;
-            }
+            if (drawPicture(cv, e.binding(idx), lx, ly, room * 0.8f)) continue;
             String t = PadBinding.label(e.binding(idx));
             if (t.isEmpty()) t = "—";  // an empty sector shows it is there
             fill(hov ? DARK : content());
