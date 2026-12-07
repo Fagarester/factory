@@ -34,4 +34,4 @@ column), имя — GL_RENDERER из своего 1×1 EGL-контекста о
 серая без предмета), нажатие = QuickBarPanel.pressSlot. tests/pads берёт org.json из work/test-libs (кэш Gradle его потерял). 0.327 проверено пользователем.
 0.328: радиальное меню — ярлыки игры SHORTCUT_<имя> (loader/shortcut.c: кнопки панели ярлыков из ShortcutButton::update до D2,
 имя прототипа, actuate() поведения в fn_game_poll; иконки — prototypes/shortcuts.lua → shortcut-toolbar/mip/*-x56.png),
-блок «Ярлыки» в окне 🎒.
+блок «Ярлыки» в окне 🎒. 0.329: цвета ярлыков по style в shortcuts.lua (blue/red/green) в окне и на секторе.

@@ -285,6 +285,14 @@ final class QuickBarPanel {
 
     // ---- the shortcuts' pictures: prototypes/shortcuts.lua of the game's mods names each one's icon file
     private java.util.Map<String, String> shortcutFiles;
+    private final java.util.Map<String, Integer> shortcutColours = new java.util.HashMap<>();
+
+    /** A shortcut's button colour as the game draws it (its style: blue, red, green; else 0, the plain grey). */
+    int shortcutColour(String shortcut) {
+        shortcutFiles();
+        Integer c = shortcutColours.get(shortcut);
+        return c != null ? c : 0;
+    }
 
     /** The shortcuts the game's files know (name → its icon, a path in the game's folder), in their order. */
     java.util.Map<String, String> shortcutFiles() {
@@ -294,6 +302,7 @@ final class QuickBarPanel {
         if (game == null) return shortcutFiles;
         java.util.regex.Pattern block = java.util.regex.Pattern.compile("type\\s*=\\s*\"shortcut\"");
         java.util.regex.Pattern name = java.util.regex.Pattern.compile("name\\s*=\\s*\"([^\"]+)\"");
+        java.util.regex.Pattern style = java.util.regex.Pattern.compile("\\bstyle\\s*=\\s*\"([a-z]+)\"");
         java.util.regex.Pattern icon = java.util.regex.Pattern.compile("\\bicon\\s*=\\s*\"__([a-z0-9-]+)__/([^\"]+)\"");
         for (String mod : new String[] {"base", "space-age", "quality", "elevated-rails", "core"}) {
             File f = new File(game, "data/" + mod + "/prototypes/shortcuts.lua");
@@ -310,8 +319,16 @@ final class QuickBarPanel {
             starts.add(text.length());
             for (int i = 0; i + 1 < starts.size(); i++) {  // each shortcut's part of the file: its name, its icon
                 String part = text.substring(starts.get(i), starts.get(i + 1));
-                java.util.regex.Matcher n = name.matcher(part), ic = icon.matcher(part);
-                if (n.find() && ic.find()) shortcutFiles.put(n.group(1), "data/" + ic.group(1) + "/" + ic.group(2));
+                java.util.regex.Matcher n = name.matcher(part), ic = icon.matcher(part), st = style.matcher(part);
+                if (n.find() && ic.find()) {
+                    shortcutFiles.put(n.group(1), "data/" + ic.group(1) + "/" + ic.group(2));
+                    if (st.find()) switch (st.group(1)) {  // the game's shortcut button colours
+                        case "blue": shortcutColours.put(n.group(1), 0xFF3B79B5); break;
+                        case "red": shortcutColours.put(n.group(1), 0xFFB53B3B); break;
+                        case "green": shortcutColours.put(n.group(1), 0xFF3B9A3B); break;
+                        default: break;
+                    }
+                }
             }
         }
         return shortcutFiles;

@@ -1935,6 +1935,14 @@ final class PadEditor extends FrameLayout {
             android.widget.FrameLayout slot = new android.widget.FrameLayout(a);
             TextView face = new TextView(a);
             PadLook.choice(a, face, cut.equals(currentCut));
+            int colour = a.qb.shortcutColour(cut);
+            if (colour != 0) {  // the game's blue / red / green shortcut button
+                android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+                g.setColor(colour);
+                g.setCornerRadius(a.dp(2f));
+                g.setStroke(a.dp(cut.equals(currentCut) ? 2 : 1), cut.equals(currentCut) ? 0xFFFFB55A : 0xFF1A1A1A);
+                face.setBackground(g);
+            }
             slot.addView(face, new android.widget.FrameLayout.LayoutParams(-1, -1));
             android.graphics.Bitmap icon = a.qb.shortcutIcon(cut);
             if (icon != null) {
