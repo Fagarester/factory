@@ -1124,7 +1124,7 @@ final class PadEditor extends FrameLayout {
                     if (keyChip instanceof TextView) {  // a long name ends in …: 🎒 stays seen at the right
                         TextView kc = (TextView) keyChip;
                         String bd = e.binding(i);
-                        if (PadBinding.isShortcut(bd) || PadBinding.isQuickBar(bd)) kc.setText(PadBinding.label(bd) + "  ▾");
+                        if (PadBinding.isShortcut(bd) || PadBinding.isQuickBar(bd) || PadBinding.isSide(bd)) kc.setText(PadBinding.label(bd) + "  ▾");
                         kc.setSingleLine(true);
                         kc.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     }
@@ -1972,6 +1972,48 @@ final class PadEditor extends FrameLayout {
         }
         if (row != null) for (int k = cuts.size() % 10; k > 0 && k < 10; k++)  // the last row's keys as wide as above
             row.addView(new View(a), new LinearLayout.LayoutParams(0, a.dp(40), 1f));
+        // the game's buttons by the minimap: production statistics, technology, factoriopedia… (clicked as by a mouse)
+        TextView sideHead = new TextView(a);
+        sideHead.setText(Tr.t("Кнопки у мини-карты"));
+        sideHead.setTextSize(13);
+        PadLook.heading(a, sideHead);
+        sideHead.setPadding(a.dp(4), a.dp(8), 0, a.dp(2));
+        box.addView(sideHead);
+        java.util.Map<String, String> live = a.qb.sideButtons();
+        java.util.List<String> sides = new java.util.ArrayList<>();
+        for (String[] sd : QuickBarPanel.SIDE) if (live.isEmpty() || live.containsKey(sd[0])) sides.add(sd[0]);
+        String currentSide = PadBinding.sideName(e.binding(i));
+        LinearLayout srow = null;
+        for (int k = 0; k < sides.size(); k++) {
+            if (k % 10 == 0) {
+                srow = new LinearLayout(a);
+                box.addView(srow);
+            }
+            final String sd = sides.get(k);
+            android.widget.FrameLayout slot = new android.widget.FrameLayout(a);
+            TextView face = new TextView(a);
+            PadLook.choice(a, face, sd.equals(currentSide));
+            slot.addView(face, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            android.graphics.Bitmap icon = a.qb.sideIcon(sd);
+            if (icon != null) {
+                android.widget.ImageView pic = new android.widget.ImageView(a);
+                pic.setImageBitmap(icon);
+                pic.setPadding(a.dp(5), a.dp(5), a.dp(5), a.dp(5));
+                slot.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            } else face.setText(sd);
+            slot.setContentDescription(sd);
+            slot.setOnClickListener(v -> {
+                w.dismiss();
+                e.bindings[i] = "SIDE_" + sd;
+                changed(e);
+                openPanel();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(40), 1f);
+            lp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
+            srow.addView(slot, lp);
+        }
+        if (srow != null) for (int k = sides.size() % 10; k > 0 && k < 10; k++)
+            srow.addView(new View(a), new LinearLayout.LayoutParams(0, a.dp(40), 1f));
         w.closeMark();
         w.content(box).show();
         w.width(560);

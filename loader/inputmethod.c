@@ -46,6 +46,7 @@ static void apply(int method) {
 __attribute__((visibility("default"))) void fn_game_poll(void) {
   fn_keywait_poll();  // a key being assigned (keywait.c)
   fn_shortcut_poll();  // the shortcut bar (shortcut.c)
+  fn_sidemenu_poll();  // the buttons by the minimap (sidemenu.c)
   int m = wanted;
   if (m < 0 || !global_var) return;
   wanted = -1;

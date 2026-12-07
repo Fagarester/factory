@@ -350,6 +350,103 @@ final class QuickBarPanel {
         return b;
     }
 
+    // ---- the game's buttons by the minimap (SideMenu), clicked as a mouse click on them does (loader/sidemenu.c):
+    //      known by their tooltip, the game's translation of gui-side-menu.<name>; pictures from side-menu-buttons.png
+
+    /** The side menu's buttons the app offers, with their row on side-menu-buttons.png (utility-sprites.lua). */
+    static final String[][] SIDE = {
+        {"production-statistics", "1"}, {"technology", "11"}, {"factoriopedia", "10"}, {"blueprint-library", "0"},
+        {"trains", "4"}, {"logistic-networks", "9"}, {"space-platforms", "8"}, {"achievements", "5"}, {"bonuses", "2"},
+        {"map", "7"}, {"players", "12"}, {"alerts-config", "13"}, {"tips-and-tricks", "3"}, {"master-mute", "15"}};
+    private java.util.Map<String, String> sideTexts;  // a tooltip's start → the button's name
+
+    /** The game's language's (and English) gui-side-menu texts, each cut before its key hint. */
+    private java.util.Map<String, String> sideTexts() {
+        if (sideTexts != null) return sideTexts;
+        sideTexts = new java.util.LinkedHashMap<>();
+        File game = a.gameDir();
+        if (game == null) return sideTexts;
+        String locale = "en";
+        try {
+            for (String l : java.nio.file.Files.readAllLines(new File(Dirs.work(), "config/config.ini").toPath()))
+                if (l.startsWith("locale=")) locale = l.substring(7).trim();
+        } catch (Exception e) {
+            // English
+        }
+        for (String loc : locale.equals("en") ? new String[] {"en"} : new String[] {locale, "en"}) {
+            File f = new File(game, "data/core/locale/" + loc + "/core.cfg");
+            if (!f.isFile()) continue;
+            try {
+                boolean in = false;
+                for (String l : java.nio.file.Files.readAllLines(f.toPath())) {
+                    if (l.startsWith("[")) {
+                        in = l.trim().equals("[gui-side-menu]");
+                        continue;
+                    }
+                    int eq = l.indexOf('=');
+                    if (!in || eq < 0) continue;
+                    String key = l.substring(0, eq).trim().replace("-locked", "");
+                    if (key.startsWith("master-mute")) key = "master-mute";
+                    String text = l.substring(eq + 1);
+                    for (String cut : new String[] {"(", "\\n", "__"}) {
+                        int c = text.indexOf(cut);
+                        if (c > 0) text = text.substring(0, c);
+                    }
+                    text = text.trim();
+                    if (!text.isEmpty() && !sideTexts.containsKey(text)) sideTexts.put(text, key);
+                }
+            } catch (Exception e) {
+                // not this language
+            }
+        }
+        return sideTexts;
+    }
+
+    /** The side menu's buttons alive now: name → tooltip (to click it by). */
+    java.util.Map<String, String> sideButtons() {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        String[] tips = null;
+        try {
+            tips = GameActivity.nativeSideButtons();
+        } catch (UnsatisfiedLinkError e) {
+            // an older libfnative
+        }
+        if (tips == null) return out;
+        for (String tip : tips) {
+            if (tip == null) continue;
+            String best = null;
+            for (java.util.Map.Entry<String, String> t : sideTexts().entrySet())
+                if (tip.startsWith(t.getKey()) && (best == null || t.getKey().length() > best.length())) best = t.getKey();
+            if (best != null) out.putIfAbsent(sideTexts.get(best), tip);
+        }
+        return out;
+    }
+
+    /** A side menu button clicked in the game (false: it is not there now). */
+    boolean pressSide(String name) {
+        String tip = sideButtons().get(name);
+        if (tip == null) return false;
+        GameActivity.nativeSideButton(tip);
+        return true;
+    }
+
+    /** A side menu button's picture (its row of side-menu-buttons.png, 64 px). */
+    android.graphics.Bitmap sideIcon(String name) {
+        String key = "side:" + name;
+        if (qbIconCache.containsKey(key)) return qbIconCache.get(key);
+        android.graphics.Bitmap b = null;
+        File game = a.gameDir();
+        for (String[] s : SIDE)
+            if (s[0].equals(name) && game != null) {
+                android.graphics.Bitmap sheet = android.graphics.BitmapFactory.decodeFile(
+                        new File(game, "data/core/graphics/side-menu-buttons.png").getPath());
+                int y = Integer.parseInt(s[1]) * 64;
+                if (sheet != null && sheet.getHeight() >= y + 64) b = android.graphics.Bitmap.createBitmap(sheet, 0, y, 64, 64);
+            }
+        qbIconCache.put(key, b);
+        return b;
+    }
+
     /** The shortcuts to offer: those on the game's bar now, else all the game's files know. */
     java.util.List<String> shortcuts() {
         String[] live = null;

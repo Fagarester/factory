@@ -211,6 +211,9 @@ public class PadTest {
         check(PadBinding.known("SHORTCUT_toggle-alt-mode") && !PadBinding.isShortcut("SHORTCUT_")
                 && PadBinding.shortcutName("SHORTCUT_copy").equals("copy") && trip(rq).bindings[2].equals("SHORTCUT_give-blueprint"),
                 "shortcut bindings: known, named, round trip");
+        rq.bindings[0] = "SIDE_production-statistics";
+        check(PadBinding.known("SIDE_technology") && !PadBinding.isSide("SIDE_") && trip(rq).bindings[0].equals("SIDE_production-statistics"),
+                "side menu bindings: known, round trip");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }
