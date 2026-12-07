@@ -422,11 +422,27 @@ final class QuickBarPanel {
         return out;
     }
 
-    /** A side menu button clicked in the game (false: it is not there now). */
+    /**
+     * A side menu button clicked in the game as a finger does: the loader says where the button that is seen is (game
+     * pixels, answered at the game's next event poll), the app clicks there (false: it is not there now).
+     */
     boolean pressSide(String name) {
         String tip = sideButtons().get(name);
         if (tip == null) return false;
         GameActivity.nativeSideButton(tip);
+        int[] at = new int[2];
+        android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        Runnable[] ask = {null};
+        int[] tries = {0};
+        ask[0] = () -> {
+            int r = GameActivity.nativeSideClickPoint(at);
+            if (r == 1) {
+                SDLActivity.onNativeMouse(0, android.view.MotionEvent.ACTION_MOVE, at[0], at[1], false);
+                SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY, android.view.MotionEvent.ACTION_DOWN, at[0], at[1], false);
+                SDLActivity.onNativeMouse(0, android.view.MotionEvent.ACTION_UP, at[0], at[1], false);
+            } else if (r == 0 && ++tries[0] < 10) h.postDelayed(ask[0], 30);
+        };
+        h.postDelayed(ask[0], 30);
         return true;
     }
 

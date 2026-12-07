@@ -228,6 +228,8 @@ public class GameActivity extends SDLActivity {
     static native String[] nativeSideButtons();
     /** The icon button with that tooltip clicked (at the game's next event poll). */
     static native void nativeSideButton(String tooltip);
+    /** Where the button asked for is (game pixels): 1 in out, -1 not seen, 0 not answered yet. */
+    static native int nativeSideClickPoint(int[] out);
     /** A blueprint's (book's) own icons in the visible quick bar slots: 4 per slot, "type/name" ("" none), or null. */
     static native String[] nativeQuickBarIcons();
     /** 1 in a game, 0 in the menus, -1 unknown (libfnative, GameView hooks). */

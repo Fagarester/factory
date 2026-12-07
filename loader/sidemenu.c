@@ -1,6 +1,6 @@
 // The game's buttons by the minimap (SideMenu: production statistics, technology, factoriopedia, trains…) for the
-// app: their tooltips (the app knows each from the game's locale, gui-side-menu.<name>) and a click on one, as a
-// mouse click on it does. The buttons are IconButtons (vtable checked) whose tooltip is set by
+// app: their tooltips (the app knows each from the game's locale, gui-side-menu.<name>) and where one is on the
+// screen, for the app to click there as a finger does. The buttons are IconButtons (vtable checked) whose tooltip is set by
 // agui::Widget::setToolTip(string&&) — kept from then until agui::Widget's destructor, so never a button gone. A
 // click: agui::Widget::dispatchClick with a left click (it and agui::Button::mouseClick read only the event's button,
 // +0xc: 1 left, 2 right). All of it in the game's thread (the hooks, fn_game_poll).
@@ -13,12 +13,16 @@
 #define MAX 256
 
 static uintptr_t vt_icon[3];  // IconButton's, TipIconButton's, IconButtonWithNumber's vptrs
-static void (*dispatch_click)(uint64_t widget, const void *event);
 static uint64_t widgets[MAX];      // IconButtons with a tooltip, alive (the game's thread)
 static char tips[MAX][128];        // their tooltips (UTF-8, cut at 127 bytes)
 static char wanted[128];           // a tooltip the app asked to click
 static volatile int wanted_set;
 static int ready;
+typedef struct {
+  uint64_t at, size;  // x | y << 32, width | height << 32 (agui::Rectangle in x0, x1)
+} rect_t;
+static rect_t (*absolute_rect)(uint64_t widget);
+static volatile int click_x, click_y, click_ready;
 
 // Keeps widget w with the tooltip in str (a std::string); icon: it is surely an icon button (its constructor).
 static void keep(uint64_t self, uint64_t str, int icon) {
@@ -87,8 +91,8 @@ void fn_sidemenu_init(fn_image *img) {
     uintptr_t vt = fn_find_symbol(img, vts[k]);
     vt_icon[k] = vt ? vt + 16 : 0;
   }
-  dispatch_click = (void (*)(uint64_t, const void *))fn_find_symbol(img, "_ZN4agui6Widget13dispatchClickERKNS_10MouseEventE");
-  if (!vt_icon[0] || !dispatch_click) return;
+  absolute_rect = (rect_t (*)(uint64_t))fn_find_symbol(img, "_ZNK4agui6Widget20getAbsoluteRectangleEv");
+  if (!vt_icon[0] || !absolute_rect) return;
   static const char *const tips_set[] = {
       "_ZN4agui6Widget10setToolTipEONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
       "_ZN4agui6Widget10setToolTipERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
@@ -114,26 +118,35 @@ void fn_sidemenu_init(fn_image *img) {
   fn_log("side menu: ready");
 }
 
-// From fn_game_poll (the game's thread): a button the app asked for is clicked.
+// A widget is seen: its flags (+0x88, as agui::Widget::setVisible reads them: bit 2 on, bit 17 off) and every
+// parent's (+0x50) say so.
+static int seen(uint64_t w) {
+  for (int depth = 0; w && depth < 64; depth++) {
+    uint32_t f = *(volatile uint32_t *)(uintptr_t)(UNTAG(w) + 0x88);
+    if ((f & 0x20004u) != 4) return 0;
+    w = *(uint64_t *)(uintptr_t)(UNTAG(w) + 0x50);
+  }
+  return 1;
+}
+
+
+// From fn_game_poll (the game's thread): where the button the app asked for is — the one seen of those with that
+// tooltip (the side menu's; not the hidden copies of the controller quick panel). The app clicks there as a finger
+// does (agui's own dispatch of a made-up click did not open anything, 0.333–0.334).
 void fn_sidemenu_poll(void) {
   if (!ready || !wanted_set) return;
   wanted_set = 0;
-  // every button with that tooltip (the side menu's, and the hidden copies of the game's controller quick panel):
-  // dispatchClick itself lets through only the ones that take clicks now (its first checks)
-  uint64_t hit[MAX];
-  int n = 0;
-  for (int i = 0; i < MAX; i++)
-    if (widgets[i] && !strcmp(tips[i], wanted)) hit[n++] = widgets[i];
-  for (int k = 0; k < n; k++) {
-    int alive = 0;  // a click before may have rebuilt the GUI: only a button still kept (not destroyed since)
-    for (int i = 0; i < MAX && !alive; i++)
-      if (widgets[i] == hit[k]) alive = 1;
-    if (!alive) continue;
-    uint8_t event[64];  // an agui::MouseEvent: only its button is read (+0xc, 1 = left)
-    memset(event, 0, sizeof event);
-    event[0xc] = 1;
-    dispatch_click(hit[k], event);
+  for (int i = 0; i < MAX; i++) {
+    if (!widgets[i] || strcmp(tips[i], wanted) || !seen(widgets[i])) continue;
+    rect_t r = absolute_rect(widgets[i]);
+    int x = (int)(uint32_t)r.at, y = (int)(uint32_t)(r.at >> 32), w = (int)(uint32_t)r.size, h = (int)(uint32_t)(r.size >> 32);
+    if (w <= 0 || h <= 0 || x < 0 || y < 0) continue;
+    click_x = x + w / 2;
+    click_y = y + h / 2;
+    click_ready = 1;
+    return;
   }
+  click_ready = -1;  // not seen now: no click (it would land in the world)
 }
 
 #ifdef __ANDROID__
@@ -164,7 +177,20 @@ __attribute__((visibility("default"))) jobjectArray Java_com_factorynative_GameA
   return out;
 }
 
-// GameActivity.nativeSideButton(tooltip): that button clicked (at the game's next event poll).
+// GameActivity.nativeSideClickPoint(int[2]): 1 the point to click (game pixels) is in out, -1 the button is not seen,
+// 0 not answered yet. Read once.
+__attribute__((visibility("default"))) jint Java_com_factorynative_GameActivity_nativeSideClickPoint(JNIEnv *env, jclass cls, jintArray out) {
+  (void)cls;
+  int r = click_ready;
+  if (r == 1 && (*env)->GetArrayLength(env, out) >= 2) {
+    jint v[2] = {click_x, click_y};
+    (*env)->SetIntArrayRegion(env, out, 0, 2, v);
+  }
+  click_ready = 0;
+  return r;
+}
+
+// GameActivity.nativeSideButton(tooltip): where that button is, asked (answered at the game's next event poll).
 __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSideButton(JNIEnv *env, jclass cls, jstring tip) {
   (void)cls;
   const char *s = (*env)->GetStringUTFChars(env, tip, NULL);
@@ -172,6 +198,7 @@ __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_
   size_t len = strlen(s);
   if (len < sizeof wanted) {
     memcpy(wanted, s, len + 1);
+    click_ready = 0;
     wanted_set = 1;
   }
   (*env)->ReleaseStringUTFChars(env, tip, s);
