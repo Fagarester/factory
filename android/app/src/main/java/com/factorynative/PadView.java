@@ -2015,15 +2015,18 @@ final class PadView extends View {
         android.graphics.Bitmap pic = slot >= 0 ? c.a.qb.slotPicture(slot) : null;
         if (PadBinding.isShortcut(b)) pic = c.a.qb.shortcutIcon(PadBinding.shortcutName(b));
         if (PadBinding.isSide(b)) pic = c.a.qb.sideIcon(PadBinding.sideName(b));
+        boolean ownIcon = false;
         if (icon != 0) {  // the button's own icon over the slot's / shortcut's picture
             android.graphics.Bitmap own = c.icons.get(icon);
             if (own != null) {
                 pic = own;
                 slot = -1;  // not greyed: it is not the slot's item
+                ownIcon = true;
             }
         }
         if (pic == null) return false;
-        int colour = PadBinding.isShortcut(b) ? c.a.qb.shortcutColour(PadBinding.shortcutName(b)) : 0;
+        // the shortcut's blue / red / green button only under its own picture; a switch that is on stays orange
+        int colour = PadBinding.isShortcut(b) && !ownIcon ? c.a.qb.shortcutColour(PadBinding.shortcutName(b)) : 0;
         if (PadBinding.isShortcut(b) && c.a.qb.shortcutOn(PadBinding.shortcutName(b))) colour = 0xFFE8A13A;  // a switch on
         RectF at = new RectF(x - side / 2, y - side / 2, x + side / 2, y + side / 2);
         if (colour != 0) {
