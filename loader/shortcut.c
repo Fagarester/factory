@@ -17,6 +17,8 @@ static unsigned behavior_off, proto_off, actuate_slot;  // 0: not known
 static uint64_t buttons[MAX];        // the bar's buttons alive (the game's thread only)
 static char names[MAX][64];          // their shortcuts' names, for the app (copied in poll)
 static volatile int name_count;
+static volatile int states[MAX];     // per name: bit 0 a switch (toggleable), bit 1 on (toggled)
+static unsigned toggleable_slot, toggled_slot;  // ShortcutBehavior's virtuals (found in its vtable); 0: not known
 static char wanted[64];              // a shortcut the app asked to use
 static volatile int wanted_set;
 
@@ -71,6 +73,13 @@ void fn_shortcut_init(fn_image *img) {
         break;
       }
   }
+  // isToggleable / isToggled: their slots, the places of the functions in ShortcutBehavior's vtable
+  const uint64_t *vt = (const uint64_t *)fn_find_symbol(img, "_ZTV16ShortcutBehavior");
+  uintptr_t fa = fn_find_symbol(img, "_ZNK16ShortcutBehavior12isToggleableEv"), fb = fn_find_symbol(img, "_ZNK16ShortcutBehavior9isToggledEv");
+  for (int k = 2; vt && k < 120; k++) {  // past offset-to-top and the type info
+    if (fa && vt[k] == fa) toggleable_slot = (k - 2) * 8;
+    if (fb && vt[k] == fb) toggled_slot = (k - 2) * 8;
+  }
   if (!behavior_off || !proto_off || !actuate_slot ||
       fn_hook_call(img, "_ZN14ShortcutButton6updateEv", (void (*)(void))button_seen) != 0 ||
       fn_hook_call(img, "_ZN14ShortcutButtonD2Ev", (void (*)(void))button_gone) != 0) {
@@ -96,7 +105,20 @@ void fn_shortcut_poll(void) {
     int dup = 0;
     for (int k = 0; k < n; k++)
       if (!strcmp(names[k], nm)) dup = 1;
-    if (!dup && n < MAX) memcpy(names[n++], nm, 64);
+    if (!dup && n < MAX) {
+      int st = 0;
+      if (toggleable_slot && toggled_slot) {  // a switch, and whether it is on (as the button draws it)
+        uint64_t vt = UNTAG(*(uint64_t *)(uintptr_t)UNTAG(beh));
+        int (*q)(uint64_t) = (int (*)(uint64_t)) * (uint64_t *)(uintptr_t)(vt + toggleable_slot);
+        if (q(beh) & 1) {
+          st = 1;
+          q = (int (*)(uint64_t)) * (uint64_t *)(uintptr_t)(vt + toggled_slot);
+          if (q(beh) & 1) st |= 2;
+        }
+      }
+      states[n] = st;
+      memcpy(names[n++], nm, 64);
+    }
     if (use && !strcmp(nm, wanted)) {
       use = 0;
       wanted_set = 0;
@@ -123,6 +145,18 @@ __attribute__((visibility("default"))) jobjectArray Java_com_factorynative_GameA
     (*env)->SetObjectArrayElement(env, out, i, s);
     (*env)->DeleteLocalRef(env, s);
   }
+  return out;
+}
+
+// GameActivity.nativeShortcutStates(): per name of nativeShortcuts, bit 0 a switch, bit 1 on.
+__attribute__((visibility("default"))) jintArray Java_com_factorynative_GameActivity_nativeShortcutStates(JNIEnv *env, jclass cls) {
+  (void)cls;
+  int n = name_count;
+  if (!behavior_off || n <= 0) return NULL;
+  jint v[MAX];
+  for (int i = 0; i < n; i++) v[i] = states[i];
+  jintArray out = (*env)->NewIntArray(env, n);
+  (*env)->SetIntArrayRegion(env, out, 0, n, v);
   return out;
 }
 

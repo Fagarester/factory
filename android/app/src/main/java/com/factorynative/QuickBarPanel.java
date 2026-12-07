@@ -447,6 +447,28 @@ final class QuickBarPanel {
         return b;
     }
 
+    private final java.util.Map<String, Integer> shortcutStates = new java.util.HashMap<>();
+    private long shortcutStatesAt;
+
+    /** A switch shortcut (exoskeleton, personal roboport, alt mode…) is on now (asked at most 3 times a second). */
+    boolean shortcutOn(String name) {
+        long t = android.os.SystemClock.uptimeMillis();
+        if (t - shortcutStatesAt > 300) {
+            shortcutStatesAt = t;
+            shortcutStates.clear();
+            try {
+                String[] names = GameActivity.nativeShortcuts();
+                int[] st = GameActivity.nativeShortcutStates();
+                if (names != null && st != null)
+                    for (int i = 0; i < Math.min(names.length, st.length); i++) shortcutStates.put(names[i], st[i]);
+            } catch (UnsatisfiedLinkError e) {
+                // an older libfnative
+            }
+        }
+        Integer s = shortcutStates.get(name);
+        return s != null && (s & 2) != 0;
+    }
+
     /** The shortcuts to offer: those on the game's bar now, else all the game's files know. */
     java.util.List<String> shortcuts() {
         String[] live = null;

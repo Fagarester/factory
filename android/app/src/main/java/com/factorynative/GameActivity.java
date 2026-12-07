@@ -222,6 +222,8 @@ public class GameActivity extends SDLActivity {
     static native String[] nativeShortcuts();
     /** A shortcut of the game's bar used, as a click on its button (at the game's next event poll). */
     static native void nativeShortcut(String name);
+    /** Per name of nativeShortcuts: bit 0 a switch, bit 1 on; or null. */
+    static native int[] nativeShortcutStates();
     /** The tooltips of the game's icon buttons alive (the side menu's among them), or null. */
     static native String[] nativeSideButtons();
     /** The icon button with that tooltip clicked (at the game's next event poll). */

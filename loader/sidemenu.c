@@ -12,7 +12,7 @@
 #define UNTAG(v) ((uint64_t)(v) & 0x00ffffffffffffffull)
 #define MAX 96
 
-static uintptr_t vt_icon;  // IconButton's vptr
+static uintptr_t vt_icon[3];  // IconButton's, TipIconButton's, IconButtonWithNumber's vptrs
 static void (*dispatch_click)(uint64_t widget, const void *event);
 static uint64_t widgets[MAX];      // IconButtons with a tooltip, alive (the game's thread)
 static char tips[MAX][128];        // their tooltips (UTF-8, cut at 127 bytes)
@@ -20,9 +20,19 @@ static char wanted[128];           // a tooltip the app asked to click
 static volatile int wanted_set;
 static int ready;
 
-static void tooltip_set(uint64_t self, uint64_t str) {
+// Keeps widget w with the tooltip in str (a std::string); icon: it is surely an icon button (its constructor).
+static void keep(uint64_t self, uint64_t str, int icon) {
   uint64_t w = UNTAG(self);
-  if (!w || UNTAG(*(uint64_t *)(uintptr_t)w) != vt_icon || !str) return;
+  if (!w || !str) return;
+  int known = icon;
+  for (int i = 0; i < MAX && !known; i++)
+    if (widgets[i] == w) known = 1;
+  if (!known) {
+    uint64_t vp = UNTAG(*(uint64_t *)(uintptr_t)w);
+    for (int k = 0; k < 3; k++)
+      if (vt_icon[k] && vp == vt_icon[k]) known = 1;
+  }
+  if (!known) return;
   const char *p = *(const char **)(uintptr_t)UNTAG(str);
   uint64_t len = *(const uint64_t *)(uintptr_t)(UNTAG(str) + 8);
   if (!p || len == 0) return;
@@ -44,6 +54,24 @@ static void tooltip_set(uint64_t self, uint64_t str) {
   widgets[at] = w;
 }
 
+// agui::Widget::setToolTip(…) (every overload: the text in x1)
+static void tooltip_set(uint64_t self, uint64_t str) {
+  keep(self, str, 0);
+}
+
+// IconButton's constructors with a tooltip: x2 (Sprite const&, string&&, …) or x4 (Sprite, Sprite, style, string const&)
+static void made_x2(uint64_t self, uint64_t sprite, uint64_t str) {
+  (void)sprite;
+  keep(self, str, 1);
+}
+
+static void made_x4(uint64_t self, uint64_t s1, uint64_t s2, uint64_t style, uint64_t str) {
+  (void)s1;
+  (void)s2;
+  (void)style;
+  keep(self, str, 1);
+}
+
 static void widget_gone(uint64_t self) {
   uint64_t w = UNTAG(self);
   for (int i = 0; i < MAX; i++)
@@ -54,13 +82,31 @@ static void widget_gone(uint64_t self) {
 }
 
 void fn_sidemenu_init(fn_image *img) {
-  uintptr_t vt = fn_find_symbol(img, "_ZTV10IconButton");
+  static const char *const vts[3] = {"_ZTV10IconButton", "_ZTV13TipIconButton", "_ZTV20IconButtonWithNumber"};
+  for (int k = 0; k < 3; k++) {
+    uintptr_t vt = fn_find_symbol(img, vts[k]);
+    vt_icon[k] = vt ? vt + 16 : 0;
+  }
   dispatch_click = (void (*)(uint64_t, const void *))fn_find_symbol(img, "_ZN4agui6Widget13dispatchClickERKNS_10MouseEventE");
-  if (!vt || !dispatch_click) return;
-  vt_icon = vt + 16;
-  if (fn_hook_call(img, "_ZN4agui6Widget10setToolTipEONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
-                   (void (*)(void))tooltip_set) != 0 ||
-      fn_hook_call(img, "_ZN4agui6WidgetD2Ev", (void (*)(void))widget_gone) != 0) {
+  if (!vt_icon[0] || !dispatch_click) return;
+  static const char *const tips_set[] = {
+      "_ZN4agui6Widget10setToolTipEONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
+      "_ZN4agui6Widget10setToolTipERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
+      "_ZN4agui6Widget10setToolTipERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEES8_",
+      "_ZN4agui6Widget22setToolTipWithInfoIconEONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
+      "_ZN4agui6Widget22setToolTipWithInfoIconERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE"};
+  static const char *const made2[] = {
+      "_ZN10IconButtonC2ERK6SpriteONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEPKN4agui11ButtonStyleEPNSA_17GenericTargetableESt8functionIFvRKNSA_10MouseEventEEE",
+      "_ZN10IconButtonC2ERK6SpriteONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEPKN4agui11ButtonStyleEPNSA_17GenericTargetableESt8functionIFvvEE",
+      "_ZN10IconButtonC2ERK6SpriteONSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEEPN4agui17GenericTargetableESt8functionIFvvEE"};
+  int hooked = 0;
+  for (size_t k = 0; k < sizeof tips_set / sizeof *tips_set; k++)
+    hooked += fn_hook_call(img, tips_set[k], (void (*)(void))tooltip_set) == 0;
+  for (size_t k = 0; k < sizeof made2 / sizeof *made2; k++)
+    hooked += fn_hook_call(img, made2[k], (void (*)(void))made_x2) == 0;
+  hooked += fn_hook_call(img, "_ZN10IconButtonC2ERK6SpriteS2_PKN4agui11ButtonStyleERKNSt7__cxx1112basic_stringIcSt11char_traitsIcESaIcEEE",
+                         (void (*)(void))made_x4) == 0;
+  if (!hooked || fn_hook_call(img, "_ZN4agui6WidgetD2Ev", (void (*)(void))widget_gone) != 0) {
     fn_log("side menu: not known in this game version");
     return;
   }

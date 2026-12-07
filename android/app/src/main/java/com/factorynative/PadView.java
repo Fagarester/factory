@@ -2039,6 +2039,8 @@ final class PadView extends View {
             if (pic != null) {  // a quick bar slot: its item's picture, grey with none in the inventory (as the game's bar)
                 float side = room * 0.8f;
                 int colour = PadBinding.isShortcut(e.binding(idx)) ? c.a.qb.shortcutColour(PadBinding.shortcutName(e.binding(idx))) : 0;
+                if (PadBinding.isShortcut(e.binding(idx)) && c.a.qb.shortcutOn(PadBinding.shortcutName(e.binding(idx))))
+                    colour = 0xFFE8A13A;  // a switch that is on: the game's orange
                 if (colour != 0) {  // a shortcut's blue / red / green button under its white picture, as the game's
                     fill(colour);
                     cv.drawRoundRect(new RectF(lx - side / 2, ly - side / 2, lx + side / 2, ly + side / 2), side * 0.12f, side * 0.12f, p);

@@ -37,4 +37,7 @@ column), имя — GL_RENDERER из своего 1×1 EGL-контекста о
 блок «Ярлыки» в окне 🎒. 0.329: цвета ярлыков по style в shortcuts.lua (blue/red/green) в окне и на секторе. 0.331: иконки ярлыков — только
 квадрат 56×56 (файл 84×56 с мипами). 0.332: кнопки у мини-карты SIDE_<имя> — loader/sidemenu.c (IconButton с подсказкой
 из setToolTip до agui::Widget D2; щелчок dispatchClick, событие +0xc=1), опознание по переводу gui-side-menu.* языка игры
-(config.ini locale), иконки side-menu-buttons.png (строка×64); третья группа в окне 🎒. Не проверено на телефоне.
+(config.ini locale), иконки side-menu-buttons.png (строка×64); третья группа в окне 🎒. 0.332 на телефоне: не срабатывали
+(подсказка ставится в конструкторе IconButton, не setToolTip). 0.333: ловятся конструкторы IconButton с подсказкой и все
+setToolTip, семейство IconButton/TipIconButton/IconButtonWithNumber; в окне 🎒 число найденных. Ярлыки-переключатели
+подсвечиваются оранжевым (ShortcutBehavior::isToggleable/isToggled, слоты из vtable).

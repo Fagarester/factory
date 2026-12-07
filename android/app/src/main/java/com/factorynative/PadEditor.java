@@ -1980,6 +1980,7 @@ final class PadEditor extends FrameLayout {
         sideHead.setPadding(a.dp(4), a.dp(8), 0, a.dp(2));
         box.addView(sideHead);
         java.util.Map<String, String> live = a.qb.sideButtons();
+        sideHead.setText(Tr.t("Кнопки у мини-карты") + (live.isEmpty() ? Tr.t(" — в игре не найдены") : " — " + Tr.t("в игре") + ": " + live.size()));
         java.util.List<String> sides = new java.util.ArrayList<>();
         for (String[] sd : QuickBarPanel.SIDE) if (live.isEmpty() || live.containsKey(sd[0])) sides.add(sd[0]);
         String currentSide = PadBinding.sideName(e.binding(i));
