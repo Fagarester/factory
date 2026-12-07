@@ -1121,7 +1121,15 @@ final class PadEditor extends FrameLayout {
                     panel.removeView(keyChip);
                     LinearLayout row = new LinearLayout(a);
                     row.setGravity(Gravity.CENTER_VERTICAL);
-                    row.addView(keyChip);
+                    if (keyChip instanceof TextView) {  // a long name ends in …: 🎒 stays seen at the right
+                        TextView kc = (TextView) keyChip;
+                        String bd = e.binding(i);
+                        if (PadBinding.isShortcut(bd) || PadBinding.isQuickBar(bd)) kc.setText(PadBinding.label(bd) + "  ▾");
+                        kc.setSingleLine(true);
+                        kc.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    }
+                    LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                    row.addView(keyChip, kl);
                     final int k = i;
                     TextView bag = chip("🎒", () -> pickSlot(e, k));
                     bag.setContentDescription(Tr.t("Слот быстрой панели"));
