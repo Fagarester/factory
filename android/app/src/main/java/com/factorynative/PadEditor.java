@@ -1766,14 +1766,7 @@ final class PadEditor extends FrameLayout {
             selected.invalidate();
             openPanel();
         }));
-        note(Tr.t("Кнопку меню можно двигать пальцем прямо на экране."));
-        hotkeys(f);
-        faceLabel(f);
-        textColour(f);
-        slider(Tr.t("Размер кнопки"), 10, 80, Math.round(n.size * 10), v -> {
-            n.size = v / 10f;
-            changed(e);
-        });
+        // its own buttons and its removal first, at the top (the user's choice, 2026-12-07)
         nodeList(e, n, n.children);
         panel.addView(chip(Tr.t("Удалить кнопку"), () -> {
             (n.parent == null ? e.nodes : n.parent.children).remove(n);
@@ -1782,6 +1775,14 @@ final class PadEditor extends FrameLayout {
             changed(e);
             openPanel();
         }));
+        note(Tr.t("Кнопку меню можно двигать пальцем прямо на экране."));
+        hotkeys(f);
+        faceLabel(f);
+        textColour(f);
+        slider(Tr.t("Размер кнопки"), 10, 80, Math.round(n.size * 10), v -> {
+            n.size = v / 10f;
+            changed(e);
+        });
     }
 
     private String sideName(String v) {
@@ -1867,7 +1868,7 @@ final class PadEditor extends FrameLayout {
             row.addView(name, nl);
             box.addView(row);
         }
-        if (keys.size() < 4) box.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), null, v -> {
+        if (keys.size() < 4) box.addView(chip(keys.isEmpty() ? "＋ " + Tr.t("Добавить клавишу") : "＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), null, v -> {
             keys.add(v);
             setHotkeys(e, keys);
         })));
@@ -1938,7 +1939,7 @@ final class PadEditor extends FrameLayout {
         }
         LinearLayout tools = new LinearLayout(a);
         tools.setGravity(Gravity.CENTER_VERTICAL);
-        if (keys.size() < 4) tools.addView(chip("＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(title, null, v -> {
+        if (keys.size() < 4) tools.addView(chip(keys.isEmpty() ? "＋ " + Tr.t("Добавить клавишу") : "＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(title, null, v -> {
             keys.add(v);
             e.setItemKeys(i, keys);
             changed(e);
