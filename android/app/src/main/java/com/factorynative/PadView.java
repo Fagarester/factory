@@ -2005,6 +2005,38 @@ final class PadView extends View {
 
     private final Paint picPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
+    /**
+     * path = a ring's sector from angle a0 to a1 (degrees, 0 = right, clockwise) between radii in and out, its four
+     * corners rounded by corner (0..1 of half its thickness, no more than its arcs allow): the sector stays a sector.
+     */
+    private void roundedSector(float cx, float cy, float in, float out, float a0, float a1, float corner) {
+        path.reset();
+        float rc = Math.max(0, Math.min(1, corner)) * (out - in) / 2f;
+        float sweepRad = (float) Math.toRadians(a1 - a0);
+        rc = Math.min(rc, Math.min(out * sweepRad / 2f, in * sweepRad / 2f));
+        double r0 = Math.toRadians(a0), r1 = Math.toRadians(a1);
+        float dOut = (float) Math.toDegrees(rc / out), dIn = in > 0 ? (float) Math.toDegrees(rc / in) : 0;
+        RectF ro = new RectF(cx - out, cy - out, cx + out, cy + out), ri = new RectF(cx - in, cy - in, cx + in, cy + in);
+        path.moveTo(px(cx, r0, in + rc), py(cy, r0, in + rc));
+        path.lineTo(px(cx, r0, out - rc), py(cy, r0, out - rc));
+        path.quadTo(px(cx, r0, out), py(cy, r0, out), px(cx, Math.toRadians(a0 + dOut), out), py(cy, Math.toRadians(a0 + dOut), out));
+        path.arcTo(ro, a0 + dOut, Math.max(0, (a1 - dOut) - (a0 + dOut)));
+        path.quadTo(px(cx, r1, out), py(cy, r1, out), px(cx, r1, out - rc), py(cy, r1, out - rc));
+        path.lineTo(px(cx, r1, in + rc), py(cy, r1, in + rc));
+        path.quadTo(px(cx, r1, in), py(cy, r1, in), px(cx, Math.toRadians(a1 - dIn), in), py(cy, Math.toRadians(a1 - dIn), in));
+        path.arcTo(ri, a1 - dIn, -Math.max(0, (a1 - dIn) - (a0 + dIn)));
+        path.quadTo(px(cx, r0, in), py(cy, r0, in), px(cx, r0, in + rc), py(cy, r0, in + rc));
+        path.close();
+    }
+
+    private static float px(float cx, double rad, float r) {
+        return cx + (float) Math.cos(rad) * r;
+    }
+
+    private static float py(float cy, double rad, float r) {
+        return cy + (float) Math.sin(rad) * r;
+    }
+
     private void drawRadial(Canvas cv, float sw) {
         float cx = getWidth() / 2f, cy = getHeight() / 2f, in = innerR(), out = outerR();
         boolean bubbles = e.radialStyle.equals("BUBBLES");
@@ -2013,7 +2045,20 @@ final class PadView extends View {
             boolean hov = idx == hover;
             float mid = (float) Math.toRadians(s[0] + s[1] / 2 - 90), ring = (in + out) / 2f;
             float lx = cx + (float) Math.cos(mid) * ring, ly = cy + (float) Math.sin(mid) * ring, room;
-            if (e.sectorLook != null) {  // "Слои: кнопки": every button of the ring in that one look, pressed when under the finger
+            if (e.sectorLook != null && !bubbles) {  // "Слои: кнопки" with "Сектора": the arcs as before, their corners rounded
+                PadProfile.Layer ly0 = hov ? e.sectorLook.pressed : e.sectorLook.rest;
+                float start = s[0] - 90, margin = Math.min(2f, s[1] * 0.2f);
+                roundedSector(cx, cy, in, out, start + margin, start + s[1] - margin, ly0.corner);
+                if (ly0.alpha > 0) {
+                    fill(argb(ly0.color, ly0.alpha));
+                    cv.drawPath(path, p);
+                }
+                if (ly0.line) {
+                    stroke(ly0.lineColor < 0 ? outline() : argb(ly0.lineColor, ly0.lineAlpha));
+                    cv.drawPath(path, p);
+                }
+                room = Math.min(out - in, (float) (ring * Math.toRadians(s[1]))) * 0.85f;
+            } else if (e.sectorLook != null) {  // "Слои: кнопки" with "Пузыри": every button of the ring in that one look
                 PadProfile.Look sl = e.sectorLook;
                 float b = sl.base * u * e.scale, k = hov ? 1f : 0f;
                 drawPart(cv, sl.bgRest, sl.bgPressed, k, lx, ly, b);
