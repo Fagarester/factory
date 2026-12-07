@@ -214,6 +214,15 @@ public class PadTest {
         rq.bindings[0] = "SIDE_production-statistics";
         check(PadBinding.known("SIDE_technology") && !PadBinding.isSide("SIDE_") && trip(rq).bindings[0].equals("SIDE_production-statistics"),
                 "side menu bindings: known, round trip");
+        PadProfile.Element rl = PadProfile.Element.of("RADIAL_MENU");
+        rl.radialHidden = 0b101;
+        rl.sectorLook = new PadProfile.Look();
+        rl.sectorLook.base = 1.7f;
+        rl.look.rest.rotation = 30;
+        PadProfile.Element rl2 = trip(rl);
+        check(rl2.radialHidden == 0b101 && rl2.sectorLook != null && Math.abs(rl2.sectorLook.base - 1.7f) < 1e-3
+                && rl2.look.rest.rotation == 30 && trip(PadProfile.Element.of("RADIAL_MENU")).sectorLook == null,
+                "radial menu: hidden buttons, the ring's look, the middle's look round trip");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

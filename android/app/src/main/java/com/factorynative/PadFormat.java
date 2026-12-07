@@ -133,7 +133,8 @@ final class PadFormat {
     }
 
     /** The kinds whose look (two states and the background) is set as a button's. */
-    static final Set<String> LOOKED = new HashSet<>(Arrays.asList("BUTTON", "CUSTOM_MENU", "STICK", "SCROLL_WHEEL", "SIDE_DRAWER"));
+    static final Set<String> LOOKED = new HashSet<>(Arrays.asList("BUTTON", "CUSTOM_MENU", "STICK", "SCROLL_WHEEL", "SIDE_DRAWER",
+            "RADIAL_MENU"));
 
     /** The label: text, icon and their colour (the element's own text colour). */
     private static JSONObject label(PadProfile.Element e) throws JSONException {
@@ -169,6 +170,8 @@ final class PadFormat {
                 o.put("radial", new JSONObject().put("style", e.radialStyle.toLowerCase(Locale.ROOT))
                         .put("open", e.trigger.toLowerCase(Locale.ROOT)).put("parts", e.radialParts).put("mask", e.radialPartMask)
                         .put("counts", counts).put("angle", r3(e.radialAngle)).put("distance", r3(e.radialDistance)));
+                if (e.radialHidden != 0) o.getJSONObject("radial").put("hidden", e.radialHidden);
+                if (e.sectorLook != null) o.getJSONObject("radial").put("buttonsLook", look(e.sectorLook));
                 break;
             }
             case "SIDE_DRAWER":
@@ -327,6 +330,8 @@ final class PadFormat {
                 for (int i = 0; i < c.length(); i++) e.radialPartCounts[i] = Math.max(1, c.optInt(i, 1));
             }
             e.radialAngle = (float) rad.optDouble("angle", 0);
+            e.radialHidden = rad.optInt("hidden", 0);
+            if (rad.optJSONObject("buttonsLook") != null) e.sectorLook = look(rad.optJSONObject("buttonsLook"));
             e.radialDistance = (float) rad.optDouble("distance", 1);
         }
         JSONObject d = o.optJSONObject("drawer");

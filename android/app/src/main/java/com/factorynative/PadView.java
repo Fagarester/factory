@@ -1067,7 +1067,8 @@ final class PadView extends View {
             int n = Math.max(1, e.radialPartCounts[i]);
             if ((e.radialPartMask & (1 << i)) != 0) {
                 float start = (parts == 1 ? 0 : -part / 2 + i * part) + e.radialAngle, sweep = part / n;
-                for (int j = 0; j < n; j++) l.add(new float[] {start + j * sweep, sweep, offset + j});
+                for (int j = 0; j < n; j++)  // a hidden one keeps its place: the others stay where they are
+                    if ((offset + j) >= 32 || (e.radialHidden & (1 << (offset + j))) == 0) l.add(new float[] {start + j * sweep, sweep, offset + j});
             }
             offset += n;
         }
@@ -1625,7 +1626,7 @@ final class PadView extends View {
                 // the editor shows the chosen one open (its sectors to see and set), "Тест" too
                 boolean show = open || (c.editing && marked);
                 if (show) drawRadial(cv, sw);
-                drawButton(cv, sw, "CIRCLE", open || pressed || (c.editing && testDown));
+                drawLooked(cv, sw, shownDown());  // the middle button: a look of its own ("Слои: центр"), its label turned too
                 break;
             }
             case "SIDE_DRAWER": drawDrawer(cv, sw); break;
@@ -2012,7 +2013,13 @@ final class PadView extends View {
             boolean hov = idx == hover;
             float mid = (float) Math.toRadians(s[0] + s[1] / 2 - 90), ring = (in + out) / 2f;
             float lx = cx + (float) Math.cos(mid) * ring, ly = cy + (float) Math.sin(mid) * ring, room;
-            if (bubbles) {
+            if (e.sectorLook != null) {  // "Слои: кнопки": every button of the ring in that one look, pressed when under the finger
+                PadProfile.Look sl = e.sectorLook;
+                float b = sl.base * u * e.scale, k = hov ? 1f : 0f;
+                drawPart(cv, sl.bgRest, sl.bgPressed, k, lx, ly, b);
+                drawPart(cv, sl.rest, sl.pressed, k, lx, ly, b);
+                room = b * 1.4f;
+            } else if (bubbles) {
                 float halfSweep = (float) Math.toRadians(Math.min(s[1], 180f) / 2);
                 float br = Math.min((out - in) * 0.45f, (float) (ring * Math.sin(halfSweep) * 0.88f));
                 if (hov) fill(outline()); else fill(argb(0, 0.45f));

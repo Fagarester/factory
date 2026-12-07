@@ -21,7 +21,7 @@ final class PadProfile {
     static final String[] NEW_TYPES = {"BUTTON", "STICK", "SCROLL_WHEEL", "RADIAL_MENU", "SIDE_DRAWER", "CUSTOM_MENU"};
     /** The kinds with a look set as a button's ("Слои"). */
     static final java.util.Set<String> LOOKS = new java.util.HashSet<>(java.util.Arrays.asList("BUTTON", "CUSTOM_MENU", "STICK",
-        "SCROLL_WHEEL", "SIDE_DRAWER"));
+        "SCROLL_WHEEL", "SIDE_DRAWER", "RADIAL_MENU"));
     static final String[] SHAPES = {"CIRCLE", "RECT", "ROUND_RECT", "SQUARE"};
     static final String[] RANGES = {"FROM_A_TO_Z", "FROM_0_TO_9", "FROM_F1_TO_F12", "FROM_NP0_TO_NP9"};
     static final String[] SCROLL_STYLES = {"STRIP", "DIAL", "BUTTONS"};
@@ -334,6 +334,9 @@ final class PadProfile {
         String radialStyle = "PIE", trigger = "TAP";
         int radialParts = 1, radialPartMask = 1;
         int[] radialPartCounts = {3};
+        int radialHidden;  // the radial menu's buttons not shown (bit per binding; the others keep their places)
+        /** The radial menu's buttons' one look ("Слои: кнопки"); null: the plain sectors / bubbles. */
+        Look sectorLook;
         float radialAngle, radialDistance = 1f;
         // the side drawer
         int drawerSide = SIDE_LEFT, gridColumns = 3, gridRows = 3;
@@ -390,9 +393,13 @@ final class PadProfile {
                     l.pressed.alpha = 0.2f;
                     break;
                 }
-                case "RADIAL_MENU":
+                case "RADIAL_MENU": {
                     e.bindings = new String[] {"KEY_1", "KEY_2", "KEY_3"};
+                    Look l = e.look;  // its middle button: round, as it was drawn before it had a look
+                    l.rest.corner = 1f;
+                    l.pressed = Look.pressedOf(l.rest);
                     break;
+                }
                 case "BUTTON":
                     e.bindings[0] = "KEY_G";
                     break;

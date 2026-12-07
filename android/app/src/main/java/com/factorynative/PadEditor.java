@@ -913,8 +913,12 @@ final class PadEditor extends FrameLayout {
         boolean looks = element && selected != null && (PadProfile.LOOKS.contains(selected.e.type) || selNode != null);
         if (looks) {
             // the panel's tabs: "Общая" (what the button does, its text, icon, size) and "Слои" (its look)
-            String[] tabNames = {Tr.t("Общая"), Tr.t("Слои")};
-            for (int k = 0; k < 2; k++) {
+            // a radial menu: its middle button's look and its ring's buttons' one look, each a tab
+            boolean radial = selNode == null && selected.e.type.equals("RADIAL_MENU");
+            String[] tabNames = radial ? new String[] {Tr.t("Общая"), Tr.t("Слои: центр"), Tr.t("Слои: кнопки")}
+                    : new String[] {Tr.t("Общая"), Tr.t("Слои")};
+            if (panelTab >= tabNames.length) panelTab = tabNames.length - 1;
+            for (int k = 0; k < tabNames.length; k++) {
                 final int tab = k;
                 TextView c = chip(tabNames[k], () -> {
                     panelTab = tab;
@@ -996,6 +1000,16 @@ final class PadEditor extends FrameLayout {
         boolean looks = PadProfile.LOOKS.contains(e.type);
         selected.setTest(looks && tabPressed());  // "При нажатии" shows it pressed
         selected.showPanel = false;
+        if (looks && panelTab == 2 && e.type.equals("RADIAL_MENU")) {
+            lookSection(e, sectorLook(e));
+            panel.addView(chip(Tr.t("Обычные сектора (без своего вида кнопок)"), () -> {  // back to the plain pie / bubbles
+                e.sectorLook = null;
+                changed(e);
+                panelTab = 0;
+                openPanel();
+            }));
+            return;
+        }
         if (looks && panelTab == 1) {
             lookSection(e);
             return;
@@ -1135,6 +1149,10 @@ final class PadEditor extends FrameLayout {
                     bag.setContentDescription(Tr.t("Слот быстрой панели"));
                     row.addView(bag);
                     panel.addView(row);
+                    if (k < 32) check(Tr.t("Показывать"), (e.radialHidden & (1 << k)) == 0, v -> {  // hidden: its place stays
+                        if (v) e.radialHidden &= ~(1 << k);
+                        else e.radialHidden |= 1 << k;
+                    });
                 }
                 note(Tr.t("🎒 — слот быстрой панели игры (на кнопке его предмет, серый, если его нет в инвентаре) или ярлык игры."));
                 break;
@@ -1266,7 +1284,26 @@ final class PadEditor extends FrameLayout {
     private int layerTab, partTab;
 
     private void lookSection(PadProfile.Element e) {
-        PadProfile.Look l = e.look;
+        lookSection(e, e.look);
+    }
+
+    /** "Слои: кнопки" of a radial menu: the ring's buttons' one look (made the first time, as the bubbles were). */
+    private PadProfile.Look sectorLook(PadProfile.Element e) {
+        if (e.sectorLook == null) {
+            PadProfile.Look l = new PadProfile.Look();
+            l.base = 1.6f;
+            l.rest.corner = 1f;
+            l.rest.color = 0x000000;
+            l.rest.alpha = 0.45f;
+            l.pressed = PadProfile.Look.pressedOf(l.rest);
+            l.pressed.color = 0xFFFFFF;
+            l.pressed.alpha = 0.6f;
+            e.sectorLook = l;
+        }
+        return e.sectorLook;
+    }
+
+    private void lookSection(PadProfile.Element e, PadProfile.Look l) {
         // the state tabs, fixed under the head (as "Общая / Слои"); the rows below scroll
         String[] names = stateNames(e.type), parts = partNames(e.type);
         for (int k = 0; k < 2; k++) {
