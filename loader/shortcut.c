@@ -3,7 +3,8 @@
 // ShortcutButton keeps its ShortcutBehavior at +imm and the behavior its ShortcutPrototype at +imm2
 // (ShortcutButton::getBasePrototype: "ldr x8, [x0, #imm]; ...; ldr x0, [x8, #imm2]", 2.1.25: +0x2a8, +0x10);
 // ShortcutButton::mouseClick uses it with the behavior's virtual at slot S ("ldr x0, [x19, #imm]; …; ldr x8, [x8, #S]",
-// 2.1.25: 0x38, actuate). The buttons are known from their update() until their destructor; all of it in the game's
+// 2.1.25: 0x38, actuate). The buttons are known from their update() until their destructor (D2 and D0: the game's
+// delete has D2 inside D0, not called — missed, a freed button's behavior crashed 0.343); all of it in the game's
 // thread (the update hook, fn_game_poll). Offsets from the game's instructions; another version: no shortcuts.
 #include "fn.h"
 
@@ -25,6 +26,16 @@ static volatile int wanted_set;
 static int plausible(uint64_t v) {
   v = UNTAG(v);
   return v >= 0x10000 && !(v & 7) && v < 0x0000800000000000ull;
+}
+
+// The virtual at slot of the object at obj, or NULL when its vtable or the function is not the game's (a freed object).
+static void *virtual_at(uint64_t obj, unsigned slot) {
+  uintptr_t base = (uintptr_t)fn_img.base;
+  uint64_t vt = UNTAG(*(uint64_t *)(uintptr_t)UNTAG(obj));
+  if (vt < base || vt + slot + 8 > base + fn_img.span) return NULL;
+  uint64_t f = *(uint64_t *)(uintptr_t)(vt + slot);
+  if (f < base + fn_img.exec_lo || f >= base + fn_img.exec_hi) return NULL;
+  return (void *)(uintptr_t)f;
 }
 
 static void button_seen(uint64_t self) {
@@ -82,7 +93,8 @@ void fn_shortcut_init(fn_image *img) {
   }
   if (!behavior_off || !proto_off || !actuate_slot ||
       fn_hook_call(img, "_ZN14ShortcutButton6updateEv", (void (*)(void))button_seen) != 0 ||
-      fn_hook_call(img, "_ZN14ShortcutButtonD2Ev", (void (*)(void))button_gone) != 0) {
+      fn_hook_call(img, "_ZN14ShortcutButtonD2Ev", (void (*)(void))button_gone) != 0 ||
+      fn_hook_call(img, "_ZN14ShortcutButtonD0Ev", (void (*)(void))button_gone) != 0) {
     behavior_off = 0;
     fn_log("shortcuts: not known in this game version");
     return;
@@ -108,12 +120,11 @@ void fn_shortcut_poll(void) {
     if (!dup && n < MAX) {
       int st = 0;
       if (toggleable_slot && toggled_slot) {  // a switch, and whether it is on (as the button draws it)
-        uint64_t vt = UNTAG(*(uint64_t *)(uintptr_t)UNTAG(beh));
-        int (*q)(uint64_t) = (int (*)(uint64_t)) * (uint64_t *)(uintptr_t)(vt + toggleable_slot);
-        if (q(beh) & 1) {
+        int (*q)(uint64_t) = (int (*)(uint64_t))virtual_at(beh, toggleable_slot);
+        if (q && (q(beh) & 1)) {
           st = 1;
-          q = (int (*)(uint64_t)) * (uint64_t *)(uintptr_t)(vt + toggled_slot);
-          if (q(beh) & 1) st |= 2;
+          q = (int (*)(uint64_t))virtual_at(beh, toggled_slot);
+          if (q && (q(beh) & 1)) st |= 2;
         }
       }
       states[n] = st;
@@ -122,9 +133,8 @@ void fn_shortcut_poll(void) {
     if (use && !strcmp(nm, wanted)) {
       use = 0;
       wanted_set = 0;
-      uint64_t vt = *(uint64_t *)(uintptr_t)UNTAG(beh);
-      void (*actuate)(uint64_t) = (void (*)(uint64_t)) * (uint64_t *)(uintptr_t)(UNTAG(vt) + actuate_slot);
-      actuate(beh);  // as a click on its button does
+      void (*actuate)(uint64_t) = (void (*)(uint64_t))virtual_at(beh, actuate_slot);
+      if (actuate) actuate(beh);  // as a click on its button does
     }
   }
   if (use) wanted_set = 0;  // not on the bar now
