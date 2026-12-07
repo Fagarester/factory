@@ -283,4 +283,62 @@ final class QuickBarPanel {
 
     static final android.graphics.ColorMatrixColorFilter GREY_FILTER = GREY;
 
+    // ---- the shortcuts' pictures: prototypes/shortcuts.lua of the game's mods names each one's icon file
+    private java.util.Map<String, String> shortcutFiles;
+
+    /** The shortcuts the game's files know (name → its icon, a path in the game's folder), in their order. */
+    java.util.Map<String, String> shortcutFiles() {
+        if (shortcutFiles != null) return shortcutFiles;
+        shortcutFiles = new java.util.LinkedHashMap<>();
+        File game = a.gameDir();
+        if (game == null) return shortcutFiles;
+        java.util.regex.Pattern block = java.util.regex.Pattern.compile("type\\s*=\\s*\"shortcut\"");
+        java.util.regex.Pattern name = java.util.regex.Pattern.compile("name\\s*=\\s*\"([^\"]+)\"");
+        java.util.regex.Pattern icon = java.util.regex.Pattern.compile("\\bicon\\s*=\\s*\"__([a-z0-9-]+)__/([^\"]+)\"");
+        for (String mod : new String[] {"base", "space-age", "quality", "elevated-rails", "core"}) {
+            File f = new File(game, "data/" + mod + "/prototypes/shortcuts.lua");
+            if (!f.isFile()) continue;
+            String text;
+            try {
+                text = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8");
+            } catch (java.io.IOException e) {
+                continue;
+            }
+            java.util.regex.Matcher b = block.matcher(text);
+            java.util.List<Integer> starts = new java.util.ArrayList<>();
+            while (b.find()) starts.add(b.start());
+            starts.add(text.length());
+            for (int i = 0; i + 1 < starts.size(); i++) {  // each shortcut's part of the file: its name, its icon
+                String part = text.substring(starts.get(i), starts.get(i + 1));
+                java.util.regex.Matcher n = name.matcher(part), ic = icon.matcher(part);
+                if (n.find() && ic.find()) shortcutFiles.put(n.group(1), "data/" + ic.group(1) + "/" + ic.group(2));
+            }
+        }
+        return shortcutFiles;
+    }
+
+    /** A shortcut's picture (null: not known). */
+    android.graphics.Bitmap shortcutIcon(String shortcut) {
+        String key = "shortcut:" + shortcut;
+        if (qbIconCache.containsKey(key)) return qbIconCache.get(key);
+        String rel = shortcutFiles().get(shortcut);
+        android.graphics.Bitmap b = null;
+        File game = a.gameDir();
+        if (rel != null && game != null) b = android.graphics.BitmapFactory.decodeFile(new File(game, rel).getPath());
+        qbIconCache.put(key, b);
+        return b;
+    }
+
+    /** The shortcuts to offer: those on the game's bar now, else all the game's files know. */
+    java.util.List<String> shortcuts() {
+        String[] live = null;
+        try {
+            live = GameActivity.nativeShortcuts();
+        } catch (UnsatisfiedLinkError e) {
+            // an older libfnative
+        }
+        if (live != null && live.length > 0) return java.util.Arrays.asList(live);
+        return new java.util.ArrayList<>(shortcutFiles().keySet());
+    }
+
 }

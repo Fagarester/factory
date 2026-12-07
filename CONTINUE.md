@@ -31,4 +31,7 @@ android/app/build.gradle). Тесты на ПК: `tests/pads/run.sh`, `tests/lua
 column), имя — GL_RENDERER из своего 1×1 EGL-контекста один раз (prefs gpuRenderer). Проверено пользователем.
 0.327: встроенный «control» убран (PadProfile.RETIRED: неизменённая копия удаляется, выбранный → controls-2); радиальное меню —
 🎒 у каждой кнопки: слот быстрой панели QUICKBAR_1..20 (PadBinding), на секторе картинка слота (QuickBarPanel.slotPicture,
-серая без предмета), нажатие = QuickBarPanel.pressSlot. tests/pads берёт org.json из work/test-libs (кэш Gradle его потерял).
+серая без предмета), нажатие = QuickBarPanel.pressSlot. tests/pads берёт org.json из work/test-libs (кэш Gradle его потерял). 0.327 проверено пользователем.
+0.328: радиальное меню — ярлыки игры SHORTCUT_<имя> (loader/shortcut.c: кнопки панели ярлыков из ShortcutButton::update до D2,
+имя прототипа, actuate() поведения в fn_game_poll; иконки — prototypes/shortcuts.lua → shortcut-toolbar/mip/*-x56.png),
+блок «Ярлыки» в окне 🎒.

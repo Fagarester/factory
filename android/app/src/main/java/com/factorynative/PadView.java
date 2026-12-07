@@ -2034,6 +2034,7 @@ final class PadView extends View {
             }
             int slot = PadBinding.quickBarSlot(e.binding(idx));
             android.graphics.Bitmap pic = slot >= 0 ? c.a.qb.slotPicture(slot) : null;
+            if (PadBinding.isShortcut(e.binding(idx))) pic = c.a.qb.shortcutIcon(PadBinding.shortcutName(e.binding(idx)));
             if (pic != null) {  // a quick bar slot: its item's picture, grey with none in the inventory (as the game's bar)
                 float side = room * 0.8f;
                 picPaint.setColorFilter(c.a.qb.slotNone(slot) ? QuickBarPanel.GREY_FILTER : null);

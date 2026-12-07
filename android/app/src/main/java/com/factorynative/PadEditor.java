@@ -1128,7 +1128,7 @@ final class PadEditor extends FrameLayout {
                     row.addView(bag);
                     panel.addView(row);
                 }
-                note(Tr.t("🎒 — слот быстрой панели игры: на кнопке его предмет (серый, если его нет в инвентаре)."));
+                note(Tr.t("🎒 — слот быстрой панели игры (на кнопке его предмет, серый, если его нет в инвентаре) или ярлык игры."));
                 break;
             case "SIDE_DRAWER": {
                 String[] sides = {"0", "1", "2", "3"};
@@ -1869,7 +1869,7 @@ final class PadEditor extends FrameLayout {
 
     /** A slot of the game's quick bar for binding i: its two rows (1–10 above, 11–20 below) with their pictures. */
     private void pickSlot(PadProfile.Element e, int i) {
-        PadDialog w = new PadDialog(a, Tr.t("Слот быстрой панели"));
+        PadDialog w = new PadDialog(a, Tr.t("Быстрая панель и ярлыки"));
         a.qb.refreshSlots(true);
         int current = PadBinding.quickBarSlot(e.binding(i));
         LinearLayout box = new LinearLayout(a);
@@ -1916,6 +1916,46 @@ final class PadEditor extends FrameLayout {
         hint.setTextSize(11);
         hint.setPadding(a.dp(4), a.dp(4), 0, 0);
         box.addView(hint);
+        // the game's shortcut bar: alt mode, undo, copy, paste, blueprint, planners… (used as a click on it)
+        TextView head = new TextView(a);
+        head.setText(Tr.t("Ярлыки"));
+        head.setTextSize(13);
+        PadLook.heading(a, head);
+        head.setPadding(a.dp(4), a.dp(8), 0, a.dp(2));
+        box.addView(head);
+        java.util.List<String> cuts = a.qb.shortcuts();
+        String currentCut = PadBinding.shortcutName(e.binding(i));
+        LinearLayout row = null;
+        for (int k = 0; k < cuts.size(); k++) {
+            if (k % 10 == 0) {
+                row = new LinearLayout(a);
+                box.addView(row);
+            }
+            final String cut = cuts.get(k);
+            android.widget.FrameLayout slot = new android.widget.FrameLayout(a);
+            TextView face = new TextView(a);
+            PadLook.choice(a, face, cut.equals(currentCut));
+            slot.addView(face, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            android.graphics.Bitmap icon = a.qb.shortcutIcon(cut);
+            if (icon != null) {
+                android.widget.ImageView pic = new android.widget.ImageView(a);
+                pic.setImageBitmap(icon);
+                pic.setPadding(a.dp(5), a.dp(5), a.dp(5), a.dp(5));
+                slot.addView(pic, new android.widget.FrameLayout.LayoutParams(-1, -1));
+            } else face.setText(cut);
+            slot.setContentDescription(cut);
+            slot.setOnClickListener(v -> {
+                w.dismiss();
+                e.bindings[i] = "SHORTCUT_" + cut;
+                changed(e);
+                openPanel();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(40), 1f);
+            lp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
+            row.addView(slot, lp);
+        }
+        if (row != null) for (int k = cuts.size() % 10; k > 0 && k < 10; k++)  // the last row's keys as wide as above
+            row.addView(new View(a), new LinearLayout.LayoutParams(0, a.dp(40), 1f));
         w.closeMark();
         w.content(box).show();
         w.width(560);

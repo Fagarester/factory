@@ -207,6 +207,10 @@ public class PadTest {
         check(PadBinding.known("QUICKBAR_12") && PadBinding.quickBarSlot("QUICKBAR_12") == 11 && PadBinding.quickBarSlot("QUICKBAR_21") == -1
                 && PadBinding.quickBarSlot("QUICKBAR_0") == -1 && trip(rq).bindings[1].equals("QUICKBAR_20"),
                 "quick bar slot bindings: 1..20, round trip");
+        rq.bindings[2] = "SHORTCUT_give-blueprint";
+        check(PadBinding.known("SHORTCUT_toggle-alt-mode") && !PadBinding.isShortcut("SHORTCUT_")
+                && PadBinding.shortcutName("SHORTCUT_copy").equals("copy") && trip(rq).bindings[2].equals("SHORTCUT_give-blueprint"),
+                "shortcut bindings: known, named, round trip");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
     }

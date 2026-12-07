@@ -146,7 +146,16 @@ final class PadBinding {
     /** A known binding name (old gamepad names count: kept, inert). */
     static boolean known(String b) {
         return b.equals(NONE) || isKey(b) || mouseButton(b) != 0 || isWheel(b) || isMouseMove(b) || b.startsWith("GAMEPAD_")
-                || quickBarSlot(b) >= 0;
+                || quickBarSlot(b) >= 0 || isShortcut(b);
+    }
+
+    /** SHORTCUT_<name>: a shortcut of the game's shortcut bar (alt mode, copy, paste, blueprint…), used as its click. */
+    static boolean isShortcut(String b) {
+        return b != null && b.startsWith("SHORTCUT_") && b.length() > 9;
+    }
+
+    static String shortcutName(String b) {
+        return isShortcut(b) ? b.substring(9) : "";
     }
 
     /** QUICKBAR_1 … QUICKBAR_20: a slot of the game's quick bar (1–10 the upper row, 11–20 the lower). */
@@ -220,6 +229,7 @@ final class PadBinding {
             return s.length() <= 3 ? s : s.charAt(0) + s.substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
         }
         if (quickBarSlot(b) >= 0) return "Слот " + (quickBarSlot(b) + 1);
+        if (isShortcut(b)) return shortcutName(b);
         if (b.startsWith("GAMEPAD_")) {
             switch (b) {
                 case "GAMEPAD_DPAD_UP": return "▲";

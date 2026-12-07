@@ -181,6 +181,14 @@ final class PadControls {
     /** A binding pressed or let go (counted: the game gets the first press and the last release). */
     void bind(String b, boolean down) {
         if (b == null || b.equals(PadBinding.NONE)) return;
+        if (PadBinding.isShortcut(b)) {  // a shortcut of the game's bar: used on the press (as a click on it)
+            if (down) try {
+                GameActivity.nativeShortcut(PadBinding.shortcutName(b));
+            } catch (UnsatisfiedLinkError ignored) {
+                // an older libfnative
+            }
+            return;
+        }
         if (PadBinding.isQuickBar(b)) {  // a slot of the game's quick bar: picked on the press
             if (down) QuickBarPanel.pressSlot(PadBinding.quickBarSlot(b));
             return;
