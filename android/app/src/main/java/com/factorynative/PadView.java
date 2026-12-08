@@ -144,7 +144,7 @@ final class PadView extends View {
 
     /** One drawn state of a layer: what a press and an animation make of it, or a mix of two layers (a morph). */
     private static final class V {
-        float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fx2A, fx2Strength, wave, waveA;
+        float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fxSize, fx2A, fx2Strength, fx2Size, wave, waveA;
         int color, color2, lineColor, lineColor2, neonColor, fxColor, fx2Color, pressColor;
         float lineA2, alpha2, gradIn, gradOut;
         float pressA;
@@ -179,6 +179,7 @@ final class PadView extends View {
         v.fx = y.fx;
         v.fxA = 1f;
         v.fxStrength = y.fxStrength;
+        v.fxSize = y.fxSize;
         v.fxColor = y.fxColor;
         v.wave = -1;
         return v;
@@ -228,15 +229,18 @@ final class PadView extends View {
             v.fx = a.fx;
             v.fxA = 1;
             v.fxStrength = mix(a.fxStrength, b.fxStrength, k);
+            v.fxSize = mix(a.fxSize, b.fxSize, k);
             v.fxColor = mixColor(a.fxColor, b.fxColor, k);
         } else {  // NONE on one side: the other one fades in or out in its own colour
             v.fx = a.fx;
             v.fxA = 1 - k;
             v.fxStrength = a.fxStrength;
+            v.fxSize = a.fxSize;
             v.fxColor = a.fxColor;
             v.fx2 = b.fx;
             v.fx2A = k;
             v.fx2Strength = b.fxStrength;
+            v.fx2Size = b.fxSize;
             v.fx2Color = b.fxColor;
         }
         v.wave = -1;
@@ -360,7 +364,7 @@ final class PadView extends View {
     }
 
     /** An effect at weight w: bloom (a soft light around the shape) or a gradient fill. */
-    private void effect(Canvas cv, Path path, String fx, float w, float strength, int fxColor, V v, float k) {
+    private void effect(Canvas cv, Path path, String fx, float w, float strength, float size, int fxColor, V v, float k) {
         if (w <= 0.01f || fx.equals("NONE")) return;
         float s = Math.max(0, Math.min(1, strength));
         if (fx.equals("BLOOM")) {  // light inside the shape: bright in the middle, fading to the edges, added as light
@@ -385,7 +389,7 @@ final class PadView extends View {
             // edge, a dark bottom; pressed: dark top and sides): blurred lines of the outline inside it, moved
             RectF b = new RectF();
             path.computeBounds(b, true);
-            float d = Math.max(1f, Math.min(b.width(), b.height()) * 0.07f), a = Math.min(1f, w * (0.35f + 0.65f * s));
+            float d = Math.max(1f, Math.min(b.width(), b.height()) * (0.015f + 0.125f * Math.max(0, Math.min(1, size)))), a = Math.min(1f, w * (0.35f + 0.65f * s));
             boolean raised = fx.equals("BEVEL");
             float oldW = p.getStrokeWidth();
             cv.save();
@@ -442,8 +446,8 @@ final class PadView extends View {
         Path fp = form(v, new Path());
         if (!v.neonOver) neon(cv, fp, v);
         // gradients are the fill (under), the bloom is light inside it (over the fill)
-        if (!over(v.fx)) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
-        if (!over(v.fx2)) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
+        if (!over(v.fx)) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxSize, v.fxColor, v, k);
+        if (!over(v.fx2)) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Size, v.fx2Color, v, k);
         boolean gradient = (v.fx.startsWith("GRADIENT") && v.fxA > 0.5f) || (v.fx2.startsWith("GRADIENT") && v.fx2A > 0.5f);
         if ((v.alpha > 0 || v.alpha2 > 0) && !gradient) {
             fill(argb(v.color, v.alpha));
@@ -465,8 +469,8 @@ final class PadView extends View {
             cv.drawPath(fp, p);
             p.setShader(null);
         }
-        if (over(v.fx)) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
-        if (over(v.fx2)) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
+        if (over(v.fx)) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxSize, v.fxColor, v, k);
+        if (over(v.fx2)) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Size, v.fx2Color, v, k);
         if (v.line && (v.lineA > 0.01f || v.lineA2 > 0.01f)) {
             stroke(argb(v.lineColor, v.lineA));
             p.setStrokeWidth(u * 0.25f);

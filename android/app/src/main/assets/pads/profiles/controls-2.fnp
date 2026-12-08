@@ -19,6 +19,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -30,6 +31,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -69,6 +71,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -80,6 +83,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -119,6 +123,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -130,6 +135,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -166,6 +172,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -177,6 +184,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -213,6 +221,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -224,6 +233,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -263,6 +273,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -274,6 +285,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -313,6 +325,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -324,6 +337,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -363,6 +377,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -374,6 +389,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -421,6 +437,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#D98E8E8E"}
@@ -432,6 +449,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#E6F0BE63"}
@@ -473,6 +491,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -484,6 +503,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -523,6 +543,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -534,6 +555,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -573,6 +595,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -584,6 +607,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -623,6 +647,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -634,6 +659,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -673,6 +699,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -684,6 +711,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -723,6 +751,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -734,6 +763,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -776,6 +806,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -787,6 +818,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -826,6 +858,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -837,6 +870,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -876,6 +910,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -887,6 +922,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -929,6 +965,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -940,6 +977,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -982,6 +1020,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -993,6 +1032,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -1035,6 +1075,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -1046,6 +1087,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -1085,6 +1127,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -1096,6 +1139,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -1138,6 +1182,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -1149,6 +1194,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -1191,6 +1237,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -1202,6 +1249,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -1244,6 +1292,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -1255,6 +1304,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}
@@ -1294,6 +1344,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#7A7A7A",
+      "size": 0.3,
       "type": "bevel"
      },
      "fill": {"color": "#FF8E8E8E"}
@@ -1305,6 +1356,7 @@
      "effect": {
       "strength": 0.7,
       "color": "#E08A1E",
+      "size": 0.3,
       "type": "inset"
      },
      "fill": {"color": "#FFF0BE63"}

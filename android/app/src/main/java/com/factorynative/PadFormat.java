@@ -254,7 +254,11 @@ final class PadFormat {
         if (y.line) o.put("line", new JSONObject().put("color", y.lineColor < 0 ? "style" : argb(y.lineColor, y.lineAlpha)));
         if (y.neon) o.put("neon", new JSONObject().put("color", rgb(y.neonColor)).put("size", r3(y.neonSize)).put("over", y.neonOver));
         String fx = map(FX, y.fx, 0);
-        if (fx != null) o.put("effect", new JSONObject().put("type", fx).put("strength", r3(y.fxStrength)).put("color", rgb(y.fxColor)));
+        if (fx != null) {
+            JSONObject ef = new JSONObject().put("type", fx).put("strength", r3(y.fxStrength)).put("color", rgb(y.fxColor));
+            if (y.fx.equals("BEVEL") || y.fx.equals("INSET")) ef.put("size", r3(y.fxSize));
+            o.put("effect", ef);
+        }
         return o;
     }
 
@@ -502,6 +506,7 @@ final class PadFormat {
         y.fx = type != null ? type : "NONE";
         if (fx != null) {
             y.fxStrength = (float) fx.optDouble("strength", 0.5);
+            y.fxSize = (float) Math.max(0, Math.min(1, fx.optDouble("size", 0.4)));
             y.fxColor = color(fx.optString("color"), 0xFFFF9F1C) & 0xFFFFFF;
         }
         y.press = 0;

@@ -12,8 +12,8 @@ android {
         minSdk 29
         // 29 + requestLegacyExternalStorage: the game folder is read from shared storage
         targetSdk 29
-        versionCode 353
-        versionName '0.353-native-test'
+        versionCode 354
+        versionName '0.354-native-test'
         ndk { abiFilters 'arm64-v8a' }
     }
 

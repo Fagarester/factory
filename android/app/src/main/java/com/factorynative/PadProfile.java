@@ -178,6 +178,7 @@ final class PadProfile {
         float neonSize = 0.5f;  // 0..1
         String fx = "NONE";
         float fxStrength = 0.5f;  // 0..1
+        float fxSize = 0.4f;  // the edge effects' (BEVEL, INSET) width, 0..1
         int fxColor = 0xFF9F1C;  // the gradient's second colour, the bloom's colour
         // the idle animation: NONE, PULSE, BREATHE, SPIN, FLICKER, WAVE
         String anim = "NONE";
@@ -224,6 +225,7 @@ final class PadProfile {
             neonSize = (float) o.optDouble("neonSize", 0.5);
             fx = o.optString("fx", "NONE");
             fxStrength = (float) o.optDouble("fxStrength", 0.5);
+            fxSize = (float) o.optDouble("fxSize", 0.4);
             fxColor = o.optInt("fxColor", 0xFF9F1C) & 0xFFFFFF;
             anim = o.optString("anim", "NONE");
             animSpeed = (float) o.optDouble("animSpeed", 0.5);
@@ -261,6 +263,7 @@ final class PadProfile {
             o.put("neonSize", (double) neonSize);
             o.put("fx", fx);
             o.put("fxStrength", (double) fxStrength);
+            o.put("fxSize", (double) fxSize);
             o.put("fxColor", fxColor);
             o.put("anim", anim);
             o.put("animSpeed", (double) animSpeed);

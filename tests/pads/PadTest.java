@@ -240,6 +240,14 @@ public class PadTest {
         check(Math.abs(fb2.look.rest.aspect - aspect) < 1e-3 && fb2.look.rest.fx.equals("BEVEL") && fb2.look.pressed.fx.equals("INSET") && fb2.look.rest.color == FactorioPad.GREY
                 && fb2.look.pressed.color == FactorioPad.ORANGE && fb2.style.contentColor == FactorioPad.LABEL,
                 "Factorio look: a wheel's colours, its form kept, round trip");
+        PadProfile.Element bv = PadProfile.Element.of("BUTTON");
+        bv.look.rest.fx = "BEVEL";
+        bv.look.rest.fxSize = 0.25f;
+        bv.look.pressed.fx = "INSET";
+        PadProfile.Element bv2 = trip(bv);
+        check(bv2.look.rest.fx.equals("BEVEL") && Math.abs(bv2.look.rest.fxSize - 0.25f) < 1e-3 && bv2.look.pressed.fx.equals("INSET")
+                && Math.abs(bv2.look.pressed.fxSize - 0.4f) < 1e-3 && Math.abs(fb2.look.rest.fxSize - 0.3f) < 1e-3,
+                "edge effects: bevel, inset, their width round trip");
         check(fm2.nodes.get(0).face.look.rest.color == FactorioPad.GREY && fm2.nodes.get(0).face.look.rest.corner == 1f,
                 "Factorio look: an own menu's buttons");
         check(fr2.sectorLook != null && fr2.sectorLook.pressed.color == FactorioPad.ORANGE, "Factorio look: the radial ring");

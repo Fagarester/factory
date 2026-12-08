@@ -1466,6 +1466,10 @@ final class PadEditor extends FrameLayout {
                 y.fxStrength = v / 100f;
                 changed(e);
             });
+            if (y.fx.equals("BEVEL") || y.fx.equals("INSET")) slider(Tr.t("Ширина рамки, %"), 0, 100, Math.round(y.fxSize * 100), v -> {
+                y.fxSize = v / 100f;
+                changed(e);
+            });
             if (!y.fx.equals("BEVEL") && !y.fx.equals("INSET")) colorRow(y.fx.equals("BLOOM") ? Tr.t("Цвет свечения") : Tr.t("Второй цвет градиента"), y.fxColor, c -> {
                 y.fxColor = c;
                 changed(e);
