@@ -1881,6 +1881,17 @@ final class PadView extends View {
     }
 
     /** The app's drawn signs (PadIcons.SIGNS) in a square of half size s. */
+    /** A drawn sign (PadIcons.SIGNS) as a picture px wide, white: the icon picker shows it. */
+    android.graphics.Bitmap signPicture(int id, int px) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(b);
+        float keep = p.getStrokeWidth();
+        drawSign(cv, id, px / 2f, px / 2f, px * 0.4f, 0xFFFFFFFF);
+        p.setStrokeWidth(keep);
+        p.setStyle(Paint.Style.FILL);
+        return b;
+    }
+
     private void drawSign(Canvas cv, int id, float cx, float cy, float s, int ink) {
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);

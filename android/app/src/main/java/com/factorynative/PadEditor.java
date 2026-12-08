@@ -1268,7 +1268,7 @@ final class PadEditor extends FrameLayout {
             f.text = v;
             changed(f);
         });
-        choice(Tr.t("Значок"), f.iconId == 0 ? Tr.t("нет") : "№ " + f.iconId, () -> pickIcon(f.iconId, id -> {
+        choice(Tr.t("Значок"), f.iconId == 0 ? Tr.t("нет") : PadIcons.isSign(f.iconId) ? Tr.t("Знак ") + signName(f.iconId) + " (№ " + f.iconId + ")" : "№ " + f.iconId, () -> pickIcon(f.iconId, id -> {
             f.iconId = id;
             changed(f);
             openPanel();
@@ -2269,15 +2269,16 @@ final class PadEditor extends FrameLayout {
     }
 
     private void pickIcon(int current, Got<Integer> got) {
-        // the rows of the game's icons and the letters (row 0, the drawn signs, is not offered: old ones still draw)
-        String[] rows = new String[PadIcons.ROW_NAMES.length];
+        // "no icon", then the rows: the drawn signs (Enter, the mouse buttons, the menu), the game's icons, the letters
+        String[] rows = new String[PadIcons.ROW_NAMES.length + 1];
         rows[0] = Tr.t("— без значка —");
-        for (int i = 1; i < PadIcons.ROW_NAMES.length; i++) rows[i] = Tr.t(PadIcons.ROW_NAMES[i]);
-        PadDialog.list(a, Tr.t("Значок"), rows, -1, i -> {
-            if (i == 0) {
+        for (int i = 0; i < PadIcons.ROW_NAMES.length; i++) rows[i + 1] = Tr.t(PadIcons.ROW_NAMES[i]);
+        PadDialog.list(a, Tr.t("Значок"), rows, -1, pick -> {
+            if (pick == 0) {
                 got.got(0);
                 return;
             }
+            int i = pick - 1;  // the icons' row
             List<Integer> ids = pads.icons.row(i);
             if (ids.isEmpty()) {
                 toast(Tr.t("Значков нет: игра не найдена"));
@@ -2287,12 +2288,13 @@ final class PadEditor extends FrameLayout {
             grid.setColumnCount(6);
             grid.setBackground(PadLook.page(a));
             grid.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
-            PadDialog dlg = new PadDialog(a, rows[i]).content(grid).button("← " + Tr.t("Назад"), () -> pickIcon(current, got))
+            PadDialog dlg = new PadDialog(a, rows[pick]).content(grid).button("← " + Tr.t("Назад"), () -> pickIcon(current, got))
                     .button(Tr.t("Отмена"), null);
             int size = a.dp(46);
             for (int id : ids) {
                 View cell;
                 android.graphics.Bitmap bm = pads.icons.get(id);
+                if (bm == null && PadIcons.isSign(id) && !pads.views.isEmpty()) bm = pads.views.get(0).signPicture(id, size);  // drawn
                 if (bm != null) {
                     android.widget.ImageView iv = new android.widget.ImageView(a);
                     iv.setImageBitmap(bm);
