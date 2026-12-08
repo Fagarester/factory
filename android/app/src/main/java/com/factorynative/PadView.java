@@ -1227,6 +1227,9 @@ final class PadView extends View {
         return e.drawerSide == PadProfile.SIDE_TOP || e.drawerSide == PadProfile.SIDE_BOTTOM;
     }
 
+    /** How far the drawer's handle can go along its edge (px): the panel longer than the handle; 0: no room. */
+    float handleRoom;
+
     private void measureDrawer(int sw, int sh) {
         float s = e.scale;
         int[] g = e.grid();
@@ -1248,13 +1251,17 @@ final class PadView extends View {
             vh = ph + ht;
             boolean top = e.drawerSide == PadProfile.SIDE_TOP;
             panelR.set((vw - pw) / 2, top ? 0 : ht, (vw + pw) / 2, top ? ph : ht + ph);
-            handleR.set((vw - hl) / 2, top ? ph : 0, (vw + hl) / 2, top ? ph + ht : ht);
+            handleRoom = Math.max(0, pw - hl);
+            float hx = (vw - hl) / 2 + e.handleAt * handleRoom / 2;  // moved along the panel ("Ручка вдоль края")
+            handleR.set(hx, top ? ph : 0, hx + hl, top ? ph + ht : ht);
         } else {
             vw = pw + ht;
             vh = Math.max(ph, hl);
             boolean left = e.drawerSide == PadProfile.SIDE_LEFT;
             panelR.set(left ? 0 : ht, (vh - ph) / 2, left ? pw : ht + pw, (vh + ph) / 2);
-            handleR.set(left ? pw : 0, (vh - hl) / 2, left ? pw + ht : ht, (vh + hl) / 2);
+            handleRoom = Math.max(0, ph - hl);
+            float hy = (vh - hl) / 2 + e.handleAt * handleRoom / 2;
+            handleR.set(left ? pw : 0, hy, left ? pw + ht : ht, hy + hl);
         }
         halfW = vw / 2;
         halfH = vh / 2;

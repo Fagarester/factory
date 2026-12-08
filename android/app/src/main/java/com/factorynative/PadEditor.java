@@ -541,6 +541,7 @@ final class PadEditor extends FrameLayout {
     // ---- the element's panel
 
     private boolean panelIsElement;
+    private boolean handleShown;  // the drawer's panel shows the handle's slider
 
     private void closePanel() {
         if (selected != null) {
@@ -1185,6 +1186,15 @@ final class PadEditor extends FrameLayout {
                     changed(e);
                     openPanel();
                 }));
+                // the handle along the edge, where the panel is longer than it (a row at the top or bottom, a column
+                // at a side, a grid wide or high enough); else it stays in the middle
+                handleShown = selected.handleRoom > 1;
+                if (handleShown) slider(Tr.t("Ручка вдоль края, % (0 — середина)"), -100, 100, Math.round(e.handleAt * 100), v -> {
+                    e.handleAt = v / 100f;
+                    changed(e);
+                });
+                else note(Tr.t("Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, "
+                        + "сбоку — столбцом (или сеткой пошире)."));
                 choice(Tr.t("Раскладка"), layoutName(e.drawerLayout), () -> pick(Tr.t("Раскладка"), PadProfile.DRAWER_LAYOUTS,
                         this::layoutName, v -> {
                             e.drawerLayout = v;
@@ -1195,6 +1205,8 @@ final class PadEditor extends FrameLayout {
                     e.gridColumns = v;
                     e.gridByRows = false;
                     changed(e);
+                    boolean room = selected.handleRoom > 1;
+                    if (room != handleShown) panel.post(this::openPanel);  // the handle's slider comes or goes
                 });
                 String[] counts = new String[12];
                 for (int k = 0; k < counts.length; k++) counts[k] = String.valueOf(k + 1);

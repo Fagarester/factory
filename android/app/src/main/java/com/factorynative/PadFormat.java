@@ -201,6 +201,7 @@ final class PadFormat {
                 o.put("drawer", new JSONObject().put("side", SIDES[Math.max(0, Math.min(3, e.drawerSide))])
                         .put("layout", map(LAYOUTS, e.drawerLayout, 0)).put("columns", e.gridColumns).put("rows", e.gridRows)
                         .put("byRows", e.gridByRows).put("autoClose", e.autoClose));
+                if (e.handleAt != 0) o.getJSONObject("drawer").put("handle", r3(e.handleAt));
                 break;
             case "CUSTOM_MENU":
                 o.put("menu", new JSONObject().put("open", e.trigger.toLowerCase(Locale.ROOT)).put("autoClose", e.autoClose)
@@ -374,6 +375,7 @@ final class PadFormat {
             e.gridRows = Math.max(1, d.optInt("rows", 3));
             e.gridByRows = d.optBoolean("byRows", false);
             e.autoClose = d.optBoolean("autoClose", false);
+            e.handleAt = (float) Math.max(-1, Math.min(1, d.optDouble("handle", 0)));
         }
         JSONObject m = o.optJSONObject("menu");
         if (m != null) {

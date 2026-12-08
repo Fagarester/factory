@@ -347,6 +347,7 @@ final class PadProfile {
         float radialAngle, radialDistance = 1f;
         // the side drawer
         int drawerSide = SIDE_LEFT, gridColumns = 3, gridRows = 3;
+        float handleAt;  // the drawer's handle along its edge: -1 (left / top end of the panel) .. 0 the middle .. 1
         String drawerLayout = "VERTICAL";
         boolean gridByRows, autoClose;
         /** The look of a button and of an own menu's root (null until read or made). */

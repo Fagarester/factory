@@ -240,6 +240,12 @@ public class PadTest {
         check(Math.abs(fb2.look.rest.aspect - aspect) < 1e-3 && fb2.look.rest.fx.equals("BEVEL") && fb2.look.pressed.fx.equals("INSET") && fb2.look.rest.color == FactorioPad.GREY
                 && fb2.look.pressed.color == FactorioPad.ORANGE && fb2.style.contentColor == FactorioPad.LABEL,
                 "Factorio look: a wheel's colours, its form kept, round trip");
+        PadProfile.Element hd = PadProfile.Element.of("SIDE_DRAWER");
+        check(trip(hd).handleAt == 0 && !PadFormat.writeElement(hd).getJSONObject("drawer").has("handle"), "drawer handle: middle by default, not written");
+        hd.handleAt = -0.6f;
+        JSONObject hj = PadFormat.writeElement(hd);
+        hj.getJSONObject("drawer").put("handle", 5);
+        check(Math.abs(trip(hd).handleAt + 0.6f) < 1e-3 && PadFormat.readElement(hj).handleAt == 1f, "drawer handle: round trip, kept within -1..1");
         PadProfile.Element bv = PadProfile.Element.of("BUTTON");
         bv.look.rest.fx = "BEVEL";
         bv.look.rest.fxSize = 0.25f;
