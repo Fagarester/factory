@@ -367,6 +367,14 @@ public class GameActivity extends SDLActivity {
         if (drive != null) drive.steerStop(v);
     }
 
+    /** The chosen profile's name while the profile controls are not in use (not loaded): from its file, not the file's name. */
+    private String chosenPadName() {
+        String file = PadControls.chosen(this);
+        PadProfile.installBundled(this);  // a new install: the bundled ones may not be in the folder yet
+        for (PadProfile p : PadProfile.list()) if (p.file.equals(file) && p.name != null && !p.name.isEmpty()) return p.name;
+        return file.replace(PadProfile.EXT, "");
+    }
+
     /** The driving keys' editor over the game: the code editor for their own keys (without Lua: places only). */
     void openDriveEditor() {
         if (drive == null) return;
@@ -1846,8 +1854,7 @@ public class GameActivity extends SDLActivity {
         padName.setGravity(Gravity.CENTER);
         padName.setMaxWidth(dp(200));  // a long name ends in … (the radio's label keeps its room)
         Runnable showPadName = () -> {
-            padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name
-                    : PadControls.chosen(this).replace(PadProfile.EXT, "")) + "  ▾");
+            padName.setText(Tr.t("Профиль: ") + (pads != null && pads.profile != null ? pads.profile.name : chosenPadName()) + "  ▾");
             PadLook.button(this, padName);
             // as wide as its text (the look's shrinking needs a set width: off), a small button
             padName.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
