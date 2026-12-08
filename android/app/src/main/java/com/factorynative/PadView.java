@@ -492,10 +492,19 @@ final class PadView extends View {
         if (turnBy != 0) cv.rotate(turnBy, cx, cy);
         PadProfile.Element was = face;
         face = f;
-        drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : contentOf(f), labelOf(f), f.iconId,
-                Math.abs(rest.aspect - 1) < 0.2f, f == e ? e.scale : b / (3 * u), f.iconScale);
+        // a quick bar slot, a shortcut, a button by the minimap without an own label: the game's picture of it
+        String special = f.type.equals("BUTTON") && (f.text == null || f.text.isEmpty()) && f.iconId == 0 ? special(f) : null;
+        if (special == null || !drawPicture(cv, 0, special, cx, cy, Math.min(hw, hh) * 2 * 0.72f * f.iconScale))
+            drawContent(cv, cx, cy, hw * 2 - sw * 2, hh * 2 - sw * 2, dark ? DARK : contentOf(f), labelOf(f), f.iconId,
+                    Math.abs(rest.aspect - 1) < 0.2f, f == e ? e.scale : b / (3 * u), f.iconScale);
         face = was;
         cv.restore();
+    }
+
+    /** The face's first quick bar slot, shortcut or button by the minimap, or null. */
+    static String special(PadProfile.Element f) {
+        for (String k : f.bindings) if (PadBinding.isShortcut(k) || PadBinding.isQuickBar(k) || PadBinding.isSide(k)) return k;
+        return null;
     }
 
     /** The face whose label drawContent draws now (its icon filter and strength). */

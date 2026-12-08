@@ -69,6 +69,8 @@ final class PadControls {
             views.add(v);
         }
         place();
+        h.removeCallbacks(pictures);
+        if (shown) h.post(pictures);
     }
 
     /** The elements' sizes and places for the parent's size now. */
@@ -130,7 +132,28 @@ final class PadControls {
         }
     }
 
+    /** Whether the element shows a picture of the game's (a slot's item and count, a switch's state): redrawn often. */
+    private static boolean pictured(PadProfile.Element e) {
+        for (String k : e.bindings) if (PadBinding.isShortcut(k) || PadBinding.isQuickBar(k) || PadBinding.isSide(k)) return true;
+        for (PadProfile.Node n : e.nodes) if (pictured(n.face)) return true;
+        return false;
+    }
+
+    /** The pictures of the game's slots and switches follow the game: those elements redrawn twice a second. */
+    private final Runnable pictures = new Runnable() {
+        @Override public void run() {
+            boolean any = false;
+            for (PadView v : views) if (pictured(v.e)) {
+                any = true;
+                if (v.getVisibility() == View.VISIBLE) v.invalidate();
+            }
+            if (any && shown) h.postDelayed(this, 500);
+        }
+    };
+
     void show(boolean on) {
+        h.removeCallbacks(pictures);
+        if (on) h.post(pictures);
         shown = on;
         if (!on) releaseAll();
         for (PadView v : views) {
@@ -142,6 +165,8 @@ final class PadControls {
 
     /** Shows (fading in) or hides (fading out) as the keys of the game do. */
     void fade(boolean on) {
+        h.removeCallbacks(pictures);
+        if (on) h.post(pictures);
         shown = on;
         if (!on) releaseAll();
         for (PadView v : views) {

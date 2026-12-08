@@ -1903,7 +1903,11 @@ final class PadEditor extends FrameLayout {
                 setHotkeys(e, keys);
             })));
             TextView name = new TextView(a);
-            name.setText(PadBinding.label(keys.get(i)) + "  (" + keys.get(i) + ")");
+            String k = keys.get(i);
+            boolean special = PadBinding.isShortcut(k) || PadBinding.isQuickBar(k) || PadBinding.isSide(k);
+            name.setText(special ? PadBinding.label(k) : PadBinding.label(k) + "  (" + k + ")");
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             name.setTextSize(14);
             name.setTextColor(Color.WHITE);
             name.setGravity(Gravity.CENTER_VERTICAL);
@@ -1914,10 +1918,27 @@ final class PadEditor extends FrameLayout {
             row.addView(name, nl);
             box.addView(row);
         }
-        if (keys.size() < 4) box.addView(chip(keys.isEmpty() ? "＋ " + Tr.t("Добавить клавишу") : "＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), null, v -> {
+        LinearLayout tools = new LinearLayout(a);
+        tools.setGravity(Gravity.CENTER_VERTICAL);
+        if (keys.size() < 4) tools.addView(chip(keys.isEmpty() ? "＋ " + Tr.t("Добавить клавишу") : "＋ " + Tr.t("Горячая клавиша"), () -> pickBinding(Tr.t("Горячая клавиша"), null, v -> {
             keys.add(v);
             setHotkeys(e, keys);
         })));
+        if (!gamepad) {  // a quick bar slot, a shortcut, a button by the minimap: the button becomes that one, with its picture
+            TextView bag = chip("🎒", () -> pickSlot(specialOf(e), v -> {
+                setHotkeys(e, java.util.Collections.singletonList(v));
+                openPanel();
+            }));
+            bag.setContentDescription(Tr.t("Быстрая панель и ярлыки"));
+            tools.addView(bag);
+        }
+        box.addView(tools);
+    }
+
+    /** The button's quick bar slot / shortcut / side button now (for 🎒 to mark), or null. */
+    private static String specialOf(PadProfile.Element e) {
+        for (String k : e.bindings) if (PadBinding.isShortcut(k) || PadBinding.isQuickBar(k) || PadBinding.isSide(k)) return k;
+        return null;
     }
 
     private void setHotkeys(PadProfile.Element e, java.util.List<String> keys) {
@@ -2027,9 +2048,21 @@ final class PadEditor extends FrameLayout {
 
     /** A slot of the game's quick bar for binding i: its two rows (1–10 above, 11–20 below) with their pictures. */
     private void pickSlot(PadProfile.Element e, int i) {
+        pickSlot(e.binding(i), v -> {
+            e.setItemKeys(i, java.util.Collections.singletonList(v));
+            changed(e);
+            openPanel();
+        });
+    }
+
+    /**
+     * The window of the game's quick bar slots, shortcuts and buttons by the minimap (their pictures); got: the binding
+     * picked (QUICKBAR_n, SHORTCUT_name, SIDE_name), current: the one now (marked).
+     */
+    private void pickSlot(String now, Got<String> got) {
         PadDialog w = new PadDialog(a, Tr.t("Быстрая панель и ярлыки"));
         a.qb.refreshSlots(true);
-        int current = PadBinding.quickBarSlot(e.binding(i));
+        int current = PadBinding.quickBarSlot(now);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(PadLook.page(a));
@@ -2059,9 +2092,7 @@ final class PadEditor extends FrameLayout {
                 slot.addView(num);
                 slot.setOnClickListener(v -> {
                     w.dismiss();
-                    e.setItemKeys(i, java.util.Collections.singletonList("QUICKBAR_" + (n + 1)));
-                    changed(e);
-                    openPanel();
+                    got.got("QUICKBAR_" + (n + 1));
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(40), 1f);
                 lp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
@@ -2082,7 +2113,7 @@ final class PadEditor extends FrameLayout {
         head.setPadding(a.dp(4), a.dp(8), 0, a.dp(2));
         box.addView(head);
         java.util.List<String> cuts = a.qb.shortcuts();
-        String currentCut = PadBinding.shortcutName(e.binding(i));
+        String currentCut = PadBinding.shortcutName(now);
         LinearLayout row = null;
         for (int k = 0; k < cuts.size(); k++) {
             if (k % 10 == 0) {
@@ -2112,9 +2143,7 @@ final class PadEditor extends FrameLayout {
             slot.setContentDescription(cut);
             slot.setOnClickListener(v -> {
                 w.dismiss();
-                e.setItemKeys(i, java.util.Collections.singletonList("SHORTCUT_" + cut));
-                changed(e);
-                openPanel();
+                got.got("SHORTCUT_" + cut);
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(40), 1f);
             lp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
@@ -2133,7 +2162,7 @@ final class PadEditor extends FrameLayout {
         sideHead.setText(Tr.t("Кнопки у мини-карты") + (live.isEmpty() ? Tr.t(" — в игре не найдены") : " — " + Tr.t("в игре") + ": " + live.size()));
         java.util.List<String> sides = new java.util.ArrayList<>();
         for (String[] sd : QuickBarPanel.SIDE) if (live.isEmpty() || live.containsKey(sd[0])) sides.add(sd[0]);
-        String currentSide = PadBinding.sideName(e.binding(i));
+        String currentSide = PadBinding.sideName(now);
         LinearLayout srow = null;
         for (int k = 0; k < sides.size(); k++) {
             if (k % 10 == 0) {
@@ -2155,9 +2184,7 @@ final class PadEditor extends FrameLayout {
             slot.setContentDescription(sd);
             slot.setOnClickListener(v -> {
                 w.dismiss();
-                e.setItemKeys(i, java.util.Collections.singletonList("SIDE_" + sd));
-                changed(e);
-                openPanel();
+                got.got("SIDE_" + sd);
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, a.dp(40), 1f);
             lp.setMargins(a.dp(1), a.dp(1), a.dp(1), a.dp(1));
