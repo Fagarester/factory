@@ -229,6 +229,26 @@ final class Tutorial extends FrameLayout {
         buttons.addView(back);
         buttons.addView(next);
         card.addView(buttons);
+        if (c.skinned()) {  // in the gear menu's look: the game's window, its caption, fonts and buttons
+            card.setBackground(c.skin.frame());
+            int pad = c.skin.px(14);
+            card.setPadding(pad, pad, pad, pad);
+            PadLook.heading(c, title);
+            body.setTypeface(c.skin.regular);
+            count.setTypeface(c.skin.regular);
+            for (android.widget.Button b : new android.widget.Button[] {quit, back, next}) {
+                b.setAllCaps(false);
+                b.setTextSize(14);
+                b.setMinHeight(0);
+                b.setMinimumHeight(0);
+                b.setPadding(dp(14), dp(6), dp(14), dp(6));
+                PadLook.button(c, b);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+                lp.height = dp(38);
+                lp.setMargins(dp(3), 0, dp(3), 0);
+                b.setLayoutParams(lp);
+            }
+        }
         addView(card, new FrameLayout.LayoutParams(dp(330), FrameLayout.LayoutParams.WRAP_CONTENT));
         setVisibility(GONE);
     }

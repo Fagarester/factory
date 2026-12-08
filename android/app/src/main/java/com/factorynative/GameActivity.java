@@ -2019,6 +2019,10 @@ public class GameActivity extends SDLActivity {
         leaveGamepad[0] = () -> {
             if (padBtn.isChecked()) modes[prefs.getInt("lastScreenMode", 1) == 0 ? 0 : 1].setChecked(true);
         };
+        // the first game's choice of the controls (chooseControls): as the menu's own marks, so it stays in step
+        pickStandard = () -> stdKind.setChecked(true);
+        pickProfile = () -> padKind.setChecked(true);
+        pickGamepad = () -> padBtn.setChecked(true);
         if (controlMode == 2) {  // the gamepad mode: no kind marked
             kindSync[0] = true;
             for (android.widget.RadioButton k : kinds) k.setChecked(false);
@@ -2446,8 +2450,76 @@ public class GameActivity extends SDLActivity {
      * The tutorial once after the install: in the first game world (a new game or a save), 2 s after the player
      * is in it (the keys have slid in). Shown once, whether finished or closed; not with a mouse or a keyboard.
      */
+    private Runnable pickStandard, pickProfile, pickGamepad;  // the gear menu's marks of the kinds and the gamepad
+
+    /**
+     * The first game of a new install: which controls (the standard keys, the custom profile, the on-screen gamepad),
+     * in the gear menu's look; the standard keys' tutorial comes after choosing them.
+     */
+    private void chooseControls() {
+        PadDialog w = new PadDialog(this, Tr.t("Выберите управление"));
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        String[][] rows = {
+            {Tr.t("Стандартные кнопки"), Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу после выбора — "
+                    + "короткое обучение.")},
+            {Tr.t("Кастомное управление"), Tr.t("Профиль «Factorio»: кнопки, ярлыки игры, шторка быстрой панели, "
+                    + "радиальное меню. Всё двигается и настраивается карандашом.")},
+            {Tr.t("Геймпад"), Tr.t("Экранный геймпад: игра включает своё управление для геймпада.")}};
+        Runnable[] picks = {() -> {
+            if (pickStandard != null) pickStandard.run();
+            hudHandler.postDelayed(() -> {
+                if (tutorial == null || tutorial.getVisibility() != View.VISIBLE) startTutorial();
+            }, 400);
+        }, () -> {
+            if (pickProfile != null) pickProfile.run();
+        }, () -> {
+            if (pickGamepad != null) pickGamepad.run();
+        }};
+        for (int i = 0; i < rows.length; i++) {
+            final int k = i;
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setBackground(PadLook.choiceBox(this, false));
+            box.setPadding(dp(8), dp(6), dp(8), dp(6));
+            TextView b = new TextView(this);
+            b.setText(rows[i][0]);
+            b.setTextSize(15);
+            b.setGravity(Gravity.CENTER);
+            PadLook.button(this, b);
+            b.setOnClickListener(v -> {
+                w.dismiss();
+                picks[k].run();
+            });
+            box.addView(b, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)));
+            TextView note = PadDialog.text(this, rows[i][1]);
+            note.setTextSize(13);
+            box.addView(note);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, dp(3), 0, dp(3));
+            l.addView(box, lp);
+        }
+        TextView later = PadDialog.text(this, Tr.t("Поменять можно в любой момент: шестерёнка → «Управление»."));
+        later.setTextSize(12);
+        l.addView(later);
+        w.cancelable(false).content(l);
+        w.width(520);
+    }
+
     private void firstWorldTutorial(boolean world) {
         if (getIntent().getIntExtra(EXTRA_BENCH_SECONDS, 0) > 0) return;  // a measurement: nothing over the game
+        if (world && !externalInput && !menuOpen()) {  // a new install's first game: the choice of the controls first
+            android.content.SharedPreferences prefs = getSharedPreferences("game", MODE_PRIVATE);
+            if (!prefs.getBoolean("controlsChosen", false) && !prefs.getBoolean("tutorialAutoShown", false)) {
+                long now = android.os.SystemClock.uptimeMillis();
+                if (worldSince == 0) worldSince = now;
+                if (now - worldSince < 2000) return;
+                // asked once; the tutorial comes only with the standard keys (chooseControls)
+                prefs.edit().putBoolean("controlsChosen", true).putBoolean("tutorialAutoShown", true).apply();
+                chooseControls();
+                return;
+            }
+        }
         if (!world || !keysShown || externalInput || keyColumn != standardColumn) {
             worldSince = 0;
             return;
