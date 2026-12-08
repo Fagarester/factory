@@ -1927,28 +1927,26 @@ public class GameActivity extends SDLActivity {
         LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
         stdRow.addView(learn, stdRow.getChildCount() - 1, learnLp);
+        // the note beside the pencil when the buttons go under the name (an upright screen), else under the row
+        TextView stdNote = menuNote(CustomKeys.available() ? Tr.t("Клавиши и стик слева; карандаш — свои кнопки на Lua.")
+                : Tr.t("Клавиши и стик слева."));
+        stdNote.setPadding(dp(8), dp(2), dp(4), dp(4));
+        stdRow.setNote(stdNote);
         stdBox.addView(stdRow);
-        stdBox.addView(menuNote(CustomKeys.available()
-                ? Tr.t("Столбец клавиш и стик слева. Карандаш — свои кнопки и их код на Lua.")
-                : Tr.t("Столбец клавиш и стик слева.")));
         android.widget.CheckBox driveBox = new android.widget.CheckBox(this);
         driveBox.setText(Tr.t("Кнопки транспорта (эксперимент)"));
         driveBox.setTextSize(14);
         driveBox.setChecked(DriveKeys.enabled(this));
-        // the driving keys: folded under an arrow at their row's left (open or not: remembered), the switch stays seen
-        LinearLayout driveHead = new LinearLayout(this);
-        driveHead.setGravity(Gravity.CENTER_VERTICAL);
+        // the driving keys: folded under an arrow left of their pencil (open or not: remembered), the switch stays seen
         TextView fold = new TextView(this);
         fold.setTextSize(14);
         fold.setGravity(Gravity.CENTER);
         fold.setContentDescription(Tr.t("Свернуть или развернуть"));
         PadLook.button(this, fold);
-        LinearLayout.LayoutParams foldLp = new LinearLayout.LayoutParams(dp(32), dp(32));
-        foldLp.setMargins(0, dp(2), dp(4), dp(2));
-        driveHead.addView(fold, foldLp);
-        driveHead.addView(kindRow(driveBox, null, Tr.t("Расположение кнопок транспорта"), this::openDriveEditor),
-                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        stdBox.addView(driveHead);
+        fold.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        fold.setTextSize(14);
+        fold.setMinWidth(dp(32));
+        stdBox.addView(kindRow(driveBox, fold, Tr.t("Расположение кнопок транспорта"), this::openDriveEditor));
         LinearLayout driveBody = new LinearLayout(this);
         driveBody.setOrientation(LinearLayout.VERTICAL);
         stdBox.addView(driveBody);
