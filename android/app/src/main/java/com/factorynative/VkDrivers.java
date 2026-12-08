@@ -19,7 +19,7 @@ import org.json.JSONObject;
  * Custom Vulkan drivers for the Vulkan renderer on Adreno (Turnip and the like, as Winlator, GameHub and the
  * emulators use): a driver zip in the AdrenoTools layout (meta.json with "name", "driverVersion" / "packageVersion",
  * "libraryName", and the .so) is unpacked into the app's own storage (files/vkdrivers/<id>/ — a driver cannot be
- * loaded from the shared storage), one is chosen (files/vkdrivers/chosen.txt, empty = the system's), and the game gets it
+ * loaded from the shared storage), one is chosen (Download/FactorioNative/vk-driver.txt, empty = the system's), and the game gets it
  * as FN_VK_DRIVER_DIR / FN_VK_DRIVER_NAME / FN_VK_HOOKS (libfnsdl vk_core.c loads it through libadrenotools; one that
  * does not load: the system's).
  */
@@ -73,16 +73,16 @@ final class VkDrivers {
     }
 
     /**
-     * The chosen driver, or null: the system's. Kept in files/vkdrivers/chosen.txt, not in the preferences: the game's
-     * process writes it and the launcher's reads it when it starts the game (preferences of another process can be
-     * stale there: 0.372–0.374, the chosen Turnip never reached the game).
+     * The chosen driver, or null: the system's. One file, Download/FactorioNative/vk-driver.txt (the driver's folder
+     * name), read anew by each process: the game's (the gear menu) writes it, the launcher's reads it when it starts
+     * the game. Not the preferences: another process's copy of them can be stale (0.372–0.376: the menu showed the
+     * system's while the launcher started Turnip, and the other way round).
      */
-    static Driver chosen(Context c, SharedPreferences launcher) {
+    static Driver chosen(Context c, SharedPreferences unused) {
         String id = "";
-        File f = new File(root(c), "chosen.txt");
         try {
+            File f = Dirs.work("vk-driver.txt");
             if (f.isFile()) id = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim();
-            else if (launcher != null) id = launcher.getString("vkDriver", "");  // chosen before 0.375: kept
         } catch (IOException e) {
             id = "";
         }
@@ -93,13 +93,13 @@ final class VkDrivers {
     /** The driver to use from the next start of the game ("" : the system's). */
     static void choose(Context c, String id) {
         try {
-            File root = root(c);
-            if (!root.isDirectory() && !root.mkdirs()) return;
-            File t = new File(root, "chosen.txt.tmp");
+            File f = Dirs.work("vk-driver.txt"), t = Dirs.work("vk-driver.txt.tmp");
+            File d = f.getParentFile();
+            if (d != null && !d.isDirectory()) d.mkdirs();
             java.nio.file.Files.write(t.toPath(), id.getBytes("UTF-8"));
-            t.renameTo(new File(root, "chosen.txt"));
-        } catch (IOException ignored) {
-            // not written: the choice stays as it was
+            if (!t.renameTo(f)) java.nio.file.Files.write(f.toPath(), id.getBytes("UTF-8"));
+        } catch (IOException e) {
+            android.widget.Toast.makeText(c, Tr.t("Выбор драйвера не записан: ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
