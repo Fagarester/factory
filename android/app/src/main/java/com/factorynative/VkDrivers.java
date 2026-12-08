@@ -19,7 +19,7 @@ import org.json.JSONObject;
  * Custom Vulkan drivers for the Vulkan renderer on Adreno (Turnip and the like, as Winlator, GameHub and the
  * emulators use): a driver zip in the AdrenoTools layout (meta.json with "name", "driverVersion" / "packageVersion",
  * "libraryName", and the .so) is unpacked into the app's own storage (files/vkdrivers/<id>/ — a driver cannot be
- * loaded from the shared storage), one is chosen (launcher prefs vkDriver, "" = the system's), and the game gets it
+ * loaded from the shared storage), one is chosen (files/vkdrivers/chosen.txt, empty = the system's), and the game gets it
  * as FN_VK_DRIVER_DIR / FN_VK_DRIVER_NAME / FN_VK_HOOKS (libfnsdl vk_core.c loads it through libadrenotools; one that
  * does not load: the system's).
  */
@@ -72,11 +72,34 @@ final class VkDrivers {
         }
     }
 
-    /** The chosen driver, or null: the system's. */
+    /**
+     * The chosen driver, or null: the system's. Kept in files/vkdrivers/chosen.txt, not in the preferences: the game's
+     * process writes it and the launcher's reads it when it starts the game (preferences of another process can be
+     * stale there: 0.372–0.374, the chosen Turnip never reached the game).
+     */
     static Driver chosen(Context c, SharedPreferences launcher) {
-        String id = launcher.getString("vkDriver", "");
-        if (id.isEmpty()) return null;
+        String id = "";
+        try {
+            File f = new File(root(c), "chosen.txt");
+            if (f.isFile()) id = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim();
+        } catch (IOException e) {
+            id = "";
+        }
+        if (id.isEmpty() || id.contains("/") || id.contains("..")) return null;
         return read(new File(root(c), id));
+    }
+
+    /** The driver to use from the next start of the game ("" : the system's). */
+    static void choose(Context c, String id) {
+        try {
+            File root = root(c);
+            if (!root.isDirectory() && !root.mkdirs()) return;
+            File t = new File(root, "chosen.txt.tmp");
+            java.nio.file.Files.write(t.toPath(), id.getBytes("UTF-8"));
+            t.renameTo(new File(root, "chosen.txt"));
+        } catch (IOException ignored) {
+            // not written: the choice stays as it was
+        }
     }
 
     /** The game's settings for the chosen driver (none: the system's). */

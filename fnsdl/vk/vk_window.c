@@ -784,6 +784,8 @@ static void write_status(int asked) {
       VkPhysicalDeviceProperties2 p2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &dp};
       vkGetPhysicalDeviceProperties2(vk.pd, &p2);
       snprintf(drv, sizeof drv, "%s %s", dp.driverName, dp.driverInfo);
+      for (char *c = drv; *c; c++)
+        if (*c == '\n' || *c == '\r' || *c == '\t') *c = ' ';  // one line (Qualcomm's info has several)
     }
     fprintf(f, "vulkan\t%s\t%s\t%s\t%s\n", vk.props.deviceName, vk_driver_in_use, drv, vk_custom_failed ? "custom-failed" : "");
   } else

@@ -187,13 +187,13 @@ final class GraphicsPage {
                     VkDrivers.Driver d = list.get(k);
                     PadDialog.confirm(a, Tr.t("Удалить драйвер «") + d.name + "»?", Tr.t("Удалить"), () -> {
                         VkDrivers.delete(d.dir);
-                        if (now != null && now.id.equals(d.id)) a.launcherPrefs().edit().putString("vkDriver", "").commit();
+                        if (now != null && now.id.equals(d.id)) VkDrivers.choose(a, "");
                         after.run();
                     });
                 });
                 return;
             }
-            a.launcherPrefs().edit().putString("vkDriver", i == 0 ? "" : list.get(i - 1).id).commit();
+            VkDrivers.choose(a, i == 0 ? "" : list.get(i - 1).id);
             after.run();
         });
     }
@@ -231,7 +231,7 @@ final class GraphicsPage {
                         new PadDialog(a, Tr.t("Импорт драйвера")).message(Tr.t("Не получилось: ") + fe).button("OK", null).show();
                         return;
                     }
-                    a.launcherPrefs().edit().putString("vkDriver", fd.id).commit();
+                    VkDrivers.choose(a, fd.id);
                     android.widget.Toast.makeText(a, Tr.t("Драйвер «") + fd.name + Tr.t("» выбран — нужен перезапуск игры"),
                             android.widget.Toast.LENGTH_LONG).show();
                     after.run();
