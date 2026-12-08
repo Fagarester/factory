@@ -1,0 +1,111 @@
+package com.factorynative;
+
+/**
+ * The game's look for the profile elements (the bundled "Factorio" profile, every new element of the profile editor,
+ * "Стиль Factorio" for a whole profile): a light grey button lit from above (the fill darkening downwards), a dark
+ * edge, a dark slot round it, orange while pressed, dark labels — as the game's own buttons. Only the colours, lines
+ * and effects change; the forms (corner, aspect, turn, sizes) stay the element's.
+ */
+final class FactorioPad {
+    private FactorioPad() {}
+
+    static final int GREY_TOP = 0xBDBDBD, GREY_BOTTOM = 0x7A7A7A, ORANGE_TOP = 0xFFD27F, ORANGE_BOTTOM = 0xE08A1E;
+    static final int EDGE = 0x161616, EDGE_PRESSED = 0x3B2A10, SLOT = 0x242324, LABEL = 0x1E1E1E;
+
+    /** A face lit from above: grey at rest, orange pressed. */
+    static void face(PadProfile.Layer l, boolean pressed, float alpha) {
+        l.fillGrad = false;
+        l.color = pressed ? ORANGE_TOP : GREY_TOP;
+        l.alpha = alpha;
+        l.fx = "GRADIENT_L";
+        l.fxStrength = 1f;
+        l.fxColor = pressed ? ORANGE_BOTTOM : GREY_BOTTOM;
+        l.line = true;
+        l.lineColor = pressed ? EDGE_PRESSED : EDGE;
+        l.lineAlpha = 1f;
+        l.lineGrad = false;
+        l.neon = false;
+        l.pressAlpha = 0;
+        l.morph = -1;
+        l.anim = "NONE";
+    }
+
+    /** The dark slot round a button (or a panel, a ring): no line, no effect. */
+    static void slot(PadProfile.Layer l, float alpha, boolean line) {
+        l.fillGrad = false;
+        l.color = SLOT;
+        l.alpha = alpha;
+        l.fx = "NONE";
+        l.line = line;
+        l.lineColor = EDGE;
+        l.lineAlpha = 0.8f;
+        l.lineGrad = false;
+        l.neon = false;
+        l.pressAlpha = 0;
+        l.morph = -1;
+        l.anim = "NONE";
+    }
+
+    /** A button's look: the face in both states, the slot behind. */
+    static void button(PadProfile.Look l) {
+        face(l.rest, false, 1f);
+        face(l.pressed, true, 1f);
+        slot(l.bgRest, 0.85f, false);
+        slot(l.bgPressed, 0.85f, false);
+        l.morphMs = 120;
+    }
+
+    /** The element in the game's look (its kind's parts: an own menu's buttons, a radial menu's ring too). */
+    static void style(PadProfile.Element e) {
+        switch (e.type) {
+            case "STICK":  // the knob a little see-through over the world, the ring a dark see-through slot
+                face(e.look.rest, false, 0.85f);
+                face(e.look.pressed, true, 0.9f);
+                slot(e.look.bgRest, 0.3f, true);
+                slot(e.look.bgPressed, 0.4f, true);
+                break;
+            case "SIDE_DRAWER":  // its buttons the face, its panel the slot with an edge
+                button(e.look);
+                slot(e.look.bgRest, 0.9f, true);
+                slot(e.look.bgPressed, 0.9f, true);
+                break;
+            case "RADIAL_MENU":
+                button(e.look);
+                if (e.sectorLook == null) {  // the ring's buttons in the look too: rounded sectors
+                    e.sectorLook = new PadProfile.Look();
+                    e.sectorLook.rest.corner = e.sectorLook.pressed.corner = 0.3f;
+                }
+                button(e.sectorLook);
+                break;
+            case "CUSTOM_MENU":
+                button(e.look);
+                nodes(e.nodes);
+                break;
+            case "VEHICLE":
+                return;  // seen only in the editor
+            default:  // a button, a wheel, the older kinds
+                button(e.look);
+                break;
+        }
+        e.style.contentColor = LABEL;
+        e.style.contentAlpha = 1f;
+    }
+
+    private static void nodes(java.util.List<PadProfile.Node> l) {
+        for (PadProfile.Node n : l) {
+            style(n.face);
+            nodes(n.children);
+        }
+    }
+
+    /** A new element of the editor: the look, and a button's form as the game's (nearly square, pushed in a little). */
+    static void fresh(PadProfile.Element e) {
+        if (e.type.equals("BUTTON")) {
+            e.look.rest.corner = e.look.pressed.corner = 0.18f;
+            e.look.bgRest.corner = e.look.bgPressed.corner = 0.2f;
+            e.look.bgRest.scale = e.look.bgPressed.scale = 1.1f;
+            e.look.pressed.scale = e.look.rest.scale * 0.92f;
+        }
+        style(e);
+    }
+}

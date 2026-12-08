@@ -496,6 +496,7 @@ final class PadEditor extends FrameLayout {
         for (int i = 0; i < names.length; i++) names[i] = typeName(PadProfile.NEW_TYPES[i]);
         PadDialog.list(a, Tr.t("Новый элемент"), names, -1, i -> {
             PadProfile.Element e = PadProfile.Element.of(PadProfile.NEW_TYPES[i]);
+            FactorioPad.fresh(e);  // every new element in the game's look
             work.elements.add(e);
             if (e.type.equals("VEHICLE")) vehicleParts(e);
             rebuild(e);
@@ -524,8 +525,11 @@ final class PadEditor extends FrameLayout {
             keys |= "KEYS".equals(x.vehiclePart);
             stick |= "STICK".equals(x.vehiclePart);
         }
-        if (!keys) work.elements.addAll(PadProfile.Element.vehicleKeys());
-        if (!stick && ve.drive.equals("STICK")) work.elements.add(PadProfile.Element.vehicleStick());
+        List<PadProfile.Element> made = new java.util.ArrayList<>();
+        if (!keys) made.addAll(PadProfile.Element.vehicleKeys());
+        if (!stick && ve.drive.equals("STICK")) made.add(PadProfile.Element.vehicleStick());
+        for (PadProfile.Element x : made) FactorioPad.fresh(x);
+        work.elements.addAll(made);
     }
 
     /** No transport element left: its parts go too. */
@@ -1062,6 +1066,7 @@ final class PadEditor extends FrameLayout {
         if (!gamepad) choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.NEW_TYPES, this::typeName, t -> {
             if (t.equals(e.type)) return;
             PadProfile.Element n = PadProfile.Element.of(t);
+            FactorioPad.fresh(n);
             n.x = e.x;
             n.y = e.y;
             n.scale = e.scale;
@@ -1602,6 +1607,12 @@ final class PadEditor extends FrameLayout {
             PadLook.rows(a, list);
         };
         fill[0].run();
+        w.button(Tr.t("Стиль Factorio"), () -> PadDialog.confirm(a, Tr.t("Все элементы профиля «") + work.name
+                + Tr.t("» — в стиле Factorio? Цвета, контуры и эффекты заменятся, формы и размеры останутся. "
+                + "«Отмена» в редакторе вернёт как было."), Tr.t("Применить"), () -> {
+            for (PadProfile.Element x : work.elements) FactorioPad.style(x);
+            rebuild(selected != null ? selected.e : null);
+        }));
         w.button(Tr.t("Импорт"), this::importProfile);
         w.button("＋", () -> {  // a new empty profile, open in the editor
             PadProfile n = new PadProfile();
@@ -1770,6 +1781,7 @@ final class PadEditor extends FrameLayout {
             n.dy = Math.round(Math.sin(ang) * dist * 2) / 2f;
             n.size = parent == null ? 2.5f : 2.2f;
             n.face = PadProfile.Element.menuButton(PadBinding.NONE);
+            FactorioPad.style(n.face);  // a new button in the game's look
             list.add(n);
             changed(e);
             openNode(e, n);
