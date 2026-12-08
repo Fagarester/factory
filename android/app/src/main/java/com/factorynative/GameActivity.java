@@ -1744,6 +1744,23 @@ public class GameActivity extends SDLActivity {
         });
     }
 
+    /** The on-screen gamepad's layout to use (its profiles). */
+    void chooseGamepadProfile(Runnable after) {
+        java.util.List<PadProfile> list = GamepadView.list();
+        if (list.isEmpty()) return;
+        String[] names = new String[list.size()];
+        int cur = -1;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = list.get(i).name;
+            if (list.get(i).file.equals(GamepadView.chosen(this))) cur = i;
+        }
+        PadDialog.list(this, Tr.t("Профиль геймпада"), names, cur, i -> {
+            GamepadView.choose(this, list.get(i).file);
+            if (gamepad != null) gamepad.pads.apply(GamepadView.load(this));
+            if (after != null) after.run();
+        });
+    }
+
     TextView menuNote(String text) {
         TextView t = new TextView(this);
         t.setText(text);
@@ -2013,10 +2030,31 @@ public class GameActivity extends SDLActivity {
         android.widget.RadioButton[] modes = {touchBtn, cursorBtn, padBtn};
         for (android.widget.RadioButton rb : modes) {
             rb.setTextSize(15);
-            if (rb == padBtn) padModeBox.addView(kindRow(padBtn, null, Tr.t("Редактор геймпада"), () -> {
-                padBtn.setChecked(true);
-                openGamepadEditor();
-            }));
+            if (rb == padBtn) {
+                // the gamepad's layout in use (its profiles: GamepadView.BUNDLED and the player's), as the custom one's
+                TextView gpName = new TextView(this);
+                gpName.setGravity(Gravity.CENTER);
+                gpName.setSingleLine(true);
+                gpName.setMaxWidth(dp(200));
+                Runnable showGpName = () -> {
+                    String name = gamepad != null && gamepad.pads.profile != null ? gamepad.pads.profile.name : null;
+                    if (name == null) for (PadProfile p : GamepadView.list())  // the menu is made before the gamepad
+                        if (p.file.equals(GamepadView.chosen(this))) name = p.name;
+                    if (name == null) name = "Factorio";
+                    gpName.setText(Tr.t("Профиль: ") + name + "  ▾");
+                    PadLook.button(this, gpName);
+                    gpName.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+                    gpName.setTextSize(14);
+                    gpName.setPadding(dp(12), 0, dp(12), 0);
+                    gpName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                };
+                showGpName.run();
+                gpName.setOnClickListener(v -> chooseGamepadProfile(showGpName));
+                padModeBox.addView(kindRow(padBtn, gpName, Tr.t("Редактор геймпада"), () -> {
+                    padBtn.setChecked(true);
+                    openGamepadEditor();
+                }));
+            }
             else touchBox.addView(rb);
             if (rb == touchBtn) touchBox.addView(menuNote(Tr.t("Касание экрана — клик в этом месте.")));
             if (rb == cursorBtn) touchBox.addView(menuNote(Tr.t("Экран как тачпад: палец двигает курсор, касание — клик, касание и сразу ведение — перетаскивание.")));

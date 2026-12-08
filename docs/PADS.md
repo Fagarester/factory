@@ -64,6 +64,16 @@ also nearly square, pushed in a little), new own-menu buttons and the transport'
 Factorio» puts a whole profile in it (colours, lines and effects only; forms and sizes stay). The bundled "Factorio"
 profile (controls-2) is made with it; a player's saved copy is kept as it is (installBundled).
 
+## Looks and the gamepad's profiles (0.367)
+
+FactorioPad.LOOKS: FACTORIO (above), ORANGE (dark see-through, orange line and labels, orange pressed in), GLASS (faint
+white with a gleam, white line and labels, a glow pressed). A profile keeps its look ("look" in the file, Factorio not
+written): the editor's new elements take it; "Профиль ▾" → «Стиль» (the gamepad editor: «Стиль») puts all in one.
+Bundled: controls-2 "Factorio", controls-3 "Оранжевый", controls-4 "Стекло" (the same layout). The on-screen gamepad
+has profiles too: *.fnpad in the profiles' folder, GamepadView.BUNDLED (gamepad-factorio/-orange/-glass, made from
+GamepadView.standard() in code, written when missing or not saved by the player), the old gamepad.fnpad is one of them;
+prefs gamepadProfile (default gamepad-factorio); the gear menu's «Профиль: … ▾» beside the gamepad's pencil.
+
 ## Rules
 
 - Each element is its own view in the overlay: a full-screen layer that holds a finger gets every further finger

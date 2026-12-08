@@ -18,8 +18,13 @@ import org.libsdl.app.SDLControllerManager;
 final class GamepadView extends FrameLayout {
     /** The joystick's id among the Android devices: far from the real ones. */
     static final int DEVICE_ID = 0x46550001;
-    /** The layout's file, in the profiles' folder (not .fnp: not one of the profiles). */
-    static final String FILE = "gamepad.fnpad";
+    /** The layouts' files, in the profiles' folder (.fnpad: not one of the profile controls' .fnp). */
+    static final String EXT = ".fnpad";
+    /** The one layout before 0.367 (the player's, if saved): one of the layouts now. */
+    static final String FILE = "gamepad" + EXT;
+    /** The bundled layouts: the standard one in each look (FactorioPad.LOOKS); the first is the default. */
+    static final String[][] BUNDLED = {{"gamepad-factorio" + EXT, "FACTORIO"}, {"gamepad-orange" + EXT, "ORANGE"},
+        {"gamepad-glass" + EXT, "GLASS"}};
 
     private boolean attached;
     final PadControls pads;
@@ -32,25 +37,100 @@ final class GamepadView extends FrameLayout {
         addView(anchor, new LayoutParams(0, 0));
         pads = new PadControls(a, this, anchor);
         pads.gamepad = this;
-        pads.apply(load());
+        pads.apply(load(a));
         pads.show(true);  // shown with this view
     }
 
-    /** The layout: the player's file, else the standard one (as the old fixed gamepad). */
-    static PadProfile load() {
-        java.io.File f = new java.io.File(PadProfile.dir(), FILE);
-        if (f.isFile()) try {
+    static String chosen(android.content.Context c) {
+        return c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).getString("gamepadProfile", BUNDLED[0][0]);
+    }
+
+    static void choose(android.content.Context c, String file) {
+        c.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).edit().putString("gamepadProfile", file).apply();
+    }
+
+    /** The chosen layout (the bundled ones written first if missing), else the standard one in the game's look. */
+    static PadProfile load(android.content.Context c) {
+        installBundled();
+        PadProfile p = read(new java.io.File(PadProfile.dir(), chosen(c)));
+        return p != null ? p : bundled("FACTORIO");
+    }
+
+    /** A layout file, or null (none, broken). */
+    private static PadProfile read(java.io.File f) {
+        if (!f.isFile()) return null;
+        try {
             String text = PadProfile.read(f);
             PadProfile p = PadProfile.parse(text);
-            p.file = FILE;
+            p.file = f.getName();
             // a layout saved before "Показывать стик" (0.296): its sticks shown, as the gamepad's are by default
             if (!text.contains("\"shown\"")) for (PadProfile.Element e : p.elements)
                 if (e.type.equals("STICK")) e.stickShown = true;
             return p;
         } catch (Exception broken) {
-            // the standard one instead
+            return null;
         }
-        return standard();
+    }
+
+    /** All layouts: the bundled ones first (in their order), then the others by name. */
+    static java.util.List<PadProfile> list() {
+        installBundled();
+        java.util.List<PadProfile> l = new java.util.ArrayList<>(), rest = new java.util.ArrayList<>();
+        for (String[] b : BUNDLED) {
+            PadProfile p = read(new java.io.File(PadProfile.dir(), b[0]));
+            if (p != null) l.add(p);
+        }
+        java.io.File[] fs = PadProfile.dir().listFiles((d, n) -> n.endsWith(EXT));
+        if (fs != null) for (java.io.File f : fs) {
+            boolean bundled = false;
+            for (String[] b : BUNDLED) bundled |= b[0].equals(f.getName());
+            PadProfile p = bundled ? null : read(f);
+            if (p != null) rest.add(p);
+        }
+        rest.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
+        l.addAll(rest);
+        return l;
+    }
+
+    /** The bundled layouts into the folder: a missing one written, one never saved by the player brought up to date. */
+    static void installBundled() {
+        java.io.File d = PadProfile.dir();
+        if (!d.isDirectory() && !d.mkdirs()) return;
+        for (String[] b : BUNDLED) {
+            java.io.File f = new java.io.File(d, b[0]);
+            try {
+                String want = bundled(b[1]).json();
+                if (f.isFile()) {
+                    String have = PadProfile.read(f);
+                    if (have.equals(want) || PadProfile.parse(have).userModified) continue;
+                }
+                java.nio.file.Files.write(f.toPath(), want.getBytes("UTF-8"));
+            } catch (Exception e) {
+                // no folder access yet, or a broken file of the player's: left as it is
+            }
+        }
+    }
+
+    /** The standard layout in a look (FactorioPad.LOOKS), as its bundled file. */
+    static PadProfile bundled(String look) {
+        PadProfile p = standard();
+        FactorioPad.profile(p, look);
+        p.name = PadEditor.lookName(look);
+        for (String[] b : BUNDLED) if (b[1].equals(look)) p.file = b[0];
+        // A B X Y keep their colours (on the game's grey a darker shade, to be read)
+        boolean grey = look.equals("FACTORIO");
+        for (PadProfile.Element e : p.elements) {
+            int c;
+            switch (e.binding(0)) {
+                case "GAMEPAD_Y": c = grey ? 0x7A5A00 : 0xE8C030; break;
+                case "GAMEPAD_B": c = grey ? 0x9A1E1E : 0xE04848; break;
+                case "GAMEPAD_A": c = grey ? 0x2E6E1E : 0x60C040; break;
+                case "GAMEPAD_X": c = grey ? 0x1E4A8E : 0x4890E8; break;
+                default: continue;
+            }
+            e.style.contentColor = c;
+        }
+        return p;
     }
 
     /** The see-through buttons (gear menu): the elements' own see-through (the view's alpha would cut them square). */

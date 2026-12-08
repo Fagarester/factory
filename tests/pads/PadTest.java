@@ -240,6 +240,22 @@ public class PadTest {
         check(Math.abs(fb2.look.rest.aspect - aspect) < 1e-3 && fb2.look.rest.fx.equals("BEVEL") && fb2.look.pressed.fx.equals("INSET") && fb2.look.rest.color == FactorioPad.GREY
                 && fb2.look.pressed.color == FactorioPad.ORANGE && fb2.style.contentColor == FactorioPad.LABEL,
                 "Factorio look: a wheel's colours, its form kept, round trip");
+        // the profile's look: kept in the file, every element in it (orange, glass), an unknown one → Factorio
+        PadProfile lp = new PadProfile();
+        lp.name = "x";
+        lp.elements.add(PadProfile.Element.of("BUTTON"));
+        lp.elements.add(PadProfile.Element.of("STICK"));
+        FactorioPad.profile(lp, "ORANGE");
+        PadProfile lp2 = PadProfile.parse(lp.json());
+        check(lp2.look.equals("ORANGE") && lp2.elements.get(0).look.rest.lineColor == FactorioPad.AMBER
+                && lp2.elements.get(0).look.pressed.color == FactorioPad.AMBER && lp2.elements.get(0).style.contentColor == FactorioPad.AMBER_LABEL,
+                "profile look: orange, round trip");
+        FactorioPad.profile(lp, "GLASS");
+        lp2 = PadProfile.parse(lp.json());
+        check(lp2.look.equals("GLASS") && lp2.elements.get(0).look.rest.alpha < 0.2f && lp2.elements.get(0).look.pressed.fx.equals("BLOOM")
+                && lp2.elements.get(0).look.bgRest.alpha == 0f && lp2.elements.get(1).look.bgRest.line, "profile look: glass, round trip");
+        check(PadProfile.parse(new JSONObject(lp.json()).put("look", "neon").toString()).look.equals("FACTORIO")
+                && !new JSONObject(new PadProfile().json()).has("look"), "profile look: unknown → Factorio, Factorio not written");
         PadProfile.Element hd = PadProfile.Element.of("SIDE_DRAWER");
         check(trip(hd).handleAt == 0 && !PadFormat.writeElement(hd).getJSONObject("drawer").has("handle"), "drawer handle: middle by default, not written");
         hd.handleAt = -0.6f;

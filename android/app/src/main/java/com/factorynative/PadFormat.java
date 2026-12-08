@@ -97,6 +97,7 @@ final class PadFormat {
         o.put("version", VERSION);
         o.put("name", p.name);
         if (p.cursorSpeed != 1f) o.put("cursorSpeed", r3(p.cursorSpeed));
+        if (!p.look.equals("FACTORIO")) o.put("look", p.look.toLowerCase(Locale.ROOT));
         if (p.userModified) o.put("saved", true);
         if (!p.style.empty()) o.put("style", p.style.json());
         JSONArray els = new JSONArray();
@@ -269,6 +270,8 @@ final class PadFormat {
         PadProfile p = new PadProfile();
         p.name = o.optString("name", "Профиль");
         p.cursorSpeed = (float) o.optDouble("cursorSpeed", 1);
+        String look = o.optString("look", "factorio").toUpperCase(Locale.ROOT);
+        p.look = Arrays.asList(FactorioPad.LOOKS).contains(look) ? look : "FACTORIO";
         p.userModified = o.optBoolean("saved", false);
         p.style = PadProfile.Style.read(o.optJSONObject("style"));
         JSONArray els = o.optJSONArray("elements");

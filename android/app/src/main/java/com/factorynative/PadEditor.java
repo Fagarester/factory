@@ -82,13 +82,16 @@ final class PadEditor extends FrameLayout {
         iconTool("↶", Tr.t("Шаг назад"), this::undo);
         iconTool("↷", Tr.t("Шаг вперёд"), this::redo);
         iconTool("＋", Tr.t("Элемент"), this::add);
-        if (gamepad) tool(Tr.t("Сбросить"), () -> PadDialog.confirm(a, Tr.t("Вернуть стандартную раскладку геймпада?"),
+        if (gamepad) tool(Tr.t("Сбросить"), () -> PadDialog.confirm(a, Tr.t("Вернуть стандартную раскладку геймпада (в стиле этого профиля)?"),
                 Tr.t("Сбросить"), () -> {
-                    work = GamepadView.standard();
+                    String file = work.file, look = work.look;
+                    work = GamepadView.bundled(look);
+                    work.file = file;
                     rebuild(null);
                     edited();
                 }));
         else tool(Tr.t("Профиль ▾"), this::profileMenu);
+        if (gamepad) tool(Tr.t("Стиль"), this::styleMenu);
         tool("⇅", () -> {
             barBottom = !barBottom;
             ((LayoutParams) top.getLayoutParams()).gravity = (barBottom ? Gravity.BOTTOM : Gravity.TOP) | Gravity.END;
@@ -486,6 +489,7 @@ final class PadEditor extends FrameLayout {
                     e.bindings[0] = b;
                     e.text = PadBinding.label(b);
                 }
+                FactorioPad.fresh(e, work.look);  // in the layout's look
                 work.elements.add(e);
                 rebuild(e);
                 openPanel();
@@ -496,7 +500,7 @@ final class PadEditor extends FrameLayout {
         for (int i = 0; i < names.length; i++) names[i] = typeName(PadProfile.NEW_TYPES[i]);
         PadDialog.list(a, Tr.t("Новый элемент"), names, -1, i -> {
             PadProfile.Element e = PadProfile.Element.of(PadProfile.NEW_TYPES[i]);
-            FactorioPad.fresh(e);  // every new element in the game's look
+            FactorioPad.fresh(e, work.look);  // every new element in the profile's look
             work.elements.add(e);
             if (e.type.equals("VEHICLE")) vehicleParts(e);
             rebuild(e);
@@ -528,7 +532,7 @@ final class PadEditor extends FrameLayout {
         List<PadProfile.Element> made = new java.util.ArrayList<>();
         if (!keys) made.addAll(PadProfile.Element.vehicleKeys());
         if (!stick && ve.drive.equals("STICK")) made.add(PadProfile.Element.vehicleStick());
-        for (PadProfile.Element x : made) FactorioPad.fresh(x);
+        for (PadProfile.Element x : made) FactorioPad.fresh(x, work.look);
         work.elements.addAll(made);
     }
 
@@ -1067,7 +1071,7 @@ final class PadEditor extends FrameLayout {
         if (!gamepad) choice(Tr.t("Вид"), typeName(e.type), () -> pick(Tr.t("Вид"), PadProfile.NEW_TYPES, this::typeName, t -> {
             if (t.equals(e.type)) return;
             PadProfile.Element n = PadProfile.Element.of(t);
-            FactorioPad.fresh(n);
+            FactorioPad.fresh(n, work.look);
             n.x = e.x;
             n.y = e.y;
             n.scale = e.scale;
@@ -1629,12 +1633,7 @@ final class PadEditor extends FrameLayout {
             PadLook.rows(a, list);
         };
         fill[0].run();
-        w.button(Tr.t("Стиль Factorio"), () -> PadDialog.confirm(a, Tr.t("Все элементы профиля «") + work.name
-                + Tr.t("» — в стиле Factorio? Цвета, контуры и эффекты заменятся, формы и размеры останутся. "
-                + "«Отмена» в редакторе вернёт как было."), Tr.t("Применить"), () -> {
-            for (PadProfile.Element x : work.elements) FactorioPad.style(x);
-            rebuild(selected != null ? selected.e : null);
-        }));
+        w.button(Tr.t("Стиль"), this::styleMenu);
         w.button(Tr.t("Импорт"), this::importProfile);
         w.button("＋", () -> {  // a new empty profile, open in the editor
             PadProfile n = new PadProfile();
@@ -1643,6 +1642,25 @@ final class PadEditor extends FrameLayout {
             saveNew(n);
         });
         w.show();
+    }
+
+    static String lookName(String look) {
+        switch (look) {
+            case "ORANGE": return Tr.t("Оранжевый");
+            case "GLASS": return Tr.t("Стекло");
+            default: return "Factorio";
+        }
+    }
+
+    /** The whole profile in one of the looks (FactorioPad): colours, lines, effects; the forms stay. «Отмена» undoes. */
+    private void styleMenu() {
+        int now = java.util.Arrays.asList(FactorioPad.LOOKS).indexOf(work.look);
+        String[] names = new String[FactorioPad.LOOKS.length];
+        for (int i = 0; i < names.length; i++) names[i] = lookName(FactorioPad.LOOKS[i]);
+        PadDialog.list(a, Tr.t("Стиль всех элементов (цвета, контуры, эффекты; формы и места остаются)"), names, now, i -> {
+            FactorioPad.profile(work, FactorioPad.LOOKS[i]);
+            rebuild(selected != null ? selected.e : null);
+        });
     }
 
     // ---- export and import: .fnp files in Download (FNative-profiles, or Download itself for files from elsewhere)
@@ -1803,7 +1821,7 @@ final class PadEditor extends FrameLayout {
             n.dy = Math.round(Math.sin(ang) * dist * 2) / 2f;
             n.size = parent == null ? 2.5f : 2.2f;
             n.face = PadProfile.Element.menuButton(PadBinding.NONE);
-            FactorioPad.style(n.face);  // a new button in the game's look
+            FactorioPad.style(n.face, work.look);  // a new button in the profile's look
             list.add(n);
             changed(e);
             openNode(e, n);

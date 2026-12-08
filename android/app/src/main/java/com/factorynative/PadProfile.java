@@ -554,6 +554,8 @@ final class PadProfile {
 
     String name = "Профиль";
     float cursorSpeed = 1f;
+    /** The profile's look (FactorioPad.LOOKS): new elements of the editor take it. */
+    String look = "FACTORIO";
     Style style = new Style();
     final List<Element> elements = new ArrayList<>();
     boolean userModified;
