@@ -1457,6 +1457,7 @@ public class GameActivity extends SDLActivity {
     private void showMenu(boolean on) {
         menuScrim.setVisibility(on ? View.VISIBLE : View.GONE);
         menuPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) graphics.refresh();  // what runs now (written by the game after the menu was made)
         if (!on && netPage != null) netPage.onPause();  // the camera closes with the menu
         if (!on && netChat != null) {  // the chat's keyboard goes with the menu
             View f = getCurrentFocus();

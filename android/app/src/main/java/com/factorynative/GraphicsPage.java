@@ -134,6 +134,13 @@ final class GraphicsPage {
         return b;
     }
 
+    /** Re-reads what runs now (the menu opens): "Сейчас работает" and the restart's light. */
+    private Runnable rendererRefresh;
+
+    void refresh() {
+        if (rendererRefresh != null) rendererRefresh.run();
+    }
+
     /** The Vulkan driver in use now: "system", a custom one's file name, or null (Vulkan not running). */
     private String runningDriver() {
         try {
@@ -294,8 +301,10 @@ final class GraphicsPage {
         r.addView(vkRow);
         (lp.getBoolean("vulkan", false) ? vk : gles).setChecked(true);
         box.addView(r);
-        TextView running = a.menuNote(runningNow());  // what the game runs now (libfnsdl's vk-status.txt)
-        if (running.getText().length() > 0) box.addView(running);
+        // what the game runs now (libfnsdl's vk-status.txt of this start; read anew each time the menu opens: the menu
+        // is made before the game writes it)
+        TextView running = a.menuNote("");
+        box.addView(running);
         // ANGLE: only with OpenGL ES (the system's OpenGL ES on Vulkan), shown while OpenGL ES is chosen
         android.widget.CheckBox angle = new android.widget.CheckBox(a);
         angle.setText(Tr.t("ANGLE (системный, OpenGL ES через Vulkan)"));
@@ -314,8 +323,11 @@ final class GraphicsPage {
         android.content.res.ColorStateList plain = restart.getTextColors();
         // the driver Vulkan runs on now ("system" or its file), from libfnsdl's vk-status.txt (what "Сейчас работает"
         // shows); without it (not Vulkan now) the start's own setting
-        String nowDriver = runningDriver();
         Runnable mark = () -> {
+            String now = runningNow();
+            running.setText(now);
+            running.setVisibility(now.isEmpty() ? View.GONE : View.VISIBLE);
+            String nowDriver = runningDriver();
             angle.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);
             VkDrivers.Driver d = VkDrivers.chosen(a, a.launcherPrefs());
             driver.setText(Tr.t("Драйвер: ") + (d != null ? d.name : Tr.t("системный")) + "  ▾");
@@ -343,6 +355,7 @@ final class GraphicsPage {
             mark.run();
         });
         mark.run();
+        rendererRefresh = mark;
         android.widget.CheckBox cache = new android.widget.CheckBox(a);
         cache.setText(Tr.t("Кэш атласов игры — быстрая загрузка со второго запуска"));
         cache.setTextSize(15);

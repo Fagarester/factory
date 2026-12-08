@@ -453,6 +453,7 @@ public class LauncherActivity extends Activity {
      */
     void launchGame(Measure m) {
         GameSource.ensureNoMedia(gameDir());
+        Dirs.work("vk-status.txt").delete();  // the last start's: the gear menu waits for this start's
         // The game's atlas cache holds BC (GPU with BC) or the ETC2 blocks the game wrote itself (no BC: libfnsdl
         // tex/direct.c). Dropped when that changes, and without BC when the last start with this game binary could not
         // make the game write ETC2: that cache was written from textures that cannot be read back.
