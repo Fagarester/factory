@@ -256,6 +256,15 @@ public class PadTest {
                 && lp2.elements.get(0).look.bgRest.alpha == 0f && lp2.elements.get(1).look.bgRest.line, "profile look: glass, round trip");
         check(PadProfile.parse(new JSONObject(lp.json()).put("look", "neon").toString()).look.equals("FACTORIO")
                 && !new JSONObject(new PadProfile().json()).has("look"), "profile look: unknown → Factorio, Factorio not written");
+        PadProfile.Element rb = PadProfile.Element.of("BUTTON");
+        rb.look.rest.corner = 1f;
+        rb.look.rest.aspect = 1.7f;
+        FactorioPad.style(rb, "GLASS");
+        PadProfile.Element rb2 = trip(rb), knob = PadProfile.Element.of("STICK");
+        float ringScale = knob.look.bgRest.scale;
+        FactorioPad.style(knob, "ORANGE");
+        check(rb2.look.bgRest.corner == 1f && Math.abs(rb2.look.bgPressed.aspect - 1.7f) < 1e-3 && knob.look.bgRest.scale == ringScale,
+                "looks: the slot of the button's form (round, wide), a stick's ring kept");
         PadProfile.Element hd = PadProfile.Element.of("SIDE_DRAWER");
         check(trip(hd).handleAt == 0 && !PadFormat.writeElement(hd).getJSONObject("drawer").has("handle"), "drawer handle: middle by default, not written");
         hd.handleAt = -0.6f;

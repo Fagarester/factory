@@ -93,13 +93,39 @@ final class FactorioPad {
         }
     }
 
-    /** A button's look: the face in both states, the slot behind. */
+    /** A button's look: the face in both states, the slot behind (of the face's form). */
     static void button(String look, PadProfile.Look l) {
         face(look, l.rest, false, 1f);
         face(look, l.pressed, true, 1f);
         slot(look, l.bgRest, 0.85f, false);
         slot(look, l.bgPressed, 0.85f, false);
         l.morphMs = 120;
+        followForm(l);
+    }
+
+    /**
+     * The slot behind a button of the button's own form: its corner, aspect and turn (a round button on a round slot,
+     * a wide one on a wide one; 0.367 had square slots under round buttons). Its size stays a little bigger.
+     */
+    static void followForm(PadProfile.Look l) {
+        for (PadProfile.Layer b : new PadProfile.Layer[] {l.bgRest, l.bgPressed}) {
+            b.corner = l.rest.corner;
+            b.aspect = l.rest.aspect;
+            b.rotation = l.rest.rotation;
+        }
+    }
+
+    /** Every button-like look of the element (an own menu's buttons, the radial ring too) with slots of its form. */
+    static void followForms(PadProfile.Element e) {
+        if (e.type.equals("STICK") || e.type.equals("SIDE_DRAWER") || e.type.equals("VEHICLE")) return;  // ring, panel
+        followForm(e.look);
+        if (e.sectorLook != null) followForm(e.sectorLook);
+        java.util.ArrayDeque<PadProfile.Node> todo = new java.util.ArrayDeque<>(e.nodes);
+        while (!todo.isEmpty()) {
+            PadProfile.Node n = todo.poll();
+            followForm(n.face.look);
+            todo.addAll(n.children);
+        }
     }
 
     static int label(String look) {
@@ -165,7 +191,6 @@ final class FactorioPad {
     static void fresh(PadProfile.Element e, String look) {
         if (e.type.equals("BUTTON")) {
             e.look.rest.corner = e.look.pressed.corner = 0.18f;
-            e.look.bgRest.corner = e.look.bgPressed.corner = 0.2f;
             e.look.bgRest.scale = e.look.bgPressed.scale = 1.1f;
             e.look.pressed.scale = e.look.rest.scale * 0.92f;
         }

@@ -15,14 +15,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -81,14 +81,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -148,14 +148,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -213,14 +213,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -278,14 +278,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -343,14 +343,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -410,14 +410,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -477,14 +477,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -625,14 +625,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -692,14 +692,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -759,14 +759,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -825,14 +825,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -890,14 +890,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -957,14 +957,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1023,14 +1023,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1089,14 +1089,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1154,14 +1154,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1219,14 +1219,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1287,14 +1287,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1352,14 +1352,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1417,14 +1417,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1482,14 +1482,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1549,14 +1549,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1632,14 +1632,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1699,14 +1699,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1766,14 +1766,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1833,14 +1833,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.1
      },
      "rest": {
-      "corner": 0.2,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -1989,15 +1989,14 @@
    "look": {
     "background": {
      "pressed": {
-      "aspect": 0.295,
-      "corner": 0.1,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.08
      },
      "rest": {
-      "corner": 0.21,
+      "corner": 0.18,
       "fill": {
        "color": "#62000000"
       },
@@ -2069,14 +2068,14 @@
    "look": {
     "background": {
      "pressed": {
-      "corner": 0.25,
+      "corner": 0.19,
       "fill": {
        "color": "#62000000"
       },
       "size": 1.15
      },
      "rest": {
-      "corner": 0.26,
+      "corner": 0.19,
       "fill": {
        "color": "#62000000"
       },
@@ -2123,14 +2122,14 @@
     "buttonsLook": {
      "background": {
       "pressed": {
-       "corner": 0.25,
+       "corner": 0.3,
        "fill": {
         "color": "#62000000"
        },
        "size": 1.15
       },
       "rest": {
-       "corner": 0.25,
+       "corner": 0.3,
        "fill": {
         "color": "#62000000"
        },
