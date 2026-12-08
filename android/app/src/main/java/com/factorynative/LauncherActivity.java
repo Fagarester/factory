@@ -501,7 +501,7 @@ public class LauncherActivity extends Activity {
         }
         Intent game = new Intent(this, GameActivity.class).putExtra(GameActivity.EXTRA_ARGS, argList.toArray(new String[0]))
                 .putExtra(GameActivity.EXTRA_OUTPUT_SCALE, prefs.getInt("outputScale", 100) / 100f)
-                .putExtra(GameActivity.EXTRA_POWER_METER, prefs.getBoolean("powerMeter", true))
+                .putExtra(GameActivity.EXTRA_POWER_METER, prefs.getBoolean("powerMeter", false))  // the HUD: off on a new install (the gear menu turns it on)
                 .putExtra(AppLog.EXTRA, LogSettings.appFlags(prefs));
         if (m != null)
             game.putExtra(GameActivity.EXTRA_BENCH_SECONDS, m.seconds)

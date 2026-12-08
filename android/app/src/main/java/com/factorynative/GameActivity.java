@@ -1922,16 +1922,41 @@ public class GameActivity extends SDLActivity {
         stdRow.addView(learn, stdRow.getChildCount() - 1, learnLp);
         stdBox.addView(stdRow);
         stdBox.addView(menuNote(CustomKeys.available()
-                ? Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Карандаш — свои кнопки: двигать, менять размер, "
-                        + "добавлять и удалять, у каждой свой код на Lua («Сбросить» в редакторе — обратно к обычным).")
-                : Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева.")));
+                ? Tr.t("Столбец клавиш и стик слева. Карандаш — свои кнопки и их код на Lua.")
+                : Tr.t("Столбец клавиш и стик слева.")));
         android.widget.CheckBox driveBox = new android.widget.CheckBox(this);
         driveBox.setText(Tr.t("Кнопки транспорта (эксперимент)"));
         driveBox.setTextSize(14);
         driveBox.setChecked(DriveKeys.enabled(this));
-        stdBox.addView(kindRow(driveBox, null, Tr.t("Расположение кнопок транспорта"), this::openDriveEditor));
-        stdBox.addView(menuNote(Tr.t("В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. "
+        // the driving keys: folded under an arrow at their row's left (open or not: remembered), the switch stays seen
+        LinearLayout driveHead = new LinearLayout(this);
+        driveHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView fold = new TextView(this);
+        fold.setTextSize(14);
+        fold.setGravity(Gravity.CENTER);
+        fold.setContentDescription(Tr.t("Свернуть или развернуть"));
+        PadLook.button(this, fold);
+        LinearLayout.LayoutParams foldLp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        foldLp.setMargins(0, dp(2), dp(4), dp(2));
+        driveHead.addView(fold, foldLp);
+        driveHead.addView(kindRow(driveBox, null, Tr.t("Расположение кнопок транспорта"), this::openDriveEditor),
+                new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        stdBox.addView(driveHead);
+        LinearLayout driveBody = new LinearLayout(this);
+        driveBody.setOrientation(LinearLayout.VERTICAL);
+        stdBox.addView(driveBody);
+        driveBody.addView(menuNote(Tr.t("В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. "
                 + "Паукотрон — стиком.")));
+        Runnable foldShow = () -> {
+            boolean open = prefs.getBoolean("driveSectionOpen", false);
+            fold.setText(open ? "▾" : "▸");
+            driveBody.setVisibility(open ? View.VISIBLE : View.GONE);
+        };
+        fold.setOnClickListener(v -> {
+            prefs.edit().putBoolean("driveSectionOpen", !prefs.getBoolean("driveSectionOpen", false)).apply();
+            foldShow.run();
+        });
+        foldShow.run();
         // under the driving keys, one of two ways to drive (or none), only with the driving keys on
         android.widget.CheckBox fingerBox = new android.widget.CheckBox(this), stickDriveBox = new android.widget.CheckBox(this);
         fingerBox.setText(Tr.t("Езда за пальцем"));
@@ -1947,7 +1972,7 @@ public class GameActivity extends SDLActivity {
         driveWays.addView(fingerNote);
         driveWays.addView(stickDriveBox);
         driveWays.addView(stickNote);
-        stdBox.addView(driveWays);
+        driveBody.addView(driveWays);
         Runnable driveDim = () -> {
             boolean on = driveBox.isChecked();
             for (View v : new View[] {fingerBox, stickDriveBox}) v.setEnabled(on);
@@ -2559,9 +2584,9 @@ public class GameActivity extends SDLActivity {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (worldSince == 0) {
                     worldSince = now;
-                    AppLog.i("first game: in a world, the controls' choice in 2 s");
+                    AppLog.i("first game: in a world, the controls' choice in 0.5 s");
                 }
-                if (now - worldSince < 2000) return;
+                if (now - worldSince < 500) return;  // the world drawn first (the checks run every 0.3 s)
                 // the tutorial comes only with the minimal controls (chooseControls); the flags are set on the choice
                 chooseControls();
                 return;
