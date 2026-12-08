@@ -385,6 +385,8 @@ int vk_core_init(void) {
 #include "adrenotools/driver.h"
 
 const char *vk_driver_in_use = "system";
+char vk_fail_reason[200];  // why Vulkan did not start (vk-status.txt for the app)
+int vk_custom_failed;      // a custom driver was asked for and did not load: the system's instead
 
 static int loader_init(void) {
   static int done;  // 1 loaded, -1 no Vulkan library
@@ -395,10 +397,12 @@ static int loader_init(void) {
     lib = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, NULL, hooks, dir, name, NULL, NULL);
     fnvk_log("custom Vulkan driver %s%s: %s", dir, name, lib ? "loaded" : "failed, the system's instead");
     if (lib) vk_driver_in_use = name;
+    else vk_custom_failed = 1;
   }
   if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
   PFN_vkGetInstanceProcAddr gipa = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : NULL;
   if (!gipa) {
+    snprintf(vk_fail_reason, sizeof vk_fail_reason, "no Vulkan library");
     fnvk_log("no Vulkan library (%s)", dlerror());
     done = -1;
     return 0;
@@ -439,6 +443,7 @@ static int core_init(void) {
     ir = vkCreateInstance(&ici, NULL, &vk.inst);
   }
   if (ir != VK_SUCCESS) {
+    snprintf(vk_fail_reason, sizeof vk_fail_reason, "vkCreateInstance: %s", vk_result_name(ir));
     fnvk_log("vkCreateInstance: %s", vk_result_name(ir));
     return 0;
   }
@@ -447,6 +452,7 @@ static int core_init(void) {
   uint32_t n = 1;
   VkResult er = vkEnumeratePhysicalDevices(vk.inst, &n, &vk.pd);
   if (er < 0 || !n) {
+    snprintf(vk_fail_reason, sizeof vk_fail_reason, "no Vulkan device (%d)", er);
     fnvk_log("no Vulkan device (vkEnumeratePhysicalDevices %d, %u devices)", er, n);
     // proot on the phone: a program under /root sees no device, the same program under /tmp does (2026-11-20)
     vkDestroyInstance(vk.inst, NULL);
@@ -524,6 +530,7 @@ static int core_init(void) {
   dci.pEnabledFeatures = &feat;
   VkResult dr_ = vkCreateDevice(vk.pd, &dci, NULL, &vk.dev);
   if (dr_ != VK_SUCCESS) {
+    snprintf(vk_fail_reason, sizeof vk_fail_reason, "vkCreateDevice: %s", vk_result_name(dr_));
     fnvk_log("vkCreateDevice: %s", vk_result_name(dr_));
     return 0;
   }

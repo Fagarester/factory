@@ -134,6 +134,29 @@ final class GraphicsPage {
         return b;
     }
 
+    /** "Сейчас работает: …" from this start's vk-status.txt (libfnsdl vk_window.c write_status), or "". */
+    private String runningNow() {
+        java.io.File f = Dirs.work("vk-status.txt");
+        if (!f.isFile()) return "";
+        try {
+            String[] p = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim().split("\t", -1);
+            if (p[0].equals("vulkan")) {
+                String drv = p.length > 2 && !p[2].equals("system") ? p[2] : Tr.t("системный");
+                VkDrivers.Driver d = VkDrivers.chosen(a, a.launcherPrefs());
+                if (d != null && p.length > 2 && p[2].equals(d.library)) drv = d.name;
+                String info = p.length > 3 && !p[3].trim().isEmpty() ? " (" + p[3].trim() + ")" : "";
+                String failed = p.length > 4 && p[4].equals("custom-failed") ? Tr.t(". Свой драйвер не загрузился — взят системный") : "";
+                return Tr.t("Сейчас работает: Vulkan, ") + p[1] + Tr.t("; драйвер: ") + drv + info + failed + ".";
+            }
+            String why = p.length > 1 ? p[1].trim() : "";
+            if (why.isEmpty()) return Tr.t("Сейчас работает: OpenGL ES.");
+            return Tr.t("Сейчас работает: OpenGL ES — Vulkan не запустился (")
+                    + (why.equals("renderer") ? Tr.t("Vulkan-рендер не подходит к этой версии игры") : why) + ").";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /**
      * The custom Vulkan driver (VkDrivers): the system's or one imported (a zip from Download, as Winlator's), the
      * chosen lit; a long press deletes one. For the next start of the game (as the renderer).
@@ -259,6 +282,8 @@ final class GraphicsPage {
         r.addView(vkRow);
         (lp.getBoolean("vulkan", false) ? vk : gles).setChecked(true);
         box.addView(r);
+        TextView running = a.menuNote(runningNow());  // what the game runs now (libfnsdl's vk-status.txt)
+        if (running.getText().length() > 0) box.addView(running);
         // ANGLE: only with OpenGL ES (the system's OpenGL ES on Vulkan), shown while OpenGL ES is chosen
         android.widget.CheckBox angle = new android.widget.CheckBox(a);
         angle.setText(Tr.t("ANGLE (системный, OpenGL ES через Vulkan)"));

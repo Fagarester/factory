@@ -761,11 +761,42 @@ static const struct {
 
 static int active = -1;
 
+extern const char *vk_driver_in_use;
+extern char vk_fail_reason[200];
+extern int vk_custom_failed;
+
+/**
+ * What runs, for the app (gear menu → Графика, "Сейчас работает"): <FN_PROF_DIR>/vk-status.txt, tab-separated:
+ * "vulkan", the device, the driver file ("system" or the custom one's), the driver's own name and info, "custom-failed"
+ * when a custom driver did not load; or "gles" and, when Vulkan was asked for, why it did not start.
+ */
+static void write_status(int asked) {
+  const char *d = getenv("FN_PROF_DIR");
+  if (!d) return;
+  char path[512];
+  snprintf(path, sizeof path, "%s/vk-status.txt", d);
+  FILE *f = fopen(path, "w");
+  if (!f) return;
+  if (active) {
+    char drv[300] = "";
+    if (vkGetPhysicalDeviceProperties2 && vk.props.apiVersion >= VK_API_VERSION_1_2) {
+      VkPhysicalDeviceDriverProperties dp = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+      VkPhysicalDeviceProperties2 p2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &dp};
+      vkGetPhysicalDeviceProperties2(vk.pd, &p2);
+      snprintf(drv, sizeof drv, "%s %s", dp.driverName, dp.driverInfo);
+    }
+    fprintf(f, "vulkan\t%s\t%s\t%s\t%s\n", vk.props.deviceName, vk_driver_in_use, drv, vk_custom_failed ? "custom-failed" : "");
+  } else
+    fprintf(f, "gles\t%s\n", asked ? (vk_fail_reason[0] ? vk_fail_reason : "renderer") : "");
+  fclose(f);
+}
+
 // FN_RENDERER=vulkan or nvk: the native renderer (before 0.141 "vulkan" was the GL-on-Vulkan bridge)
 int fnvk_active(void) {
   if (active < 0) {
     const char *r = getenv("FN_RENDERER");
-    active = r && (!strcmp(r, "vulkan") || !strcmp(r, "nvk"));
+    int asked = r && (!strcmp(r, "vulkan") || !strcmp(r, "nvk"));
+    active = asked;
     vk_core_native = active;  // Vulkan 1.1 core, render passes
     if (active && !vk_core_init()) {
       fnvk_log("Vulkan is not usable: OpenGL ES instead");
@@ -773,8 +804,10 @@ int fnvk_active(void) {
     }
     if (active && !nvk_activate()) {
       fnvk_log("native renderer not usable on this game: OpenGL ES instead");
+      if (!vk_fail_reason[0]) snprintf(vk_fail_reason, sizeof vk_fail_reason, "renderer");
       active = 0;  // nothing of the game was changed
     }
+    write_status(asked);
   }
   return active;
 }

@@ -108,3 +108,6 @@ controlsAsked(): старые установки с показанным обу�
 0.372: свой Vulkan-драйвер на Adreno (Turnip и т. п.): libfnsdl на volk (без -lvulkan), libadrenotools + хуки в APK,
 VkDrivers (импорт zip из Download в files/vkdrivers, выбор, удаление), кнопка «Драйвер: … ▾» справа от Vulkan в «Графике»
 (только Qualcomm/Adreno). NVK.md. Ждёт проверки: Vulkan с системным драйвером (регресс?) и с Turnip.
+0.372 на телефоне: оба запуска 22:37/22:42 — OpenGL ES (factorio-current.log: «Initialised OpenGL … OpenGL ES 3.2 V@…»;
+под Vulkan там «(Vulkan, fnvk)», «FNative Vulkan»). Выбран ли был Vulkan — неизвестно. 0.373: libfnsdl пишет
+Download/FactorioNative/vk-status.txt (рендер, устройство, драйвер, причина отказа), «Графика» → строка «Сейчас работает».
