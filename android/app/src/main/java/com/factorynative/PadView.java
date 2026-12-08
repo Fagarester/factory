@@ -2169,10 +2169,17 @@ final class PadView extends View {
                 PadProfile.Layer ly0 = hov ? e.sectorLook.pressed : e.sectorLook.rest;
                 float start = s[0] - 90, margin = Math.min(2f, s[1] * 0.2f);
                 roundedSector(cx, cy, in, out, start + margin, start + s[1] - margin, ly0.corner);
-                if (ly0.alpha > 0) {
+                // its effect as a button's: a gradient is the fill; bloom and the edge (BEVEL, INSET) over the fill
+                Path sp = new Path(path);
+                V sv = state(ly0);
+                boolean grad = ly0.fx.startsWith("GRADIENT");
+                if (grad) effect(cv, sp, ly0.fx, 1f, ly0.fxStrength, ly0.fxSize, ly0.fxColor, sv, hov ? 1f : 0f);
+                if (ly0.alpha > 0 && !grad) {
                     fill(argb(ly0.color, ly0.alpha));
-                    cv.drawPath(path, p);
+                    cv.drawPath(sp, p);
                 }
+                if (over(ly0.fx)) effect(cv, sp, ly0.fx, 1f, ly0.fxStrength, ly0.fxSize, ly0.fxColor, sv, hov ? 1f : 0f);
+                path.set(sp);
                 if (ly0.line) {
                     stroke(ly0.lineColor < 0 ? outline() : argb(ly0.lineColor, ly0.lineAlpha));
                     cv.drawPath(path, p);

@@ -20,7 +20,7 @@ final class FactorioPad {
         l.alpha = alpha;
         l.fx = pressed ? "INSET" : "BEVEL";
         l.fxStrength = 0.7f;
-        l.fxSize = 0.3f;  // a little thinner than the default, as the game's
+        l.fxSize = 0.2f;  // thinner than the default, as the game's (the user: 20 %)
         l.line = true;
         l.lineColor = pressed ? EDGE_PRESSED : EDGE;
         l.lineAlpha = 1f;
