@@ -1838,7 +1838,7 @@ public class GameActivity extends SDLActivity {
         android.widget.RadioButton stdKind = new android.widget.RadioButton(this), padKind = new android.widget.RadioButton(this),
                 luaKind = new android.widget.RadioButton(this);
         android.widget.RadioButton[] kinds = {stdKind, padKind, luaKind};
-        stdKind.setText(Tr.t("Стандартные кнопки"));
+        stdKind.setText(Tr.t("Минимальное управление (минимализм)"));
         padKind.setText(Tr.t("Кастомное управление"));
         luaKind.setText(Tr.t("Редактор с помощью кода"));
         // the profile in use: a button of the menu's look (a plain line of text was hardly seen)
@@ -1889,7 +1889,7 @@ public class GameActivity extends SDLActivity {
         learn.setPadding(dp(12), 0, dp(12), 0);
         learn.setOnClickListener(v -> {
             if (keyColumn != standardColumn) {
-                android.widget.Toast.makeText(this, Tr.t("Обучение показывает стандартные кнопки: выбери «Стандартные кнопки»"),
+                android.widget.Toast.makeText(this, Tr.t("Обучение показывает минимальное управление: выбери «Минимальное управление (минимализм)»"),
                         android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
@@ -2461,13 +2461,14 @@ public class GameActivity extends SDLActivity {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         String[][] rows = {
-            {Tr.t("Стандартные кнопки"), Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу после выбора — "
-                    + "короткое обучение.")},
+            {Tr.t("Минимальное управление (минимализм)"), Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу "
+                    + "после выбора — короткое обучение.")},
             {Tr.t("Кастомное управление"), Tr.t("Профиль «Factorio»: кнопки, ярлыки игры, шторка быстрой панели, "
                     + "радиальное меню. Всё двигается и настраивается карандашом.")},
             {Tr.t("Геймпад"), Tr.t("Экранный геймпад: игра включает своё управление для геймпада.")}};
         Runnable[] picks = {() -> {
             if (pickStandard != null) pickStandard.run();
+            AppLog.i("first game: the minimal controls chosen, the tutorial next");
             hudHandler.postDelayed(() -> {
                 if (tutorial == null || tutorial.getVisibility() != View.VISIBLE) startTutorial();
             }, 400);
@@ -2489,6 +2490,10 @@ public class GameActivity extends SDLActivity {
             PadLook.button(this, b);
             b.setOnClickListener(v -> {
                 w.dismiss();
+                // chosen: asked no more (only now: a window that never showed, or a game closed first, asks again)
+                getSharedPreferences("game", MODE_PRIVATE).edit().putBoolean("controlsChosen", true)
+                        .putBoolean("tutorialAutoShown", true).apply();
+                AppLog.i("first game: controls chosen: " + k);
                 picks[k].run();
             });
             box.addView(b, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)));
@@ -2504,18 +2509,25 @@ public class GameActivity extends SDLActivity {
         l.addView(later);
         w.cancelable(false).content(l);
         w.width(520);
+        chooser = w;
+        AppLog.i("first game: the controls' choice " + (w.d.isShowing() ? "shown" : "NOT shown"));
     }
+
+    private PadDialog chooser;  // the first game's choice of the controls (shown again if it went away unchosen)
 
     private void firstWorldTutorial(boolean world) {
         if (getIntent().getIntExtra(EXTRA_BENCH_SECONDS, 0) > 0) return;  // a measurement: nothing over the game
         if (world && !externalInput && !menuOpen()) {  // a new install's first game: the choice of the controls first
             android.content.SharedPreferences prefs = getSharedPreferences("game", MODE_PRIVATE);
             if (!prefs.getBoolean("controlsChosen", false) && !prefs.getBoolean("tutorialAutoShown", false)) {
+                if (chooser != null && chooser.d.isShowing()) return;  // on the screen: waiting for the choice
                 long now = android.os.SystemClock.uptimeMillis();
-                if (worldSince == 0) worldSince = now;
+                if (worldSince == 0) {
+                    worldSince = now;
+                    AppLog.i("first game: in a world, the controls' choice in 2 s");
+                }
                 if (now - worldSince < 2000) return;
-                // asked once; the tutorial comes only with the standard keys (chooseControls)
-                prefs.edit().putBoolean("controlsChosen", true).putBoolean("tutorialAutoShown", true).apply();
+                // the tutorial comes only with the minimal controls (chooseControls); the flags are set on the choice
                 chooseControls();
                 return;
             }

@@ -1087,7 +1087,7 @@ final class PadEditor extends FrameLayout {
                 if (!gamepad) check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
                 break;
             case "VEHICLE":
-                note(Tr.t("В машине, танке и поезде включает езду, как «Кнопки транспорта» у стандартных кнопок; стики "
+                note(Tr.t("В машине, танке и поезде включает езду, как «Кнопки транспорта» у минимального управления; стики "
                         + "профиля на это время прячутся. В игре сам элемент не виден."));
                 choice(Tr.t("Машина и танк"), driveName(e.drive), () -> pick(Tr.t("Машина и танк"), PadProfile.DRIVES,
                         this::driveName, d -> {
