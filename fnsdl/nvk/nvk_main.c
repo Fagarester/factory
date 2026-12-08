@@ -65,9 +65,6 @@ static const check checks[] = {
     {"_ZN17VideoBitmapOpenGL21generateTextureObjectEPKhb", 0x3940a668, "ldrb w, [bitmap, #0x29] (levels)"},
     {"_ZN17VideoBitmapOpenGL21generateTextureObjectEPKhb", 0xb9402e62, "ldr w, [bitmap, #0x2c] (format)"},
     {"_ZN17VideoBitmapOpenGL21generateTextureObjectEPKhb", 0x9100e001, "add x, bitmap, #0x38"},
-    {"_ZN23GraphicsInterfaceOpenGL22createVideoBitmapArrayEjjjRK13BitmapOptions", 0x91009001, "add x, array, #0x24"},
-    {"_ZN23GraphicsInterfaceOpenGL22createVideoBitmapArrayEjjjRK13BitmapOptions", 0xb9401e62,
-     "ldr w, [array, #0x1c] (format)"},
     {"_ZN17VideoBufferOpenGL9mapBufferEmmb", 0xb9403a61, "ldr w, [buffer, #0x38]"},
     {"_ZN17VideoBufferOpenGL9mapBufferEmmb", 0x39405269, "ldrb w, [buffer, #0x14] (static)"},
     {"_ZN17FramebufferOpenGL25generateFramebufferObjectEv", 0x9100d001, "add x, fb, #0x34"},
@@ -79,8 +76,31 @@ static const check checks[] = {
     {"_ZN23GraphicsInterfaceOpenGL18createSamplerStateERK16SamplerStateSpec", 0xb9400ec0, "ldr w, [spec, #0xc]"},
 };
 
+unsigned nvk_ba_shift;  // VideoBitmapArrayOpenGL: 0 (2.1.19), 4 (2.1.25: a field more at +0x18)
+
+/** The texture array's layout from the game's createVideoBitmapArray: its name at +0x24 (2.1.19) or +0x28 (2.1.25). */
+static int array_layout(void) {
+  const char *fn = "_ZN23GraphicsInterfaceOpenGL22createVideoBitmapArrayEjjjRK13BitmapOptions";
+  const uint32_t *f = nvk_sym(fn);
+  size_t n = app.game_symbol_size ? app.game_symbol_size(fn) / 4 : 0;
+  int old = 0, now = 0;
+  for (size_t k = 0; f && k < n; k++) {
+    uint32_t w = f[k] & 0xfffffc00u;
+    old |= w == (0x91009001u & 0xfffffc00u) || w == (0xb9401e62u & 0xfffffc00u);  // add x, #0x24; ldr w, [#0x1c]
+    now |= w == (0x9100a001u & 0xfffffc00u) || w == (0xb9402262u & 0xfffffc00u);  // add x, #0x28; ldr w, [#0x20]
+  }
+  if (now && !old) nvk_ba_shift = 4;
+  else if (old && !now) nvk_ba_shift = 0;
+  else {
+    nvk_log("layout check: createVideoBitmapArray of an unknown layout");
+    return 0;
+  }
+  nvk_log("texture arrays: %s layout", nvk_ba_shift ? "2.1.25" : "2.1.19");
+  return 1;
+}
+
 static int layout_ok(void) {
-  int bad = 0;
+  int bad = !array_layout();
   for (size_t i = 0; i < sizeof checks / sizeof *checks; i++) {
     const uint32_t *f = nvk_sym(checks[i].fn);
     size_t n = app.game_symbol_size ? app.game_symbol_size(checks[i].fn) : 0;

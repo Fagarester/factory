@@ -331,21 +331,22 @@ static void v_copyDataRaw(const void *bm, void *vec, size_t offset) {
 }
 
 // ---------------------------------------------------------------- texture arrays and 3D textures
-// createVideoBitmapArray(w, h, layers, options): 40-byte VideoBitmapArrayOpenGL
+// createVideoBitmapArray(w, h, layers, options): VideoBitmapArrayOpenGL (BA_SIZE: 40 bytes, 48 in 2.1.25)
 void nvk_t_createVideoBitmapArray_c(void *gi, uint32_t w, uint32_t h, uint32_t layers, const uint8_t *opts,
                                     void **ret) {
   (void)gi;
   static void *vt;
   if (!vt) vt = nvk_vtable("_ZTV22VideoBitmapArrayOpenGL");
-  void *a = nvk_game_new(0x28);
-  memset(a, 0, 0x28);
+  void *a = nvk_game_new(BA_SIZE);
+  memset(a, 0, BA_SIZE);
   FP(a, 0) = vt;
   F32(a, 0x8) = nvk_next_resource_id();
   F32(a, BA_W) = w;
   F32(a, BA_H) = h;
   F32(a, BA_LAYERS) = layers;
-  memcpy((char *)a + 0x18, opts, 8);
-  F32(a, 0x20) = *(const uint32_t *)(opts + 8);
+  if (nvk_ba_shift) F32(a, 0x18) = 1;  // 2.1.25's field (as the game's constructor)
+  memcpy((char *)a + 0x18 + nvk_ba_shift, opts, 8);
+  F32(a, 0x20 + nvk_ba_shift) = *(const uint32_t *)(opts + 8);
   uint32_t name;
   tex_new((int)F32(a, BA_FORMAT), VK_IMAGE_VIEW_TYPE_2D_ARRAY, w, h, 1, layers, F8(a, BA_LEVELS), &name);
   F32(a, BA_NAME) = name;

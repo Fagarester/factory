@@ -111,3 +111,5 @@ VkDrivers (импорт zip из Download в files/vkdrivers, выбор, уда
 0.372 на телефоне: оба запуска 22:37/22:42 — OpenGL ES (factorio-current.log: «Initialised OpenGL … OpenGL ES 3.2 V@…»;
 под Vulkan там «(Vulkan, fnvk)», «FNative Vulkan»). Выбран ли был Vulkan — неизвестно. 0.373: libfnsdl пишет
 Download/FactorioNative/vk-status.txt (рендер, устройство, драйвер, причина отказа), «Графика» → строка «Сейчас работает».
+0.373 на телефоне: «OpenGL ES — Vulkan-рендер не подходит к этой версии игры» — nvk не работал на 2.1.25 с момента
+обновления игры. 0.374: раскладка массива текстур 2.1.25 (nvk_ba_shift). Ждёт проверки (Vulkan системный, потом Turnip).

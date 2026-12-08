@@ -90,13 +90,16 @@
 #define BM_KIND 0x34         // u32: 0 own texture, 2 another bitmap at BM_NAME (pointer), 1 invalid
 #define BM_NAME 0x38         // u32 GL texture (ours: nvk_tex)
 
-// ---- VideoBitmapArrayOpenGL (40 bytes)
+// ---- VideoBitmapArrayOpenGL: 40 bytes in 2.1.19; 2.1.25 has a u32 more at +0x18 (set to 1), 48 bytes, the rest 4
+// further (nvk_ba_shift 4, from the game's createVideoBitmapArray: nvk_main.c layout_ok)
+extern unsigned nvk_ba_shift;
 #define BA_W 0xc
 #define BA_H 0x10
 #define BA_LAYERS 0x14
-#define BA_LEVELS 0x19
-#define BA_FORMAT 0x1c
-#define BA_NAME 0x24
+#define BA_LEVELS (0x19 + nvk_ba_shift)
+#define BA_FORMAT (0x1c + nvk_ba_shift)
+#define BA_NAME (0x24 + nvk_ba_shift)
+#define BA_SIZE (nvk_ba_shift ? 0x30u : 0x28u)
 
 // ---- VideoBitmap3DOpenGL
 #define B3_NAME 0x24
