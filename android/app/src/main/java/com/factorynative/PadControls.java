@@ -90,10 +90,21 @@ final class PadControls {
         }
     }
 
-    /** Not on the screen even when the controls are: the transport element in the game, the sticks while driving. */
+    /**
+     * Not on the screen even when the controls are. The transport element's parts: in the editor those of its way now
+     * (the keys, the stick), in the game those of the way driving now; the element itself (the finger's circle, unseen)
+     * only while the finger drives; the profile's other sticks hide while driving (as the standard stick does).
+     */
     private boolean hiddenNow(PadView v) {
-        if (editing) return false;
-        return v.e.type.equals("VEHICLE") || (driving && v.e.type.equals("STICK"));
+        String part = v.e.vehiclePart;
+        if (editing) {
+            if (part == null) return false;
+            PadProfile.Element ve = vehicle();
+            return !part.equals(ve != null ? ve.drive : "KEYS");
+        }
+        if (v.e.type.equals("VEHICLE")) return riding != 3;
+        if (part != null) return part.equals("KEYS") ? riding != 1 : riding != 2;
+        return riding != 0 && v.e.type.equals("STICK");
     }
 
     /** The profile's transport element (the first), or null: the driving ways of DriveKeys go with it. */
@@ -103,16 +114,18 @@ final class PadControls {
         return null;
     }
 
-    private boolean driving;
+    private int riding;  // DriveKeys.riding with the transport element: 0 not driving, 1 keys, 2 stick, 3 finger
 
-    /** Driving with the transport element: the profile's sticks hide meanwhile (as the standard stick does). */
-    void setDriving(boolean on) {
-        if (driving == on) return;
-        driving = on;
-        for (PadView v : views) if (v.e.type.equals("STICK")) {
-            if (on) v.cancel();
+    /** How the transport element drives now: its parts for that way show, the rest as hiddenNow says. */
+    void setDriving(int way) {
+        if (riding == way) return;
+        riding = way;
+        for (PadView v : views) {
+            boolean hide = hiddenNow(v);
+            if (hide == (v.getVisibility() != View.VISIBLE) || !shown) continue;
+            if (hide) v.cancel();
             stopFade(v);
-            v.setVisibility(shown && !hiddenNow(v) ? View.VISIBLE : View.GONE);
+            v.setVisibility(hide ? View.GONE : View.VISIBLE);
             v.seen(alpha * v.e.opacity);
         }
     }

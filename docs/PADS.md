@@ -45,10 +45,14 @@ pressed state is the look when pushed all the way. The wheel is a strip in its l
 buttons are the form, its panel the background. A button of an own menu has a face (an Element of type BUTTON: keys,
 label, look) and is chosen and moved in the editor by touch.
 
-Transport (0.347, type "vehicle", `"drive": "keys" | "finger" | "stick"`): seen only in the editor (a dashed square
-🚗). With it in the profile in use, DriveKeys drives as the standard controls' «Кнопки транспорта» do, with the
-element's way instead of the gear menu's switches (a train: the keys always); the keys' places are the standard ones
-(drive.json / driveKey*), the profile's sticks hide while driving (PadControls.setDriving). The first such element counts.
+Transport (0.347–0.348, type "vehicle", `"drive": "keys" | "finger" | "stick"`): seen only in the editor (a dashed
+square 🚗; the finger's way: a dashed circle, the element itself, its size the finger drive's dead circle). Its parts
+are ordinary elements with `"part"`: four buttons W S A D ("keys", made with the element; a train's always) and a stick
+("stick", made when the way is first set to it; it steers as DriveKeys' stick drive, not by its keys). In the editor
+only the parts of the way now show; in the game they show only while that way drives (PadControls.hiddenNow /
+setDriving ← DriveKeys.riding), the profile's other sticks hide while driving. The stick and the circle steer through
+DriveKeys.steer (the same drive as the standard finger and stick drives). Deleting the last transport element deletes
+its parts. The first such element counts.
 
 ## Rules
 

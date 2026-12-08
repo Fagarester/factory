@@ -25,7 +25,8 @@ import org.json.JSONObject;
  *          "fill": { "color": "#AARRGGBB" } | { "center": "#…", "edge": "#…", "centerReach": 0, "edgeReach": 0 },
  *          "line": { "color": "#AARRGGBB" | "style" }, "neon": { "color": "#RRGGBB", "size": 0.5, "over": false },
  *          "effect": { "type": "bloom" | "linear" | "radial", "strength": 0.5, "color": "#RRGGBB" } }
- * The transport element: { "type": "vehicle", "at": […], "drive": "keys" | "finger" | "stick" }.
+ * The transport element: { "type": "vehicle", "at": […], "drive": "keys" | "finger" | "stick" }; its parts are
+ * ordinary elements with "part": "keys" (its buttons) or "stick" (its stick).
  * </pre>
  */
 final class PadFormat {
@@ -149,6 +150,7 @@ final class PadFormat {
         if (e.type.equals("STICK")) o.put("shown", e.stickShown);  // always written: a file without it is older
         if (e.type.equals("STICK") && e.stickFollow) o.put("follow", true);
         if (e.type.equals("VEHICLE")) o.put("drive", e.drive.toLowerCase(java.util.Locale.ROOT));
+        if (e.vehiclePart != null) o.put("part", e.vehiclePart.toLowerCase(java.util.Locale.ROOT));
         return typeGroups(e, o);
     }
 
@@ -302,6 +304,8 @@ final class PadFormat {
         e.stickFollow = o.optBoolean("follow", false);
         String drive = o.optString("drive", "keys").toUpperCase(java.util.Locale.ROOT);
         e.drive = java.util.Arrays.asList(PadProfile.DRIVES).contains(drive) ? drive : "KEYS";
+        String part = o.optString("part", "").toUpperCase(java.util.Locale.ROOT);
+        e.vehiclePart = part.equals("KEYS") || (part.equals("STICK") && e.type.equals("STICK")) ? part : null;
         return readGroups(o, e);
     }
 

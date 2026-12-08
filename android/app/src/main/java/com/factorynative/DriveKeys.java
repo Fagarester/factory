@@ -146,6 +146,7 @@ final class DriveKeys {
     private void stop() {
         fieldPointer = -1;
         source = null;
+        external = false;
         for (int k = 0; k < 4; k++) press(k, false);
         stick.invalidate();
     }
@@ -386,10 +387,33 @@ final class DriveKeys {
         }
     }
 
+    /** How it drives now (after update): 0 not, 1 the keys, 2 the stick, 3 the finger. */
+    int riding;
+    private boolean external;  // a profile's part steers now (its stick or the transport element's circle)
+
+    /**
+     * A profile's part (view v: the transport element's stick or circle) steers: the finger dx, dy (px) from its middle,
+     * no drive within dead px of it. As the stick drive or the finger drive, for as long as that way drives.
+     */
+    void steer(View v, float dx, float dy, float deadPx) {
+        if (source != v) {
+            if (fieldPointer >= 0) return;  // another one drives now
+            start(v, 0, deadPx);
+            external = true;
+        }
+        dead = deadPx;
+        fx = dx;
+        fy = dy;
+    }
+
+    void steerStop(View v) {
+        if (source == v) stop();
+    }
+
     /**
      * Looks at the vehicle (allowed: the standard keys are shown, or a profile with a transport element); way: that
-     * element's way to drive (PadProfile.DRIVES, on without the gear menu's switches), null: the gear menu's switches.
-     * True while driving (the keys, the finger or the stick).
+     * element's way to drive (PadProfile.DRIVES, on without the gear menu's switches; the profile's parts drive then,
+     * not these keys, field and stick), null: the gear menu's switches. True while driving.
      */
     boolean update(boolean allowed, String way) {
         try {
@@ -406,11 +430,14 @@ final class DriveKeys {
         boolean stickOn = recent && any && (way != null ? way.equals("STICK") : stickEnabled(a)) && !finger && kind == 1;
         // the keys: a train always; a car or tank only when neither the finger nor the stick drives it
         boolean on = recent && any && (kind == 2 || (kind == 1 && !finger && !stickOn));
-        if (on) course.setText(Tr.t("курс ") + Math.round(state[1]) % 360 + "°");
-        show(on);
-        if ((source == field && !finger) || (source == stick && !stickOn)) stop();
-        field.setVisibility(finger ? View.VISIBLE : View.GONE);
-        stick.setVisibility(stickOn ? View.VISIBLE : View.GONE);
+        riding = on ? 1 : stickOn ? 2 : finger ? 3 : 0;
+        boolean mine = way == null;  // a profile: its parts instead of these
+        if (on && mine) course.setText(Tr.t("курс ") + Math.round(state[1]) % 360 + "°");
+        show(on && mine);
+        if ((source == field && !(finger && mine)) || (source == stick && !(stickOn && mine))
+                || (external && source != null && (mine || !(finger || stickOn)))) stop();
+        field.setVisibility(finger && mine ? View.VISIBLE : View.GONE);
+        stick.setVisibility(stickOn && mine ? View.VISIBLE : View.GONE);
         return on || finger || stickOn;
     }
 

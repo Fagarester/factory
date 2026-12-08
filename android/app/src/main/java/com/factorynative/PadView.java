@@ -114,7 +114,7 @@ final class PadView extends View {
                 if (e.orientation == 1) { float t = w; w = h; h = t; }
                 break;
             case "RADIAL_MENU": w = h = 3; break;
-            case "VEHICLE": w = h = 3; break;
+            case "VEHICLE": w = h = e.drive.equals("FINGER") ? 7.5f : 3; break;  // the finger's circle: about a coin
             default: {  // BUTTON, CUSTOM_MENU, SCROLL_WHEEL: the look's form at rest, turned; the view holds it
                 PadProfile.Layer t = e.look.rest;
                 if (e.type.equals("SCROLL_WHEEL")) e.orientation = t.aspect <= 1 ? 1 : 0;  // a high strip runs up and down
@@ -515,7 +515,7 @@ final class PadView extends View {
         if (e.type.equals("STICK")) return true;  // all its zone
         if (looked()) return onForm(x, y);
         boolean round = ((e.type.equals("BUTTON") || e.type.equals("CUSTOM_MENU")) && e.shape.equals("CIRCLE")) || e.type.equals("STICK") || e.type.equals("RADIAL_MENU")
-                || (e.type.equals("SCROLL_WHEEL") && e.scrollStyle.equals("DIAL"));
+                || e.type.equals("VEHICLE") || (e.type.equals("SCROLL_WHEEL") && e.scrollStyle.equals("DIAL"));
         if (!round) return true;
         float dx = x - getWidth() / 2f, dy = y - getHeight() / 2f, rr = Math.min(getWidth(), getHeight()) / 2f;
         return dx * dx + dy * dy <= rr * rr * 1.1f;
@@ -581,6 +581,9 @@ final class PadView extends View {
             case "TRACKPAD":
                 pressed = true;
                 break;
+            case "VEHICLE":  // the finger drive's circle: the car goes after the finger once it leaves the circle
+                c.a.driveSteer(this, x - getWidth() / 2f, y - getHeight() / 2f, getWidth() / 2f);
+                break;
             case "RANGE_BUTTON":
                 scrolling = false;
                 rangeDown = false;
@@ -640,6 +643,9 @@ final class PadView extends View {
                 break;
             case "STICK":
                 stickSteer(x, y);
+                break;
+            case "VEHICLE":
+                c.a.driveSteer(this, x - getWidth() / 2f, y - getHeight() / 2f, getWidth() / 2f);
                 break;
             case "TRACKPAD":
                 trackpad(dx, dy);
@@ -701,7 +707,7 @@ final class PadView extends View {
                 break;
             case "STICK":
                 letGo();
-                if (ok && !sMoved && t - downTime < 300 && PadBinding.padStick(e.binding(0)) < 0)  // a tap: a left click there
+                if (ok && !sMoved && t - downTime < 300 && PadBinding.padStick(e.binding(0)) < 0 && e.vehiclePart == null)  // a tap: a left click there
                     c.clickAt(getLeft() + x, getTop() + y);
                 sK = 0;
                 break;
@@ -736,6 +742,9 @@ final class PadView extends View {
                 break;
             case "CUSTOM_MENU":
                 rootUp(ok, t);
+                break;
+            case "VEHICLE":
+                c.a.driveSteerStop(this);
                 break;
             default:
                 pressed = false;
@@ -775,6 +784,7 @@ final class PadView extends View {
     private boolean sAnalog;  // a gamepad stick sends its axes now
 
     private void letGo() {
+        if (e.vehiclePart != null || e.type.equals("VEHICLE")) c.a.driveSteerStop(this);
         if (sAnalog) {
             sAnalog = false;
             c.stick(e.binding(0), 0, 0, false);
@@ -845,6 +855,11 @@ final class PadView extends View {
         skx = scx + dx;
         sky = scy + dy;
         sK = Math.min(1f, len / r);
+        if ("STICK".equals(e.vehiclePart)) {  // the transport element's stick: the car goes where it points (DriveKeys)
+            c.a.driveSteer(this, dx, dy, dead);
+            invalidate();
+            return;
+        }
         boolean[] want = new boolean[4];
         if (len >= dead) {
             double ang = Math.atan2(dy, dx), cos = Math.cos(ang), sin = Math.sin(ang);
@@ -1624,16 +1639,21 @@ final class PadView extends View {
                 break;
             case "RANGE_BUTTON": drawRange(cv, sw); break;
             case "SCROLL_WHEEL": drawStrip(cv, sw); break;
-            case "VEHICLE":  // only in the editor (PadControls hides it in the game): a dashed square with its label
+            case "VEHICLE": {  // in the editor a dashed square (the finger's way: circle) with its label; unseen in the game
+                if (!c.editing) break;
+                boolean circle = e.drive.equals("FINGER");
+                float rr = circle ? Math.min(w, h) / 2f : u;
                 r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
                 fill(argb(st.outlineColor, st.outlineAlpha * 0.15f));
-                cv.drawRoundRect(r, u, u, p);
+                cv.drawRoundRect(r, rr, rr, p);
                 stroke(outline());
                 p.setPathEffect(new android.graphics.DashPathEffect(new float[] {u * 0.6f, u * 0.4f}, 0));
-                cv.drawRoundRect(r, u, u, p);
+                cv.drawRoundRect(r, rr, rr, p);
                 p.setPathEffect(null);
-                drawContent(cv, cx, cy, w * 0.6f, h * 0.6f, content(), label());
+                float lw = circle ? Math.min(w, h) * 0.3f : w * 0.6f;
+                drawContent(cv, cx, cy, lw, lw, content(), label());
                 break;
+            }
             case "RADIAL_MENU": {
                 // the editor shows the chosen one open (its sectors to see and set), "Тест" too
                 boolean show = open || (c.editing && marked);

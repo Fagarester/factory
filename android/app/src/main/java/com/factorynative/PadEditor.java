@@ -244,6 +244,11 @@ final class PadEditor extends FrameLayout {
         frameLook();
         original = pads.profile.copy();
         work = pads.profile.copy();
+        for (PadProfile.Element x : work.elements)  // a transport element of 0.347 had no parts yet
+            if (x.type.equals("VEHICLE")) {
+                vehicleParts(x);
+                break;
+            }
         pads.editing = true;
         pads.apply(work);
         resetHistory();
@@ -492,6 +497,7 @@ final class PadEditor extends FrameLayout {
         PadDialog.list(a, Tr.t("Новый элемент"), names, -1, i -> {
             PadProfile.Element e = PadProfile.Element.of(PadProfile.NEW_TYPES[i]);
             work.elements.add(e);
+            if (e.type.equals("VEHICLE")) vehicleParts(e);
             rebuild(e);
             openPanel();
         });
@@ -507,7 +513,25 @@ final class PadEditor extends FrameLayout {
 
     private void delete() {
         work.elements.remove(selected.e);
+        if (selected.e.type.equals("VEHICLE")) dropVehicleParts();
         rebuild(null);
+    }
+
+    /** The transport element's parts for its way now, made if the profile has none yet (the keys: a train's too). */
+    private void vehicleParts(PadProfile.Element ve) {
+        boolean keys = false, stick = false;
+        for (PadProfile.Element x : work.elements) {
+            keys |= "KEYS".equals(x.vehiclePart);
+            stick |= "STICK".equals(x.vehiclePart);
+        }
+        if (!keys) work.elements.addAll(PadProfile.Element.vehicleKeys());
+        if (!stick && ve.drive.equals("STICK")) work.elements.add(PadProfile.Element.vehicleStick());
+    }
+
+    /** No transport element left: its parts go too. */
+    private void dropVehicleParts() {
+        for (PadProfile.Element x : work.elements) if (x.type.equals("VEHICLE")) return;
+        work.elements.removeIf(x -> x.vehiclePart != null);
     }
 
     // ---- the element's panel
@@ -1044,11 +1068,14 @@ final class PadEditor extends FrameLayout {
             n.opacity = e.opacity;
             n.style = e.style;
             work.elements.set(work.elements.indexOf(e), n);
+            if (e.type.equals("VEHICLE")) dropVehicleParts();
+            if (n.type.equals("VEHICLE")) vehicleParts(n);
             rebuild(n);
             openPanel();
         }));
         switch (e.type) {
             case "BUTTON":
+                if (e.vehiclePart != null) note(Tr.t("Кнопка «Транспорта»: в игре видна только в машине, танке и поезде."));
                 hotkeys(e);
                 check(Tr.t("Залипание (касание — нажать, ещё касание — отпустить)"), e.toggle, v -> e.toggle = v);
                 if (!gamepad) check(Tr.t("Пока держишь — палец двигает мышь"), e.mouseMoveMode, v -> e.mouseMoveMode = v);
@@ -1058,46 +1085,38 @@ final class PadEditor extends FrameLayout {
                         + "профиля на это время прячутся. В игре сам элемент не виден."));
                 choice(Tr.t("Машина и танк"), driveName(e.drive), () -> pick(Tr.t("Машина и танк"), PadProfile.DRIVES,
                         this::driveName, d -> {
+                            if (d.equals(e.drive)) return;
                             e.drive = d;
-                            changed(e);
+                            if (d.equals("FINGER")) {  // the circle where the game keeps the car: the screen's middle
+                                e.x = 0.5f;
+                                e.y = 0.5f;
+                            }
+                            vehicleParts(e);
+                            rebuild(e);
                             openPanel();
                         }));
-                note(e.drive.equals("FINGER") ? Tr.t("Коснись середины экрана и тяни — едет за пальцем, вперёд или задом.")
-                        : e.drive.equals("STICK") ? Tr.t("Стик слева: машина едет туда, куда стик.")
-                        : Tr.t("Слева вперёд и назад, справа влево и вправо."));
-                note(Tr.t("Поезд — всегда кнопками. Расположение кнопок — карандаш у «Кнопки транспорта» в настройках "
-                        + "управления."));
+                note(e.drive.equals("FINGER") ? Tr.t("Круг — этот элемент: коснись в нём и тяни наружу — машина едет за "
+                        + "пальцем, вперёд или задом. Размер круга — ниже.")
+                        : e.drive.equals("STICK") ? Tr.t("Стик транспорта — отдельный элемент на экране (выбери его): "
+                        + "машина едет туда, куда стик. Настраивается как стик.")
+                        : Tr.t("Четыре кнопки транспорта — отдельные элементы на экране (▲▼◀▶): выбери кнопку — "
+                        + "вид, размер, клавиши как у кнопки."));
+                note(Tr.t("Поезд — всегда кнопками (их видно в редакторе при «Кнопки»). Части транспорта видны в игре "
+                        + "только в транспорте."));
+                break;
+            case "STICK":
+                if (e.vehiclePart == null) {
+                    stickRows(e);
+                    break;
+                }
+                note(Tr.t("Стик «Транспорта»: в игре виден только в машине и танке, машина едет туда, куда стик."));
+                check(Tr.t("Показывать стик (в покое — в середине зоны)"), e.stickShown, v -> e.stickShown = v);
+                stickZone(e);
                 break;
             case "D_PAD":
-            case "STICK":
-            case "TRACKPAD": {
-                String[] sides = {Tr.t("Вверх"), Tr.t("Вправо"), Tr.t("Вниз"), Tr.t("Влево")};
-                for (int i = 0; i < 4; i++) bindingRow(e, i, sides[i]);
-                choice(Tr.t("Готовое"), "WASD / " + Tr.t("стрелки") + " / " + Tr.t("мышь"), () -> pick(Tr.t("Готовое"),
-                        new String[] {"WASD", "ARROWS", "MOUSE"}, k -> k.equals("WASD") ? "W A S D" : k.equals("ARROWS") ? Tr.t("Стрелки")
-                                : Tr.t("Движение мыши"), k -> {
-                            e.bindings = k.equals("WASD") ? new String[] {"KEY_W", "KEY_D", "KEY_S", "KEY_A"}
-                                    : k.equals("ARROWS") ? new String[] {"KEY_UP", "KEY_RIGHT", "KEY_DOWN", "KEY_LEFT"}
-                                    : new String[] {"MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"};
-                            changed(e);
-                            openPanel();
-                        }));
-                if (e.type.equals("TRACKPAD")) note(Tr.t("С движением мыши: палец водит курсор, короткое касание — клик."));
-                if (e.type.equals("STICK")) {
-                    check(Tr.t("Показывать стик (в покое — в середине зоны)"), e.stickShown, v -> e.stickShown = v);
-                    header(Tr.t("Зона стика"));
-                    note(Tr.t("Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте."));
-                    slider(Tr.t("Ширина зоны, % экрана"), 5, 100, Math.round(e.zoneW * 100), v -> {
-                        e.zoneW = v / 100f;
-                        changed(e);
-                    });
-                    slider(Tr.t("Высота зоны, % экрана"), 5, 100, Math.round(e.zoneH * 100), v -> {
-                        e.zoneH = v / 100f;
-                        changed(e);
-                    });
-                }
+            case "TRACKPAD":
+                stickRows(e);
                 break;
-            }
             case "RANGE_BUTTON":
                 choice(Tr.t("Клавиши"), rangeName(e.range), () -> pick(Tr.t("Клавиши"), PadProfile.RANGES, this::rangeName, r -> {
                     e.range = r;
@@ -2251,6 +2270,40 @@ final class PadEditor extends FrameLayout {
             case "VEHICLE": return Tr.t("Транспорт");
             default: return t;
         }
+    }
+
+    /** A d-pad's, stick's or trackpad's four ways and, for a stick, its look at rest and its zone. */
+    private void stickRows(PadProfile.Element e) {
+        String[] sides = {Tr.t("Вверх"), Tr.t("Вправо"), Tr.t("Вниз"), Tr.t("Влево")};
+        for (int i = 0; i < 4; i++) bindingRow(e, i, sides[i]);
+        choice(Tr.t("Готовое"), "WASD / " + Tr.t("стрелки") + " / " + Tr.t("мышь"), () -> pick(Tr.t("Готовое"),
+                new String[] {"WASD", "ARROWS", "MOUSE"}, k -> k.equals("WASD") ? "W A S D" : k.equals("ARROWS") ? Tr.t("Стрелки")
+                        : Tr.t("Движение мыши"), k -> {
+                    e.bindings = k.equals("WASD") ? new String[] {"KEY_W", "KEY_D", "KEY_S", "KEY_A"}
+                            : k.equals("ARROWS") ? new String[] {"KEY_UP", "KEY_RIGHT", "KEY_DOWN", "KEY_LEFT"}
+                            : new String[] {"MOUSE_MOVE_UP", "MOUSE_MOVE_RIGHT", "MOUSE_MOVE_DOWN", "MOUSE_MOVE_LEFT"};
+                    changed(e);
+                    openPanel();
+                }));
+        if (e.type.equals("TRACKPAD")) note(Tr.t("С движением мыши: палец водит курсор, короткое касание — клик."));
+        if (e.type.equals("STICK")) {
+            check(Tr.t("Показывать стик (в покое — в середине зоны)"), e.stickShown, v -> e.stickShown = v);
+            stickZone(e);
+        }
+    }
+
+    private void stickZone(PadProfile.Element e) {
+        header(Tr.t("Зона стика"));
+        note(e.vehiclePart != null ? Tr.t("Касание в зоне ставит стик под палец, им и управляешь.")
+                : Tr.t("Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте."));
+        slider(Tr.t("Ширина зоны, % экрана"), 5, 100, Math.round(e.zoneW * 100), v -> {
+            e.zoneW = v / 100f;
+            changed(e);
+        });
+        slider(Tr.t("Высота зоны, % экрана"), 5, 100, Math.round(e.zoneH * 100), v -> {
+            e.zoneH = v / 100f;
+            changed(e);
+        });
     }
 
     private String driveName(String d) {

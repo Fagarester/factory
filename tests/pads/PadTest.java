@@ -223,6 +223,14 @@ public class PadTest {
         vo.put("drive", "fly");
         check(ve2.drive.equals("FINGER") && trip(ve).drive.equals("STICK") && PadFormat.readElement(vo).drive.equals("KEYS")
                 && vo.getString("type").equals("vehicle"), "transport: finger, stick, unknown way → keys");
+        List<PadProfile.Element> vk = PadProfile.Element.vehicleKeys();
+        PadProfile.Element vs = PadProfile.Element.vehicleStick();
+        JSONObject wrongPart = PadFormat.writeElement(vk.get(0));
+        wrongPart.put("part", "stick");  // a button can't be the stick part
+        check(vk.size() == 4 && vk.get(0).binding(0).equals("KEY_W") && vk.get(3).binding(0).equals("KEY_D")
+                && "KEYS".equals(trip(vk.get(1)).vehiclePart) && trip(vk.get(2)).type.equals("BUTTON")
+                && "STICK".equals(trip(vs).vehiclePart) && trip(PadProfile.Element.of("BUTTON")).vehiclePart == null
+                && PadFormat.readElement(wrongPart).vehiclePart == null, "transport parts: four keys, a stick, round trip");
         PadProfile.Element rl = PadProfile.Element.of("RADIAL_MENU");
         rl.radialHidden = 0b101;
         rl.sectorLook = new PadProfile.Look();

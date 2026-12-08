@@ -358,6 +358,15 @@ public class GameActivity extends SDLActivity {
         padEditor.open();
     }
 
+    /** A profile's transport part steers (DriveKeys.steer) / lets go. */
+    void driveSteer(View v, float dx, float dy, float deadPx) {
+        if (drive != null) drive.steer(v, dx, dy, deadPx);
+    }
+
+    void driveSteerStop(View v) {
+        if (drive != null) drive.steerStop(v);
+    }
+
     /** The driving keys' editor over the game: the code editor for their own keys (without Lua: places only). */
     void openDriveEditor() {
         if (drive == null) return;
@@ -521,7 +530,7 @@ public class GameActivity extends SDLActivity {
                 PadProfile.Element ve = padsInUse() ? pads.vehicle() : null;
                 boolean prof = ve != null && keysShown && !editorOpen() && state > 0;
                 boolean now = drive.update(std || prof, prof ? ve.drive : null);
-                if (pads != null) pads.setDriving(prof && now);
+                if (pads != null) pads.setDriving(prof && now ? drive.riding : 0);
                 if (now != driving && stickView != null) {
                     driving = now;
                     stickView.animate().cancel();

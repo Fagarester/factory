@@ -351,6 +351,9 @@ final class PadProfile {
         boolean stickShown;  // the stick drawn at rest in its zone's middle (else only under a finger)
         boolean stickFollow;  // a gamepad stick on a leash: its centre follows the finger past the edge (else it stops)
         String drive = "KEYS";  // the transport element: DRIVES (in the game it is not seen, only in the editor)
+        // a part of the transport element (null: none): "KEYS" its four keys (a train's always), "STICK" its stick —
+        // ordinary elements, seen in the game only while that way drives
+        String vehiclePart;
         // the own menu: the root's buttons (a tree)
         final List<Node> nodes = new ArrayList<>();
         boolean rootAsButton;
@@ -447,6 +450,30 @@ final class PadProfile {
             f.bindings = new String[] {key, PadBinding.NONE, PadBinding.NONE, PadBinding.NONE};
             f.look.rest.corner = f.look.pressed.corner = 1f;
             return f;
+        }
+
+        /** The transport element's four keys (W, S, A, D): forward and back on the left, left and right on the right. */
+        static List<Element> vehicleKeys() {
+            String[] keys = {"KEY_W", "KEY_S", "KEY_A", "KEY_D"}, labels = {"▲", "▼", "◀", "▶"};
+            float[][] at = {{0.1f, 0.55f}, {0.1f, 0.8f}, {0.76f, 0.8f}, {0.9f, 0.8f}};
+            List<Element> l = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                Element b = of("BUTTON");
+                b.bindings[0] = keys[i];
+                b.text = labels[i];
+                b.x = at[i][0];
+                b.y = at[i][1];
+                b.vehiclePart = "KEYS";
+                l.add(b);
+            }
+            return l;
+        }
+
+        /** The transport element's stick: in the left part, it steers the car where it points (DriveKeys). */
+        static Element vehicleStick() {
+            Element s = of("STICK");
+            s.vehiclePart = "STICK";
+            return s;
         }
 
         Element copy() {
