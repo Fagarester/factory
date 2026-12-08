@@ -79,9 +79,10 @@ final class VkDrivers {
      */
     static Driver chosen(Context c, SharedPreferences launcher) {
         String id = "";
+        File f = new File(root(c), "chosen.txt");
         try {
-            File f = new File(root(c), "chosen.txt");
             if (f.isFile()) id = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim();
+            else if (launcher != null) id = launcher.getString("vkDriver", "");  // chosen before 0.375: kept
         } catch (IOException e) {
             id = "";
         }

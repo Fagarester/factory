@@ -117,3 +117,4 @@ Download/FactorioNative/vk-status.txt (рендер, устройство, др�
 драйвера — файл files/vkdrivers/chosen.txt (VkDrivers.choose), не prefs (игра :game, лаунчер — главный процесс);
 сведения драйвера в vk-status.txt в одну строку. Жалоба: после Turnip выбор «Системный» не подсвечивал перезапуск — по
 коду должен, ждёт перепроверки на 0.375.
+0.376: выбор драйвера до 0.375 (prefs vkDriver) читается, пока нет chosen.txt (0.375 терял выбор Turnip).
