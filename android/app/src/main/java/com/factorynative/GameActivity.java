@@ -2370,6 +2370,32 @@ public class GameActivity extends SDLActivity {
             box.addView(section);
             perf.addView(box, boxLp());
         }
+        // at the very bottom: the update check (Updates) at the start, and now
+        LinearLayout updBox = kindBox();
+        updBox.setBackground(PadLook.choiceBox(this, false));
+        LinearLayout updRow = new LinearLayout(this);
+        updRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.CheckBox updAuto = new android.widget.CheckBox(this);
+        updAuto.setText(Tr.t("Проверять обновления при запуске"));
+        updAuto.setTextSize(14);
+        updAuto.setChecked(Updates.auto(this));
+        updAuto.setOnCheckedChangeListener((cb, on) -> gamePrefs().edit().putBoolean("updateCheck", on).apply());
+        updRow.addView(updAuto, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView updNow = new TextView(this);
+        updNow.setText(Tr.t("Проверить"));
+        updNow.setGravity(Gravity.CENTER);
+        PadLook.button(this, updNow);
+        updNow.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        updNow.setTextSize(14);
+        updNow.setPadding(dp(12), 0, dp(12), 0);
+        updNow.setOnClickListener(v -> Updates.check(this, true));
+        LinearLayout.LayoutParams unl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
+        unl.setMargins(dp(6), dp(2), 0, dp(2));
+        updRow.addView(updNow, unl);
+        updBox.addView(updRow);
+        updBox.addView(menuNote(Tr.t("Спрашивает GitHub о новом релизе FNative; если он есть — окно со списком изменений. Установлено: ")
+                + Updates.number(BuildConfig.VERSION_NAME) + "."));
+        perf.addView(updBox, boxLp());
         android.widget.ScrollView perfScroll = new android.widget.ScrollView(this);
         perfScroll.addView(perf);
         menuPages[1] = perfScroll;
@@ -3571,6 +3597,7 @@ public class GameActivity extends SDLActivity {
         useControlsKind(controlsKind());
         gameStateSince = android.os.SystemClock.uptimeMillis();
         hudHandler.post(gameStateTick);
+        hudHandler.postDelayed(() -> Updates.atStart(this), 8000);  // a newer FNative on GitHub (when on), the game first
 
         qb.addQuickBarPanel(overlay);
 
