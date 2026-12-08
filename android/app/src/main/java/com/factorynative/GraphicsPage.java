@@ -134,6 +134,18 @@ final class GraphicsPage {
         return b;
     }
 
+    /** The Vulkan driver in use now: "system", a custom one's file name, or null (Vulkan not running). */
+    private String runningDriver() {
+        try {
+            String[] p = new String(java.nio.file.Files.readAllBytes(Dirs.work("vk-status.txt").toPath()), "UTF-8").trim().split("\t", -1);
+            if (p[0].equals("vulkan") && p.length > 2) return p[2];
+        } catch (Exception ignored) {
+            // no status: as the start's setting
+        }
+        String dir = a.startedWith("FN_VK_DRIVER_NAME");
+        return dir != null ? dir : "system";
+    }
+
     /** "Сейчас работает: …" from this start's vk-status.txt (libfnsdl vk_window.c write_status), or "". */
     private String runningNow() {
         java.io.File f = Dirs.work("vk-status.txt");
@@ -300,7 +312,9 @@ final class GraphicsPage {
                 .message(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
                 .button(Tr.t("Отмена"), null).button(Tr.t("Перезапустить"), a::restartThroughLauncher).show());
         android.content.res.ColorStateList plain = restart.getTextColors();
-        String nowDriver = a.startedWith("FN_VK_DRIVER_DIR");  // null: the system's
+        // the driver Vulkan runs on now ("system" or its file), from libfnsdl's vk-status.txt (what "Сейчас работает"
+        // shows); without it (not Vulkan now) the start's own setting
+        String nowDriver = runningDriver();
         Runnable mark = () -> {
             angle.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);
             VkDrivers.Driver d = VkDrivers.chosen(a, a.launcherPrefs());
@@ -309,7 +323,7 @@ final class GraphicsPage {
             driver.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
             driver.setTextSize(13);
             driver.setPadding(a.dp(10), 0, a.dp(10), 0);
-            String want = d != null ? d.dir.getAbsolutePath() + "/" : null;
+            String want = d != null ? d.library : "system";
             boolean diff = vk.isChecked() != nowVulkan || (!vk.isChecked() && angle.isChecked() != nowAngle)
                     || (vk.isChecked() && !java.util.Objects.equals(want, nowDriver));
             restart.setSelected(diff);  // the game's look: an orange button (FactorioSkin.button)
