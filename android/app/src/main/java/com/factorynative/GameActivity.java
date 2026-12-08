@@ -2055,7 +2055,8 @@ public class GameActivity extends SDLActivity {
         padModeBox.setOnClickListener(v -> padBtn.setChecked(true));
         for (LinearLayout b : new LinearLayout[] {touchBox, padModeBox}) {
             b.setBackground(PadLook.choiceBox(this, false));
-            controls.addView(b, boxLp());
+            if (b == padModeBox) controls.addView(b, 0, boxLp());  // the gamepad first in the list (the user's wish)
+            else controls.addView(b, boxLp());
         }
 
         // see-through buttons: the keys, the stick and the on-screen gamepad; off by default, 20..90 % opacity
