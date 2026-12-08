@@ -20,6 +20,16 @@ final class KindRow extends ViewGroup {
         super(c);
     }
 
+    private android.widget.TextView shortable;  // a button whose text gets shorter when the buttons do not fit a line
+    private CharSequence longText, shortText;
+
+    /** Button t says shorter (its short text) when the buttons under the name do not fit one line with its long one. */
+    void shortWhenNarrow(android.widget.TextView t, CharSequence shorter) {
+        shortable = t;
+        longText = t.getText();
+        shortText = shorter;
+    }
+
     private View note;  // the row's note: beside the buttons' last line, else under the row
     private boolean noteBeside;
     private int noteTop;
@@ -44,6 +54,26 @@ final class KindRow extends ViewGroup {
         View name = getChildAt(0);
         name.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         twoLines = rest > 0 && name.getMeasuredWidth() + rest > free;
+        if (shortable != null) {  // the long text while all fits beside the name or on one line under it, else the short
+            // decided on the long text's width (whichever is shown now): the same answer every time, no back and forth
+            android.text.TextPaint tp = shortable.getPaint();
+            int restLong = rest;
+            if (!shortable.getText().toString().equals(longText.toString()))
+                restLong += Math.round(tp.measureText(longText.toString()) - tp.measureText(shortable.getText().toString()));
+            boolean fits = name.getMeasuredWidth() + restLong <= free || restLong <= w;
+            CharSequence want = fits ? longText : shortText;
+            if (!shortable.getText().toString().equals(want.toString())) {
+                shortable.setText(want);
+                rest = 0;  // measured anew with that text
+                for (int i = 1; i < n; i++) {
+                    View v = getChildAt(i);
+                    if (v.getVisibility() == GONE || v == note) continue;
+                    measureChildWithMargins(v, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0, hSpec, 0);
+                    rest += outerW(v);
+                }
+                twoLines = rest > 0 && name.getMeasuredWidth() + rest > free;
+            }
+        }
         int nameW = twoLines ? w : Math.max(0, w - rest);
         name.measure(MeasureSpec.makeMeasureSpec(nameW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         int h;

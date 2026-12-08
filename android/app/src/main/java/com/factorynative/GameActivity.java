@@ -1927,6 +1927,7 @@ public class GameActivity extends SDLActivity {
         LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
         stdRow.addView(learn, stdRow.getChildCount() - 1, learnLp);
+        stdRow.shortWhenNarrow(learn, Tr.t("Обучение"));  // an upright screen: all on one line under the name
         stdBox.addView(stdRow);
         android.widget.CheckBox driveBox = new android.widget.CheckBox(this);
         driveBox.setText(Tr.t("Кнопки транспорта"));
