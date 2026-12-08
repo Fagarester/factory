@@ -2457,7 +2457,23 @@ public class GameActivity extends SDLActivity {
      * in the gear menu's look; the standard keys' tutorial comes after choosing them.
      */
     private void chooseControls() {
-        PadDialog w = new PadDialog(this, Tr.t("Выберите управление"));
+        // a layer over the game (as the tutorial), not a window of its own: the window never showed on a new install
+        // (0.358, cause not found)
+        FrameLayout layer = new FrameLayout(this);
+        layer.setBackgroundColor(0xB4000000);
+        layer.setClickable(true);  // the game and the keys get nothing meanwhile
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(PadLook.frame(this));
+        int pad = skinned() ? skin.px(14) : dp(12);
+        panel.setPadding(pad, pad, pad, pad);
+        panel.setClickable(true);
+        TextView title = new TextView(this);
+        title.setText(Tr.t("Выберите управление"));
+        title.setTextSize(17);
+        title.setPadding(dp(4), 0, dp(4), dp(8));
+        PadLook.heading(this, title);
+        panel.addView(title);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         String[][] rows = {
@@ -2489,9 +2505,10 @@ public class GameActivity extends SDLActivity {
             b.setGravity(Gravity.CENTER);
             PadLook.button(this, b);
             b.setOnClickListener(v -> {
-                w.dismiss();
-                // chosen: asked no more (only now: a window that never showed, or a game closed first, asks again)
-                getSharedPreferences("game", MODE_PRIVATE).edit().putBoolean("controlsChosen", true)
+                mLayout.removeView(layer);
+                chooser = null;
+                // chosen: asked no more (only now: a choice never made asks again)
+                getSharedPreferences("game", MODE_PRIVATE).edit().putBoolean("controlsChosen", true).putInt("controlsChoice", k)
                         .putBoolean("tutorialAutoShown", true).apply();
                 AppLog.i("first game: controls chosen: " + k);
                 picks[k].run();
@@ -2507,20 +2524,38 @@ public class GameActivity extends SDLActivity {
         TextView later = PadDialog.text(this, Tr.t("Поменять можно в любой момент: шестерёнка → «Управление»."));
         later.setTextSize(12);
         l.addView(later);
-        w.cancelable(false).content(l);
-        w.width(520);
-        chooser = w;
-        AppLog.i("first game: the controls' choice " + (w.d.isShowing() ? "shown" : "NOT shown"));
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);  // a low screen: the choices scroll
+        sc.addView(l);
+        panel.addView(sc);
+        PadLook.rows(this, panel);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        layer.addView(panel, new FrameLayout.LayoutParams(Math.min(Math.round(dm.widthPixels * 0.92f), dp(520)),
+                FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        mLayout.addView(layer, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
+        layer.bringToFront();
+        hidePointer(layer);
+        if (mouseCursor != null) mouseCursor.bringToFront();
+        chooser = layer;
+        AppLog.i("first game: the controls' choice shown");
     }
 
-    private PadDialog chooser;  // the first game's choice of the controls (shown again if it went away unchosen)
+    private View chooser;  // the first game's choice of the controls on the screen
+
+    /**
+     * Whether the first game's choice is made: chosen (controlsChoice, 0.359), or an older install that had its
+     * tutorial already (asked nothing then); 0.358 marked it before showing (never seen): asked again.
+     */
+    private static boolean controlsAsked(android.content.SharedPreferences prefs) {
+        return prefs.contains("controlsChoice")
+                || (!prefs.getBoolean("controlsChosen", false) && prefs.getBoolean("tutorialAutoShown", false));
+    }
 
     private void firstWorldTutorial(boolean world) {
         if (getIntent().getIntExtra(EXTRA_BENCH_SECONDS, 0) > 0) return;  // a measurement: nothing over the game
         if (world && !externalInput && !menuOpen()) {  // a new install's first game: the choice of the controls first
             android.content.SharedPreferences prefs = getSharedPreferences("game", MODE_PRIVATE);
-            if (!prefs.getBoolean("controlsChosen", false) && !prefs.getBoolean("tutorialAutoShown", false)) {
-                if (chooser != null && chooser.d.isShowing()) return;  // on the screen: waiting for the choice
+            if (!controlsAsked(prefs)) {
+                if (chooser != null && chooser.getParent() != null) return;  // on the screen: waiting for the choice
                 long now = android.os.SystemClock.uptimeMillis();
                 if (worldSince == 0) {
                     worldSince = now;
@@ -2540,7 +2575,7 @@ public class GameActivity extends SDLActivity {
         if (worldSince == 0) worldSince = now;
         if (now - worldSince < 2000 || menuOpen()) return;
         android.content.SharedPreferences prefs = getSharedPreferences("game", MODE_PRIVATE);
-        if (prefs.getBoolean("tutorialAutoShown", false)) return;
+        if (prefs.getBoolean("tutorialAutoShown", false) || !controlsAsked(prefs)) return;
         prefs.edit().putBoolean("tutorialAutoShown", true).apply();
         // already opened from the gear menu: that counts
         if (tutorial == null || tutorial.getVisibility() != View.VISIBLE) startTutorial();
