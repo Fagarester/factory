@@ -380,6 +380,42 @@ final class PadView extends View {
             p.setBlendMode(null);
             p.setShader(null);
             cv.restore();
+        } else if (fx.equals("BEVEL") || fx.equals("INSET")) {
+            // the game's button edge along the form (gui-new.png's button: light top rows, sides darker towards the
+            // edge, a dark bottom; pressed: dark top and sides): blurred lines of the outline inside it, moved
+            RectF b = new RectF();
+            path.computeBounds(b, true);
+            float d = Math.max(1f, Math.min(b.width(), b.height()) * 0.07f), a = Math.min(1f, w * (0.35f + 0.65f * s));
+            boolean raised = fx.equals("BEVEL");
+            float oldW = p.getStrokeWidth();
+            cv.save();
+            cv.clipPath(path);
+            p.setStyle(Paint.Style.STROKE);
+            p.setShader(null);
+            // the top: light (raised) or shade (pressed in) — the outline moved down, its top line comes inside
+            p.setStrokeWidth(d * 1.6f);
+            p.setMaskFilter(blur(d * 0.7f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+            p.setColor(raised ? argb(0xFFFFFF, a * 0.5f) : argb(0x000000, a * 0.6f));
+            cv.save();
+            cv.translate(0, d * 1.1f);
+            cv.drawPath(path, p);
+            cv.restore();
+            if (raised) {  // the bottom: dark (the outline moved up)
+                p.setColor(argb(0x000000, a * 0.75f));
+                cv.save();
+                cv.translate(0, -d * 1.1f);
+                cv.drawPath(path, p);
+                cv.restore();
+            }
+            // all round: darker towards the edge
+            p.setStrokeWidth(d * 3f);
+            p.setMaskFilter(blur(d * 1.4f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+            p.setColor(argb(0x000000, a * (raised ? 0.35f : 0.5f)));
+            cv.drawPath(path, p);
+            p.setMaskFilter(null);
+            p.setStrokeWidth(oldW);
+            p.setStyle(Paint.Style.FILL);
+            cv.restore();
         } else if (fx.startsWith("GRADIENT")) {
             RectF b = new RectF();
             path.computeBounds(b, true);
@@ -396,13 +432,18 @@ final class PadView extends View {
         }
     }
 
+    /** Effects drawn over the fill (light or shade on it); the gradients are the fill. */
+    private static boolean over(String fx) {
+        return fx.equals("BLOOM") || fx.equals("BEVEL") || fx.equals("INSET");
+    }
+
     /** A state drawn: neon under, a gradient fill or the fill, the bloom, the line, neon over. */
     private void drawState(Canvas cv, V v, float k) {
         Path fp = form(v, new Path());
         if (!v.neonOver) neon(cv, fp, v);
         // gradients are the fill (under), the bloom is light inside it (over the fill)
-        if (!v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
-        if (!v.fx2.equals("BLOOM")) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
+        if (!over(v.fx)) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
+        if (!over(v.fx2)) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
         boolean gradient = (v.fx.startsWith("GRADIENT") && v.fxA > 0.5f) || (v.fx2.startsWith("GRADIENT") && v.fx2A > 0.5f);
         if ((v.alpha > 0 || v.alpha2 > 0) && !gradient) {
             fill(argb(v.color, v.alpha));
@@ -424,8 +465,8 @@ final class PadView extends View {
             cv.drawPath(fp, p);
             p.setShader(null);
         }
-        if (v.fx.equals("BLOOM")) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
-        if (v.fx2.equals("BLOOM")) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
+        if (over(v.fx)) effect(cv, fp, v.fx, v.fxA, v.fxStrength, v.fxColor, v, k);
+        if (over(v.fx2)) effect(cv, fp, v.fx2, v.fx2A, v.fx2Strength, v.fx2Color, v, k);
         if (v.line && (v.lineA > 0.01f || v.lineA2 > 0.01f)) {
             stroke(argb(v.lineColor, v.lineA));
             p.setStrokeWidth(u * 0.25f);

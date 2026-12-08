@@ -2,24 +2,24 @@ package com.factorynative;
 
 /**
  * The game's look for the profile elements (the bundled "Factorio" profile, every new element of the profile editor,
- * "Стиль Factorio" for a whole profile): a light grey button lit from above (the fill darkening downwards), a dark
- * edge, a dark slot round it, orange while pressed, dark labels — as the game's own buttons. Only the colours, lines
+ * "Стиль Factorio" for a whole profile): a grey button with the game's edge (light top, shade at the sides and the
+ * bottom: the BEVEL effect), a dark line, a dark slot round it, orange pressed in while pressed, dark labels. Only the colours, lines
  * and effects change; the forms (corner, aspect, turn, sizes) stay the element's.
  */
 final class FactorioPad {
     private FactorioPad() {}
 
-    static final int GREY_TOP = 0xBDBDBD, GREY_BOTTOM = 0x7A7A7A, ORANGE_TOP = 0xFFD27F, ORANGE_BOTTOM = 0xE08A1E;
+    // the game's button (gui-new.png): grey 0x8E8E8E with its edge (BEVEL), pressed orange 0xF0BE63 pressed in (INSET)
+    static final int GREY = 0x8E8E8E, ORANGE = 0xF0BE63;
     static final int EDGE = 0x161616, EDGE_PRESSED = 0x3B2A10, SLOT = 0x242324, LABEL = 0x1E1E1E;
 
-    /** A face lit from above: grey at rest, orange pressed. */
+    /** A face with the game's edge: grey and raised at rest, orange and pressed in. */
     static void face(PadProfile.Layer l, boolean pressed, float alpha) {
         l.fillGrad = false;
-        l.color = pressed ? ORANGE_TOP : GREY_TOP;
+        l.color = pressed ? ORANGE : GREY;
         l.alpha = alpha;
-        l.fx = "GRADIENT_L";
-        l.fxStrength = 1f;
-        l.fxColor = pressed ? ORANGE_BOTTOM : GREY_BOTTOM;
+        l.fx = pressed ? "INSET" : "BEVEL";
+        l.fxStrength = 0.7f;
         l.line = true;
         l.lineColor = pressed ? EDGE_PRESSED : EDGE;
         l.lineAlpha = 1f;

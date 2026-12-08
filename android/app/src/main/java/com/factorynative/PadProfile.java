@@ -137,7 +137,9 @@ final class PadProfile {
         }
     }
 
-    static final String[] FX = {"NONE", "BLOOM", "GRADIENT_L", "GRADIENT_R"};
+    // BEVEL / INSET: the game's button edge (gui-new.png): raised — light along the top, darker sides, a dark bottom;
+    // pressed in — dark along the top and the sides (drawn over the fill, along the form)
+    static final String[] FX = {"NONE", "BLOOM", "GRADIENT_L", "GRADIENT_R", "BEVEL", "INSET"};
 
 
     /**

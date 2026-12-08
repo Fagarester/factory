@@ -237,12 +237,12 @@ public class PadTest {
         float aspect = fb.look.rest.aspect, ring = fs.look.bgRest.scale;
         for (PadProfile.Element x : new PadProfile.Element[] {fb, fm, fr, fs}) FactorioPad.style(x);
         PadProfile.Element fb2 = trip(fb), fm2 = trip(fm), fr2 = trip(fr);
-        check(Math.abs(fb2.look.rest.aspect - aspect) < 1e-3 && fb2.look.rest.fx.equals("GRADIENT_L") && fb2.look.rest.color == FactorioPad.GREY_TOP
-                && fb2.look.pressed.color == FactorioPad.ORANGE_TOP && fb2.style.contentColor == FactorioPad.LABEL,
+        check(Math.abs(fb2.look.rest.aspect - aspect) < 1e-3 && fb2.look.rest.fx.equals("BEVEL") && fb2.look.pressed.fx.equals("INSET") && fb2.look.rest.color == FactorioPad.GREY
+                && fb2.look.pressed.color == FactorioPad.ORANGE && fb2.style.contentColor == FactorioPad.LABEL,
                 "Factorio look: a wheel's colours, its form kept, round trip");
-        check(fm2.nodes.get(0).face.look.rest.color == FactorioPad.GREY_TOP && fm2.nodes.get(0).face.look.rest.corner == 1f,
+        check(fm2.nodes.get(0).face.look.rest.color == FactorioPad.GREY && fm2.nodes.get(0).face.look.rest.corner == 1f,
                 "Factorio look: an own menu's buttons");
-        check(fr2.sectorLook != null && fr2.sectorLook.pressed.color == FactorioPad.ORANGE_TOP, "Factorio look: the radial ring");
+        check(fr2.sectorLook != null && fr2.sectorLook.pressed.color == FactorioPad.ORANGE, "Factorio look: the radial ring");
         check(fs.look.bgRest.scale == ring && fs.look.bgRest.line, "Factorio look: the stick's ring kept");
         PadProfile.Element rl = PadProfile.Element.of("RADIAL_MENU");
         rl.radialHidden = 0b101;

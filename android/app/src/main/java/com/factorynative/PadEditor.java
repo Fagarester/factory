@@ -1451,16 +1451,22 @@ final class PadEditor extends FrameLayout {
             });
         }
         panel.addView(title(Tr.t("Эффект")));
-        segment(PadProfile.FX, new String[] {Tr.t("Нет"), Tr.t("Блум"), Tr.t("Градиент"), Tr.t("Круговой")}, y.fx, v -> {
+        segment(new String[] {"NONE", "BLOOM", "GRADIENT_L"}, new String[] {Tr.t("Нет"), Tr.t("Блум"), Tr.t("Градиент")}, y.fx, v -> {
             y.fx = v;
             changed(e);
         });
+        segment(new String[] {"GRADIENT_R", "BEVEL", "INSET"}, new String[] {Tr.t("Круговой"), Tr.t("Рамка"), Tr.t("Вдавленная")}, y.fx, v -> {
+            y.fx = v;
+            changed(e);
+        });
+        if (y.fx.equals("BEVEL") || y.fx.equals("INSET")) note(Tr.t("Рамка как у кнопок игры: светлый верх, тень по краям "
+                + "и снизу; вдавленная — как нажатая кнопка."));
         if (!y.fx.equals("NONE")) {
             slider(Tr.t("Сила эффекта, %"), 0, 100, Math.round(y.fxStrength * 100), v -> {
                 y.fxStrength = v / 100f;
                 changed(e);
             });
-            colorRow(y.fx.equals("BLOOM") ? Tr.t("Цвет свечения") : Tr.t("Второй цвет градиента"), y.fxColor, c -> {
+            if (!y.fx.equals("BEVEL") && !y.fx.equals("INSET")) colorRow(y.fx.equals("BLOOM") ? Tr.t("Цвет свечения") : Tr.t("Второй цвет градиента"), y.fxColor, c -> {
                 y.fxColor = c;
                 changed(e);
             });

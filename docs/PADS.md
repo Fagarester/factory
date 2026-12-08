@@ -56,8 +56,10 @@ its parts. The first such element counts.
 
 ## The game's look (0.349)
 
-FactorioPad: a light grey face lit from above (fill + linear effect to a darker grey), a dark edge, a dark slot behind,
-orange (lit from above) while pressed, dark labels. Every new element of the editor gets it (FactorioPad.fresh: a button
+FactorioPad: the game's button (gui-new.png, read pixel by pixel): grey 0x8E8E8E with the effect «Рамка» (BEVEL: light
+along the top, darker sides, dark bottom — blurred outline lines inside the form, so any form), orange 0xF0BE63 with
+«Вдавленная» (INSET: dark top and sides) while pressed, a dark line, a dark slot behind, dark labels (0.353; 0.349: a
+linear gradient). Every new element of the editor gets it (FactorioPad.fresh: a button
 also nearly square, pushed in a little), new own-menu buttons and the transport's parts too; "Профиль ▾" → «Стиль
 Factorio» puts a whole profile in it (colours, lines and effects only; forms and sizes stay). The bundled "Factorio"
 profile (controls-2) is made with it; a player's saved copy is kept as it is (installBundled).

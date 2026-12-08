@@ -40,7 +40,8 @@ final class PadFormat {
         {"SIDE_DRAWER", "drawer"}, {"CUSTOM_MENU", "menu"}, {"VEHICLE", "vehicle"}};
     private static final String[][] RANGES = {{"FROM_A_TO_Z", "A-Z"}, {"FROM_0_TO_9", "0-9"}, {"FROM_F1_TO_F12", "F1-F12"},
         {"FROM_NP0_TO_NP9", "NP0-NP9"}};
-    private static final String[][] FX = {{"BLOOM", "bloom"}, {"GRADIENT_L", "linear"}, {"GRADIENT_R", "radial"}};
+    private static final String[][] FX = {{"BLOOM", "bloom"}, {"GRADIENT_L", "linear"}, {"GRADIENT_R", "radial"},
+        {"BEVEL", "bevel"}, {"INSET", "inset"}};
     private static final String[] SIDES = {"left", "right", "top", "bottom"};
     private static final String[][] LAYOUTS = {{"VERTICAL", "column"}, {"HORIZONTAL", "row"}, {"GRID", "grid"}};
     private static String map(String[][] m, String v, int from) {
