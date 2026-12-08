@@ -23,7 +23,7 @@ static unsigned toggleable_slot, toggled_slot;  // ShortcutBehavior's virtuals (
 static char wanted[64];              // a shortcut the app asked to use
 static volatile int wanted_set;
 static char seen_names[MAX][64];     // this round's buttons (their update() since the last poll)
-static int seen_states[MAX], seen_count, quiet_polls;
+static int seen_states[MAX], seen_vis[MAX], seen_count, quiet_polls;
 static uint64_t wanted_at;           // when the app asked (ms), to give up on it
 
 static int plausible(uint64_t v) {
@@ -64,6 +64,17 @@ static uint64_t now_ms(void) {
 // ShortcutButton::update (the game's thread, each button while the bar is shown): the button is alive now, so its
 // name and state are read here, and a shortcut the app asked for is used here (no pointer kept: a button kept till
 // its destructor was used after it was freed, 0.343–0.344 — the game deletes them by more than D2 and D0).
+// The widget is on the screen: its flags (agui::Widget +0x88: bit 2 on, bit 17 off, as setVisible keeps them) and
+// every parent's (+0x50) say so (as sidemenu.c).
+static int on_screen(uint64_t w) {
+  for (int depth = 0; w && depth < 64; depth++) {
+    uint32_t f = *(volatile uint32_t *)(uintptr_t)(UNTAG(w) + 0x88);
+    if ((f & 0x20004u) != 4) return 0;
+    w = *(uint64_t *)(uintptr_t)(UNTAG(w) + 0x50);
+  }
+  return 1;
+}
+
 static void button_seen(uint64_t self) {
   uint64_t beh = *(uint64_t *)(uintptr_t)(UNTAG(self) + behavior_off);
   if (!plausible(beh)) return;
@@ -75,9 +86,13 @@ static void button_seen(uint64_t self) {
     void (*actuate)(uint64_t) = (void (*)(uint64_t))virtual_at(beh, actuate_slot);
     if (actuate) actuate(beh);  // as a click on its button does
   }
+  // the state of a button seen on the screen: the game has hidden copies too (the controller's), not always in step
+  // (a click on the bar's button left a copy's switch on, 0.350)
+  int vis = on_screen(self), at = -1;
   for (int k = 0; k < seen_count; k++)
-    if (!strcmp(seen_names[k], nm)) return;
-  if (seen_count >= MAX) return;
+    if (!strcmp(seen_names[k], nm)) at = k;
+  if (at >= 0 && (seen_vis[at] || !vis)) return;
+  if (at < 0 && seen_count >= MAX) return;
   int st = 0;
   if (toggleable_slot && toggled_slot) {  // a switch, and whether it is on (as the button draws it)
     int (*q)(uint64_t) = (int (*)(uint64_t))virtual_at(beh, toggleable_slot);
@@ -87,8 +102,12 @@ static void button_seen(uint64_t self) {
       if (q && (q(beh) & 1)) st |= 2;
     }
   }
-  seen_states[seen_count] = st;
-  memcpy(seen_names[seen_count++], nm, 64);
+  if (at < 0) {
+    at = seen_count++;
+    memcpy(seen_names[at], nm, 64);
+  }
+  seen_states[at] = st;
+  seen_vis[at] = vis;
 }
 
 void fn_shortcut_init(fn_image *img) {
