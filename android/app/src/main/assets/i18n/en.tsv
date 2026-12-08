@@ -698,7 +698,7 @@ ID: латиница, цифры и _, не с цифры	ID: Latin letters, dig
  — развернуть	 — open
  — свернуть	 — fold
 Функции	Functions
-Минимальное управление (минимализм)	Minimal controls (minimalism)
+Минимальное управление	Minimal controls
 Выберите управление	Choose the controls
 Поменять можно в любой момент: шестерёнка → «Управление».	You can change it any time: gear → "Controls".
 Столбец клавиш и стик слева. Карандаш — свои кнопки и их код на Lua.	Keys column and stick on the left. Pencil: your own keys and their Lua code.

@@ -1846,7 +1846,7 @@ public class GameActivity extends SDLActivity {
         android.widget.RadioButton stdKind = new android.widget.RadioButton(this), padKind = new android.widget.RadioButton(this),
                 luaKind = new android.widget.RadioButton(this);
         android.widget.RadioButton[] kinds = {stdKind, padKind, luaKind};
-        stdKind.setText(Tr.t("Минимальное управление (минимализм)"));
+        stdKind.setText(Tr.t("Минимальное управление"));
         padKind.setText(Tr.t("Кастомное управление"));
         luaKind.setText(Tr.t("Редактор с помощью кода"));
         // the profile in use: a button of the menu's look (a plain line of text was hardly seen)
@@ -1896,7 +1896,7 @@ public class GameActivity extends SDLActivity {
         learn.setPadding(dp(12), 0, dp(12), 0);
         learn.setOnClickListener(v -> {
             if (keyColumn != standardColumn) {
-                android.widget.Toast.makeText(this, Tr.t("Обучение показывает минимальное управление: выбери «Минимальное управление (минимализм)»"),
+                android.widget.Toast.makeText(this, Tr.t("Обучение показывает минимальное управление: выбери «Минимальное управление»"),
                         android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
@@ -1927,14 +1927,9 @@ public class GameActivity extends SDLActivity {
         LinearLayout.LayoutParams learnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         learnLp.setMargins(dp(4), dp(2), 0, dp(2));  // as the profile button and the pencils
         stdRow.addView(learn, stdRow.getChildCount() - 1, learnLp);
-        // the note beside the pencil when the buttons go under the name (an upright screen), else under the row
-        TextView stdNote = menuNote(CustomKeys.available() ? Tr.t("Клавиши и стик слева; карандаш — свои кнопки на Lua.")
-                : Tr.t("Клавиши и стик слева."));
-        stdNote.setPadding(dp(8), dp(2), dp(4), dp(4));
-        stdRow.setNote(stdNote);
         stdBox.addView(stdRow);
         android.widget.CheckBox driveBox = new android.widget.CheckBox(this);
-        driveBox.setText(Tr.t("Кнопки транспорта (эксперимент)"));
+        driveBox.setText(Tr.t("Кнопки транспорта"));
         driveBox.setTextSize(14);
         driveBox.setChecked(DriveKeys.enabled(this));
         // the driving keys: folded under an arrow left of their pencil (open or not: remembered), the switch stays seen
@@ -2000,8 +1995,6 @@ public class GameActivity extends SDLActivity {
             padKind.setChecked(true);
             openPadEditor();
         }));
-        padBox.addView(menuNote(Tr.t("Раскладки из элементов: кнопки, стик, колесо, радиальное меню, шторка, своё меню. "
-                + "Несколько профилей; карандаш — расставить и настроить.")));
         for (LinearLayout b : new LinearLayout[] {stdBox, padBox}) {
             b.setBackground(PadLook.choiceBox(this, false));
             controls.addView(b, boxLp());
@@ -2507,7 +2500,7 @@ public class GameActivity extends SDLActivity {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         String[][] rows = {
-            {Tr.t("Минимальное управление (минимализм)"), Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу "
+            {Tr.t("Минимальное управление"), Tr.t("Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу "
                     + "после выбора — короткое обучение.")},
             {Tr.t("Кастомное управление"), Tr.t("Профиль «Factorio»: кнопки, ярлыки игры, шторка быстрой панели, "
                     + "радиальное меню. Всё двигается и настраивается карандашом.")},
