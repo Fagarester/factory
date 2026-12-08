@@ -377,7 +377,39 @@ int vk_core_init(void) {
   return core_init();
 }
 
+// ---- the Vulkan library: the system's libvulkan, or a custom driver (Turnip, a newer Adreno driver) loaded in its
+// place by libadrenotools (third_party/libadrenotools) — the app's choice: FN_VK_DRIVER_DIR (a folder in the app's own
+// storage, ending in /), FN_VK_DRIVER_NAME (the driver's .so there), FN_VK_HOOKS (the app's nativeLibraryDir, where
+// libadrenotools' hook libraries are). A custom driver that does not load: the system's (logged).
+#include <dlfcn.h>
+#include "adrenotools/driver.h"
+
+const char *vk_driver_in_use = "system";
+
+static int loader_init(void) {
+  static int done;  // 1 loaded, -1 no Vulkan library
+  if (done) return done > 0;
+  const char *dir = getenv("FN_VK_DRIVER_DIR"), *name = getenv("FN_VK_DRIVER_NAME"), *hooks = getenv("FN_VK_HOOKS");
+  void *lib = NULL;
+  if (dir && name && hooks && *dir && *name && *hooks) {
+    lib = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, NULL, hooks, dir, name, NULL, NULL);
+    fnvk_log("custom Vulkan driver %s%s: %s", dir, name, lib ? "loaded" : "failed, the system's instead");
+    if (lib) vk_driver_in_use = name;
+  }
+  if (!lib) lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+  PFN_vkGetInstanceProcAddr gipa = lib ? (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr") : NULL;
+  if (!gipa) {
+    fnvk_log("no Vulkan library (%s)", dlerror());
+    done = -1;
+    return 0;
+  }
+  volkInitializeCustom(gipa);
+  done = 1;
+  return 1;
+}
+
 static int core_init(void) {
+  if (!loader_init()) return 0;
   VkApplicationInfo app = {VK_STRUCTURE_TYPE_APPLICATION_INFO, NULL, "FNative", 1, "fnvk", 1, VK_API_VERSION_1_1};
   VkInstanceCreateInfo ici = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
   ici.pApplicationInfo = &app;
@@ -410,6 +442,7 @@ static int core_init(void) {
     fnvk_log("vkCreateInstance: %s", vk_result_name(ir));
     return 0;
   }
+  volkLoadInstance(vk.inst);  // the instance's functions (surface, physical device…)
   if (messages) vk_debug_messenger(vk.inst);
   uint32_t n = 1;
   VkResult er = vkEnumeratePhysicalDevices(vk.inst, &n, &vk.pd);
@@ -494,6 +527,7 @@ static int core_init(void) {
     fnvk_log("vkCreateDevice: %s", vk_result_name(dr_));
     return 0;
   }
+  volkLoadDevice(vk.dev);  // the device's functions straight from the driver
   vkGetDeviceQueue(vk.dev, vk.qfam, 0, &vk.queue);
   vk.push_descriptors =
       has_push ? (PFN_vkCmdPushDescriptorSetKHR)vkGetDeviceProcAddr(vk.dev, "vkCmdPushDescriptorSetKHR") : NULL;

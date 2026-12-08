@@ -7,7 +7,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #define VK_USE_PLATFORM_ANDROID_KHR 1
-#include <vulkan/vulkan.h>
+// every Vulkan function through volk's pointers: from the system's libvulkan or a custom driver's (vk_core.c
+// loader_init, libadrenotools), never linked
+#include "../../third_party/volk/volk.h"
 
 #define FNVK_FRAMES 3  // command buffers in flight
 

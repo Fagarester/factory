@@ -105,3 +105,6 @@ controlsAsked(): старые установки с показанным обу�
 при запуске», по умолчанию вкл.) и кнопка «Проверить» внизу «Производительности»; GitHub API releases/latest, сравнение
 номеров; окно «Вышло обновление» (Скачать — APK в браузере / Позже / Пропустить — prefs updateSkipped). Список — раздел
 «### Коротко» релиза (docs/learning/build.md).
+0.372: свой Vulkan-драйвер на Adreno (Turnip и т. п.): libfnsdl на volk (без -lvulkan), libadrenotools + хуки в APK,
+VkDrivers (импорт zip из Download в files/vkdrivers, выбор, удаление), кнопка «Драйвер: … ▾» справа от Vulkan в «Графике»
+(только Qualcomm/Adreno). NVK.md. Ждёт проверки: Vulkan с системным драйвером (регресс?) и с Turnip.

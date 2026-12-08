@@ -41,3 +41,9 @@ Descriptors (0.151): same layout -> only changed bindings pushed. NVK_TRACE_AT a
 Plan and what is left (with reasons and expected gains, Russian): docs/history/continue-to-2026-12-01.md, "План Vulkan (nvk)".
 
 Not done yet (0.137): StagingBitmap, TextureCopyHelper, readFramebufferToMemory, map loading, Mali, phone test, game versions other than 2.1.19 (layout check decides).
+
+Custom Vulkan driver on Adreno (0.372): libfnsdl calls Vulkan only through volk (third_party/volk; no -lvulkan).
+vk_core.c loader_init: with FN_VK_DRIVER_DIR / FN_VK_DRIVER_NAME / FN_VK_HOOKS (the app: VkDrivers, gear menu →
+Графика → «Драйвер: … ▾» right of Vulkan, shown on Qualcomm / Adreno) the driver is loaded through libadrenotools
+(third_party/libadrenotools, tools/build-adrenotools.sh; its hook libraries in jniLibs, the APK keeps native libraries
+unpacked), else the system's libvulkan.so. A driver that fails: the system's, logged ("vk" log category).

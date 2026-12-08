@@ -134,6 +134,89 @@ final class GraphicsPage {
         return b;
     }
 
+    /**
+     * The custom Vulkan driver (VkDrivers): the system's or one imported (a zip from Download, as Winlator's), the
+     * chosen lit; a long press deletes one. For the next start of the game (as the renderer).
+     */
+    private void driverMenu(Runnable after) {
+        java.util.List<VkDrivers.Driver> list = VkDrivers.list(a);
+        VkDrivers.Driver now = VkDrivers.chosen(a, a.launcherPrefs());
+        int extra = list.isEmpty() ? 1 : 2;  // import; delete (when there is one)
+        String[] names = new String[list.size() + 1 + extra];
+        names[0] = Tr.t("Системный");
+        for (int i = 0; i < list.size(); i++) {
+            VkDrivers.Driver d = list.get(i);
+            names[i + 1] = d.name + (d.version.isEmpty() ? "" : "  (" + d.version + ")");
+        }
+        int imp = list.size() + 1, del = list.size() + 2;
+        names[imp] = "＋ " + Tr.t("Импорт .zip из Download");
+        if (extra == 2) names[del] = Tr.t("Удалить драйвер…");
+        int found = 0;
+        for (int i = 0; i < list.size(); i++) if (now != null && list.get(i).id.equals(now.id)) found = i + 1;
+        PadDialog.list(a, Tr.t("Драйвер Vulkan (Adreno)"), names, found, i -> {
+            if (i == imp) {
+                importDriver(after);
+                return;
+            }
+            if (i == del) {
+                String[] dn = java.util.Arrays.copyOfRange(names, 1, list.size() + 1);
+                PadDialog.list(a, Tr.t("Удалить драйвер"), dn, -1, k -> {
+                    VkDrivers.Driver d = list.get(k);
+                    PadDialog.confirm(a, Tr.t("Удалить драйвер «") + d.name + "»?", Tr.t("Удалить"), () -> {
+                        VkDrivers.delete(d.dir);
+                        if (now != null && now.id.equals(d.id)) a.launcherPrefs().edit().putString("vkDriver", "").commit();
+                        after.run();
+                    });
+                });
+                return;
+            }
+            a.launcherPrefs().edit().putString("vkDriver", i == 0 ? "" : list.get(i - 1).id).commit();
+            after.run();
+        });
+    }
+
+    /** A driver zip from Download (its top level and Download/FNative-drivers) unpacked and chosen. */
+    private void importDriver(Runnable after) {
+        java.io.File dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+        java.util.List<java.io.File> zips = new java.util.ArrayList<>();
+        for (java.io.File d : new java.io.File[] {dl, new java.io.File(dl, "FNative-drivers")}) {
+            java.io.File[] fs = d.listFiles((x, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"));
+            if (fs != null) zips.addAll(java.util.Arrays.asList(fs));
+        }
+        zips.sort((x, y) -> Long.compare(y.lastModified(), x.lastModified()));  // the newest first
+        if (zips.isEmpty()) {
+            new PadDialog(a, Tr.t("Импорт драйвера")).message(Tr.t("В папке Download нет .zip. Положи туда архив драйвера "
+                    + "(Turnip и т. п., как для Winlator) и нажми снова.")).button("OK", null).show();
+            return;
+        }
+        String[] names = new String[zips.size()];
+        for (int i = 0; i < names.length; i++) names[i] = zips.get(i).getName();
+        PadDialog.list(a, Tr.t("Архив драйвера"), names, -1, i -> {
+            java.io.File z = zips.get(i);
+            new Thread(() -> {
+                String err = null;
+                VkDrivers.Driver d = null;
+                try {
+                    d = VkDrivers.importZip(a, android.net.Uri.fromFile(z), z.getName());
+                } catch (Exception e) {
+                    err = e.getMessage();
+                }
+                final String fe = err;
+                final VkDrivers.Driver fd = d;
+                a.runOnUiThread(() -> {
+                    if (fd == null) {
+                        new PadDialog(a, Tr.t("Импорт драйвера")).message(Tr.t("Не получилось: ") + fe).button("OK", null).show();
+                        return;
+                    }
+                    a.launcherPrefs().edit().putString("vkDriver", fd.id).commit();
+                    android.widget.Toast.makeText(a, Tr.t("Драйвер «") + fd.name + Tr.t("» выбран — нужен перезапуск игры"),
+                            android.widget.Toast.LENGTH_LONG).show();
+                    after.run();
+                });
+            }, "fn-driver-import").start();
+        });
+    }
+
     /** "Графика": OpenGL ES or Vulkan, and the game's atlas cache (on by default) — for the next start of the game
      * (a renderer cannot be changed in a running game: every texture lives in the old one). Written to the launcher's
      * settings, which start the game. */
@@ -146,7 +229,9 @@ final class GraphicsPage {
         LinearLayout box = framed(g);  // the renderer in a framed box
         head.setPadding(0, 0, 0, 0);
         box.addView(head);
-        android.widget.RadioGroup r = new android.widget.RadioGroup(a);
+        // the two renderers as radios by hand (the Vulkan one shares its row with the driver button: no RadioGroup)
+        LinearLayout r = new LinearLayout(a);
+        r.setOrientation(LinearLayout.VERTICAL);
         android.widget.RadioButton gles = new android.widget.RadioButton(a), vk = new android.widget.RadioButton(a);
         // "native": the share of the game's graphics calls per frame that reach the driver without our layer
         // (FNGL_PROF, _autosave11 in proot, 2026-11-25: OpenGL ES 3150 of 3263; nvk draws in Vulkan only)
@@ -155,8 +240,23 @@ final class GraphicsPage {
         for (android.widget.RadioButton rb : new android.widget.RadioButton[] {gles, vk}) {
             rb.setId(View.generateViewId());
             rb.setTextSize(15);
-            r.addView(rb);
         }
+        r.addView(gles);
+        // Vulkan, and at its right the custom driver's button (Adreno / Qualcomm only: Turnip and the like)
+        LinearLayout vkRow = new LinearLayout(a);
+        vkRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        vkRow.addView(vk, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView driver = new TextView(a);
+        driver.setGravity(android.view.Gravity.CENTER);
+        driver.setSingleLine(true);
+        driver.setMaxWidth(a.dp(170));
+        driver.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (VkDrivers.adreno(a)) {
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(32));
+            dl.setMargins(a.dp(6), a.dp(2), 0, a.dp(2));
+            vkRow.addView(driver, dl);
+        }
+        r.addView(vkRow);
         (lp.getBoolean("vulkan", false) ? vk : gles).setChecked(true);
         box.addView(r);
         // ANGLE: only with OpenGL ES (the system's OpenGL ES on Vulkan), shown while OpenGL ES is chosen
@@ -164,8 +264,8 @@ final class GraphicsPage {
         angle.setText(Tr.t("ANGLE (системный, OpenGL ES через Vulkan)"));
         angle.setTextSize(15);
         angle.setChecked(lp.getBoolean("angle", false));
-        android.widget.RadioGroup.LayoutParams al = new android.widget.RadioGroup.LayoutParams(
-                android.widget.RadioGroup.LayoutParams.MATCH_PARENT, android.widget.RadioGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         al.leftMargin = a.dp(28);  // right under the OpenGL ES choice, indented
         r.addView(angle, 1, al);
         // a plain restart: no save, no save loaded after it (the game starts at its main menu); highlighted while the
@@ -175,16 +275,30 @@ final class GraphicsPage {
                 .message(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
                 .button(Tr.t("Отмена"), null).button(Tr.t("Перезапустить"), a::restartThroughLauncher).show());
         android.content.res.ColorStateList plain = restart.getTextColors();
+        String nowDriver = a.startedWith("FN_VK_DRIVER_DIR");  // null: the system's
         Runnable mark = () -> {
             angle.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);
-            boolean diff = vk.isChecked() != nowVulkan || (!vk.isChecked() && angle.isChecked() != nowAngle);
+            VkDrivers.Driver d = VkDrivers.chosen(a, a.launcherPrefs());
+            driver.setText(Tr.t("Драйвер: ") + (d != null ? d.name : Tr.t("системный")) + "  ▾");
+            PadLook.button(a, driver);
+            driver.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+            driver.setTextSize(13);
+            driver.setPadding(a.dp(10), 0, a.dp(10), 0);
+            String want = d != null ? d.dir.getAbsolutePath() + "/" : null;
+            boolean diff = vk.isChecked() != nowVulkan || (!vk.isChecked() && angle.isChecked() != nowAngle)
+                    || (vk.isChecked() && !java.util.Objects.equals(want, nowDriver));
             restart.setSelected(diff);  // the game's look: an orange button (FactorioSkin.button)
             if (!a.skinOn) restart.setTextColor(diff ? android.content.res.ColorStateList.valueOf(0xFFFF9F1C) : plain);
         };
-        r.setOnCheckedChangeListener((gr, id) -> {
-            a.launcherPrefs().edit().putBoolean("vulkan", id == vk.getId()).commit();
+        android.widget.CompoundButton.OnCheckedChangeListener pickRenderer = (b, on) -> {
+            if (!on) return;
+            (b == vk ? gles : vk).setChecked(false);
+            a.launcherPrefs().edit().putBoolean("vulkan", b == vk).commit();
             mark.run();
-        });
+        };
+        gles.setOnCheckedChangeListener(pickRenderer);
+        vk.setOnCheckedChangeListener(pickRenderer);
+        driver.setOnClickListener(v -> driverMenu(mark));
         angle.setOnCheckedChangeListener((b, on) -> {
             a.launcherPrefs().edit().putBoolean("angle", on).commit();
             mark.run();
