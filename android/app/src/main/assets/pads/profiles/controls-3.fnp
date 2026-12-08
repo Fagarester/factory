@@ -1989,6 +1989,7 @@
    "look": {
     "background": {
      "pressed": {
+      "aspect": 0.339,
       "corner": 0.18,
       "fill": {
        "color": "#62000000"
