@@ -132,22 +132,51 @@ final class PadControls {
         }
     }
 
-    /** Whether the element shows a picture of the game's (a slot's item and count, a switch's state): redrawn often. */
-    private static boolean pictured(PadProfile.Element e) {
-        for (String k : e.bindings) if (PadBinding.isShortcut(k) || PadBinding.isQuickBar(k) || PadBinding.isSide(k)) return true;
-        for (PadProfile.Node n : e.nodes) if (pictured(n.face)) return true;
-        return false;
+    /** Whether the element shows a picture of the game's: 1 a shortcut (a switch's state), 2 a slot or a side button. */
+    private static int pictured(PadProfile.Element e) {
+        int r = 0;
+        for (String k : e.bindings) {
+            if (PadBinding.isShortcut(k)) r |= 1;
+            else if (PadBinding.isQuickBar(k) || PadBinding.isSide(k)) r |= 2;
+        }
+        for (PadProfile.Node n : e.nodes) r |= pictured(n.face);
+        return r;
     }
 
-    /** The pictures of the game's slots and switches follow the game: those elements redrawn twice a second. */
+    /**
+     * The pictures follow the game: the switch shortcuts' states asked 7 times a second, their elements redrawn only
+     * when one changed; the slots' items and counts redrawn every 0.6 s.
+     */
+    private int pictureTicks;
     private final Runnable pictures = new Runnable() {
         @Override public void run() {
-            boolean any = false;
-            for (PadView v : views) if (pictured(v.e)) {
-                any = true;
-                if (v.getVisibility() == View.VISIBLE) v.invalidate();
-            }
-            if (any && shown) h.postDelayed(this, 500);
+            int kinds = 0;
+            for (PadView v : views) kinds |= pictured(v.e);
+            if (kinds == 0 || !shown) return;
+            boolean states = (kinds & 1) != 0 && newStates(), slots = (kinds & 2) != 0 && ++pictureTicks % 4 == 0;
+            if (states || slots)
+                for (PadView v : views) {
+                    int k = pictured(v.e);
+                    if (v.getVisibility() == View.VISIBLE && ((states && (k & 1) != 0) || (slots && (k & 2) != 0))) v.invalidate();
+                }
+            h.postDelayed(this, 150);
+        }
+    };
+
+    private int statesDrawn = -1;  // the shortcuts' states version the elements show
+
+    private boolean newStates() {
+        int v = a.qb.refreshShortcutStates();
+        boolean changed = v != statesDrawn;
+        statesDrawn = v;
+        return changed;
+    }
+
+    /** A shortcut was used: its switch's state asked again soon (the game changes it within a frame or two). */
+    private final Runnable shortcutKick = new Runnable() {
+        @Override public void run() {
+            if (newStates())
+                for (PadView v : views) if ((pictured(v.e) & 1) != 0 && v.getVisibility() == View.VISIBLE) v.invalidate();
         }
     };
 
@@ -257,6 +286,7 @@ final class PadControls {
         if (PadBinding.isShortcut(b)) {  // a shortcut of the game's bar: used on the press (as a click on it)
             if (down) try {
                 GameActivity.nativeShortcut(PadBinding.shortcutName(b));
+                for (long ms : new long[] {30, 100, 250}) h.postDelayed(shortcutKick, ms);
             } catch (UnsatisfiedLinkError ignored) {
                 // an older libfnative
             }

@@ -464,23 +464,41 @@ final class QuickBarPanel {
     }
 
     private final java.util.Map<String, Integer> shortcutStates = new java.util.HashMap<>();
-    private long shortcutStatesAt;
+    private String[] stateNames;  // the names the states go with (asked anew every 2 s, or when their count changes)
+    private int[] lastStates;
+    private long namesAt;
+    private int statesVersion;
 
-    /** A switch shortcut (exoskeleton, personal roboport, alt mode…) is on now (asked at most 3 times a second). */
-    boolean shortcutOn(String name) {
+    /**
+     * The switch shortcuts' states asked of the game now (one small int array; the names only every 2 s): their version,
+     * one more each time one changed (each PadControls redraws when it differs from the one it drew).
+     */
+    int refreshShortcutStates() {
         long t = android.os.SystemClock.uptimeMillis();
-        if (t - shortcutStatesAt > 300) {
-            shortcutStatesAt = t;
-            shortcutStates.clear();
-            try {
-                String[] names = GameActivity.nativeShortcuts();
-                int[] st = GameActivity.nativeShortcutStates();
-                if (names != null && st != null)
-                    for (int i = 0; i < Math.min(names.length, st.length); i++) shortcutStates.put(names[i], st[i]);
-            } catch (UnsatisfiedLinkError e) {
-                // an older libfnative
+        try {
+            int[] st = GameActivity.nativeShortcutStates();
+            if (stateNames == null || st == null || st.length != stateNames.length || t - namesAt > 2000) {
+                stateNames = GameActivity.nativeShortcuts();
+                namesAt = t;
+                st = GameActivity.nativeShortcutStates();
             }
+            boolean changed = !java.util.Arrays.equals(st, lastStates);
+            lastStates = st;
+            if (changed) {
+                shortcutStates.clear();
+                if (stateNames != null && st != null)
+                    for (int i = 0; i < Math.min(stateNames.length, st.length); i++) shortcutStates.put(stateNames[i], st[i]);
+            }
+            if (changed) statesVersion++;
+            return statesVersion;
+        } catch (UnsatisfiedLinkError e) {
+            return statesVersion;  // an older libfnative
         }
+    }
+
+    /** A switch shortcut (exoskeleton, personal roboport, alt mode…) is on now (as last asked: refreshShortcutStates). */
+    boolean shortcutOn(String name) {
+        if (lastStates == null) refreshShortcutStates();
         Integer s = shortcutStates.get(name);
         return s != null && (s & 2) != 0;
     }
