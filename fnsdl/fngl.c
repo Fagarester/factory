@@ -323,6 +323,7 @@ static int draw_readback(GLuint tex, GLint level, GLint w, GLint h, GLenum forma
   glBindTexture(GL_TEXTURE_2D, (GLuint)unit_tex);
   glBindSampler(0, (GLuint)unit_smp);
   glActiveTexture((GLenum)active);
+  fngl_bind_cache_reset();  // our own binds: the filter forgets (fngl.c)
   glBindVertexArray((GLuint)vao);
   r_glUseProgram((GLuint)prog);
   glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
@@ -447,6 +448,7 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
   glBindTexture(GL_TEXTURE_2D, tmp);
   glTexStorage2D(GL_TEXTURE_2D, 1, bb == 8 ? GL_RG32UI : GL_RGBA32UI, bw, bh);
   glBindTexture(GL_TEXTURE_2D, (GLuint)tex);
+  fngl_bind_cache_reset();  // our own binds: the filter forgets (fngl.c)
   // In pieces of 64 x 64 blocks: one glCopyImageSubData of a whole atlas (8192 x 8184) loses blocks on Adreno 830
   // after a few dozen block rows — the game's sprite atlas cache was written with parts of the atlases shifted
   // (sprites jumping a few pixels, 2026-11-19; tests/bcreadback.c). Partial edge blocks (a level not a multiple
@@ -726,6 +728,102 @@ static void resolve_real(void) {
   }
 }
 
+// ---- texture and sampler bindings: a binding the same as the one in place is not passed on. The game binds each
+// unit's texture and sampler again before every draw: on a megabase 7.8k glBindSampler, 15.6k glActiveTexture and
+// 7.8k glBindTexture a frame, ~2.4 ms of the render thread in the Mali driver (glprof, 2026-12-09). Per thread (a GL
+// context's bindings are its own); forgotten on a delete (GL reuses names) and after our own binds
+// (fngl_bind_cache_reset: blits, readbacks, the upscaler).
+#define BC_UNITS 32
+static __thread GLenum bc_active;
+static __thread unsigned char bc_active_known, bc_tex_known[BC_UNITS][3], bc_smp_known[BC_UNITS];
+static __thread GLuint bc_tex[BC_UNITS][3], bc_smp[BC_UNITS];
+static void (*d_glActiveTexture)(GLenum), (*d_glBindTexture)(GLenum, GLuint), (*d_glBindSampler)(GLuint, GLuint);
+static void (*n_glDeleteTextures)(GLsizei, const GLuint *), (*n_glDeleteSamplers)(GLsizei, const GLuint *);
+static _Atomic long bc_seen[3], bc_skipped[3];  // active, texture, sampler: calls / skipped (logged with glprof)
+
+static void bc_count(int k, int skip) {
+  long n = ++bc_seen[k];
+  if (skip) bc_skipped[k]++;
+  if (k == 0 && n % 2000000 == 0)
+    FNLOG(FNLOG_GLPROF, "binding filter: active %ld/%ld, texture %ld/%ld, sampler %ld/%ld skipped", (long)bc_skipped[0],
+          (long)bc_seen[0], (long)bc_skipped[1], (long)bc_seen[1], (long)bc_skipped[2], (long)bc_seen[2]);
+}
+
+void fngl_bind_cache_reset(void) {
+  bc_active_known = 0;
+  memset(bc_tex_known, 0, sizeof bc_tex_known);
+  memset(bc_smp_known, 0, sizeof bc_smp_known);
+}
+
+static int bc_slot(GLenum target) {
+  return target == GL_TEXTURE_2D ? 0 : target == GL_TEXTURE_2D_ARRAY ? 1 : target == GL_TEXTURE_3D ? 2 : -1;
+}
+
+static void c_glActiveTexture(GLenum unit) {
+  bc_count(0, bc_active_known && unit == bc_active);
+  if (bc_active_known && unit == bc_active) return;
+  bc_active = unit;
+  bc_active_known = 1;
+  d_glActiveTexture(unit);
+}
+
+static void c_glBindTexture(GLenum target, GLuint name) {
+  unsigned u = bc_active - GL_TEXTURE0;
+  int k = bc_slot(target);
+  if (bc_active_known && k >= 0 && u < BC_UNITS) {
+    bc_count(1, bc_tex_known[u][k] && bc_tex[u][k] == name);
+    if (bc_tex_known[u][k] && bc_tex[u][k] == name) return;
+    bc_tex[u][k] = name;
+    bc_tex_known[u][k] = 1;
+  }
+  d_glBindTexture(target, name);
+}
+
+static void c_glBindSampler(GLuint unit, GLuint name) {
+  if (unit < BC_UNITS) {
+    bc_count(2, bc_smp_known[unit] && bc_smp[unit] == name);
+    if (bc_smp_known[unit] && bc_smp[unit] == name) return;
+    bc_smp[unit] = name;
+    bc_smp_known[unit] = 1;
+  }
+  d_glBindSampler(unit, name);
+}
+
+static void c_glDeleteTextures(GLsizei n, const GLuint *names) {
+  for (GLsizei i = 0; i < n; i++)
+    for (int u = 0; u < BC_UNITS; u++)
+      for (int k = 0; k < 3; k++)
+        if (bc_tex[u][k] == names[i]) bc_tex_known[u][k] = 0;
+  n_glDeleteTextures(n, names);
+}
+
+static void c_glDeleteSamplers(GLsizei n, const GLuint *names) {
+  for (GLsizei i = 0; i < n; i++)
+    for (int u = 0; u < BC_UNITS; u++)
+      if (bc_smp[u] == names[i]) bc_smp_known[u] = 0;
+  n_glDeleteSamplers(n, names);
+}
+
+/** The binding filter's functions (FN_GL_BIND_CACHE=1, an experiment), or NULL: all passed on. */
+static void *bind_cache_proc(const char *name) {
+  static int on = -1;
+  if (on < 0) {
+    const char *e = getenv("FN_GL_BIND_CACHE");
+    on = e && !strcmp(e, "1");  // off by default: on Mali it skipped only a third of the binds, no gain (2026-12-09)
+  }
+  if (!on) return NULL;
+  if (!strcmp(name, "glActiveTexture")) { d_glActiveTexture = driver(name); return (void *)c_glActiveTexture; }
+  if (!strcmp(name, "glBindTexture")) { d_glBindTexture = driver(name); return (void *)c_glBindTexture; }
+  if (!strcmp(name, "glBindSampler")) { d_glBindSampler = driver(name); return (void *)c_glBindSampler; }
+  if (!strcmp(name, "glDeleteTextures")) {  // the texture adapter (fngl_tex.c) next when it has one
+    void *next = fngl_tex_adapter(name);
+    n_glDeleteTextures = next ? next : driver(name);
+    return (void *)c_glDeleteTextures;
+  }
+  if (!strcmp(name, "glDeleteSamplers")) { n_glDeleteSamplers = driver(name); return (void *)c_glDeleteSamplers; }
+  return NULL;
+}
+
 static void *get_proc(const char *name) {
   resolve_real();
   if ((trace || sync_maps) && !strcmp(name, "glMapBufferRange")) {
@@ -749,6 +847,8 @@ static void *get_proc(const char *name) {
   }
   for (size_t i = 0; i < sizeof adapters / sizeof adapters[0]; i++)
     if (!strcmp(adapters[i].name, name)) return adapters[i].fn;
+  void *bc = bind_cache_proc(name);
+  if (bc) return bc;
   for (size_t i = 0; i < sizeof scale_adapters / sizeof scale_adapters[0]; i++)  // always: live render scale
       if (!strcmp(scale_adapters[i].name, name)) return scale_adapters[i].fn;
   void *p = fngl_tex_adapter(name);

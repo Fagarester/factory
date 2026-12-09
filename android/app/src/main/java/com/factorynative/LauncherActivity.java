@@ -70,6 +70,20 @@ public class LauncherActivity extends Activity {
             });
             return;
         }
+        // the test build over adb (no taps): `am start -n com.factorynative/.LauncherActivity --es load_save "<name>"
+        // [--ei bench_seconds N]` loads that save of the game's saves folder (a measurement of N seconds: the test
+        // screen's benchmark, its file in the work folder)
+        String loadSave = BuildConfig.DEBUG ? getIntent().getStringExtra("load_save") : null;
+        if (loadSave != null && hasAccess() && GameSource.isGameFolder(gameDir())) {
+            File save = new File(gameDir(), "saves/" + (loadSave.endsWith(".zip") ? loadSave : loadSave + ".zip"));
+            int secs = getIntent().getIntExtra("bench_seconds", 0);
+            String stamp = new java.text.SimpleDateFormat("MMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date());
+            if (save.isFile()) {
+                launchGame(new Measure(save, secs, Dirs.work("bench-adb-" + stamp + ".txt"), "adb: " + save.getName(), -1));
+                finish();
+                return;
+            }
+        }
         // a normal start: the game known and in place starts right away, nothing of this screen shows
         if (hasAccess() && GameSource.isGameFolder(gameDir())) {
             launchGame(null);

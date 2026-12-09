@@ -8,6 +8,7 @@
 // Changed while the game runs (gear menu "Графика"): fn_upscale_request, applied by fn_upscale_apply after a swap;
 // the game then gets a window size event and makes its buffers again, as when a desktop window is resized.
 #include "fn_upscale.h"
+#include "fngl.h"
 #include "../common/fnlog.h"
 
 #include <GLES3/gl32.h>
@@ -114,6 +115,7 @@ static void create(int real_w, int real_h) {
   glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, depth_rb);
   GLenum st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
   glBindTexture(GL_TEXTURE_2D, (GLuint)old_tex);
+  fngl_bind_cache_reset();  // our own binds: the filter forgets (fngl.c)
   glBindRenderbuffer(GL_RENDERBUFFER, (GLuint)old_rb);
   FNLOG(FNLOG_UPSCALE, "offscreen %dx%d for window %dx%d (status 0x%x)", fb_w, fb_h, real_w, real_h, st);
   if (st != GL_FRAMEBUFFER_COMPLETE) {  // the driver did not take it: back to 100 % (live path) instead of a black frame
@@ -211,6 +213,7 @@ void fn_upscale_present(int real_w, int real_h) {
   glUniform4f(loc_viewport, 1.0f / fb_w, 1.0f / fb_h, (float)fb_w, (float)fb_h);
   glBindTexture(GL_TEXTURE_2D, color_tex);
   glBindSampler(0, 0);
+  fngl_bind_cache_reset();  // our own binds: the filter forgets (fngl.c)
   glBindVertexArray(vao);
   glDrawArrays(GL_TRIANGLES, 0, 3);
 }
@@ -246,6 +249,7 @@ void fn_upscale_restore_state(void) {
   glBindTexture(GL_TEXTURE_2D, (GLuint)saved.tex0);
   glBindSampler(0, (GLuint)saved.smp0);
   glActiveTexture((GLenum)saved.active);
+  fngl_bind_cache_reset();  // our own binds: the filter forgets (fngl.c)
   glUseProgram((GLuint)saved.prog);
   glBindVertexArray((GLuint)saved.vao);
   r_glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)saved.draw);
