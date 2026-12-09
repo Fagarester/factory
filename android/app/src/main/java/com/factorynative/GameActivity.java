@@ -205,6 +205,7 @@ public class GameActivity extends SDLActivity {
         AppLog.i("restart through the launcher (the game updated itself)");
         android.content.Intent again = new android.content.Intent(GameActivity.this, LauncherActivity.class)
                 .putExtra(LauncherActivity.EXTRA_RESTART_GAME, true)
+                .putExtra(LauncherActivity.EXTRA_VK_DRIVER, VkDrivers.chosenId(this))  // no file read by the other process
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if (netPage != null) netPage.destroy();
         startActivity(again);

@@ -19,7 +19,7 @@ import org.json.JSONObject;
  * Custom Vulkan drivers for the Vulkan renderer on Adreno (Turnip and the like, as Winlator, GameHub and the
  * emulators use): a driver zip in the AdrenoTools layout (meta.json with "name", "driverVersion" / "packageVersion",
  * "libraryName", and the .so) is unpacked into the app's own storage (files/vkdrivers/<id>/ — a driver cannot be
- * loaded from the shared storage), one is chosen (Download/FactorioNative/vk-driver.txt, empty = the system's), and the game gets it
+ * loaded from the shared storage), one is chosen (files/vkdrivers/chosen.txt, empty = the system's; the restart button hands it over too), and the game gets it
  * as FN_VK_DRIVER_DIR / FN_VK_DRIVER_NAME / FN_VK_HOOKS (libfnsdl vk_core.c loads it through libadrenotools; one that
  * does not load: the system's).
  */
@@ -73,40 +73,49 @@ final class VkDrivers {
     }
 
     /**
-     * The chosen driver, or null: the system's. One file, Download/FactorioNative/vk-driver.txt (the driver's folder
-     * name), read anew by each process: the game's (the gear menu) writes it, the launcher's reads it when it starts
-     * the game. Not the preferences: another process's copy of them can be stale (0.372–0.376: the menu showed the
-     * system's while the launcher started Turnip, and the other way round).
+     * The chosen driver, or null: the system's. Kept in files/vkdrivers/chosen.txt (the app's own storage, read anew
+     * by each process). Not the preferences (another process's copy can be stale: 0.372–0.376) and not Download
+     * (0.378–0.379: a file the game's process had just written was read stale by the launcher's a second later — the
+     * restart button started the old driver). The restart button also hands the choice over in its intent.
      */
     static Driver chosen(Context c, SharedPreferences unused) {
-        String id = "";
+        return byId(c, chosenId(c));
+    }
+
+    static String chosenId(Context c) {
         try {
-            File f = Dirs.work("vk-driver.txt");
-            if (f.isFile()) id = new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim();
+            File f = new File(root(c), "chosen.txt"), old = Dirs.work("vk-driver.txt");  // old: 0.378–0.379's place
+            File use = f.isFile() && (!old.isFile() || f.lastModified() >= old.lastModified()) ? f : old.isFile() ? old : null;
+            if (use != null) return new String(java.nio.file.Files.readAllBytes(use.toPath()), "UTF-8").trim();
         } catch (IOException e) {
-            id = "";
+            // none: the system's
         }
-        if (id.isEmpty() || id.contains("/") || id.contains("..")) return null;
+        return "";
+    }
+
+    static Driver byId(Context c, String id) {
+        if (id == null || id.isEmpty() || id.contains("/") || id.contains("..")) return null;
         return read(new File(root(c), id));
     }
 
     /** The driver to use from the next start of the game ("" : the system's). */
     static void choose(Context c, String id) {
         try {
-            File f = Dirs.work("vk-driver.txt"), t = Dirs.work("vk-driver.txt.tmp");
-            File d = f.getParentFile();
-            if (d != null && !d.isDirectory()) d.mkdirs();
+            File root = root(c);
+            if (!root.isDirectory() && !root.mkdirs()) throw new IOException("no folder " + root);
+            File t = new File(root, "chosen.txt.tmp"), f = new File(root, "chosen.txt");
             java.nio.file.Files.write(t.toPath(), id.getBytes("UTF-8"));
             if (!t.renameTo(f)) java.nio.file.Files.write(f.toPath(), id.getBytes("UTF-8"));
+            Dirs.work("vk-driver.txt").delete();  // 0.378–0.379's place: no longer read
         } catch (IOException e) {
             android.widget.Toast.makeText(c, Tr.t("Выбор драйвера не записан: ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
     /** The game's settings for the chosen driver (none: the system's). */
-    static List<String> env(Context c, SharedPreferences launcher) {
+    static List<String> env(Context c, SharedPreferences launcher, String handedId) {
         List<String> l = new ArrayList<>();
-        Driver d = chosen(c, launcher);
+        Driver d = handedId != null ? byId(c, handedId) : chosen(c, launcher);  // the restart button's choice first
         if (d == null) return l;
         l.add("FN_VK_DRIVER_DIR=" + d.dir.getAbsolutePath() + "/");  // libadrenotools joins it with the name
         l.add("FN_VK_DRIVER_NAME=" + d.library);

@@ -27,6 +27,8 @@ public class LauncherActivity extends Activity {
     static final String EXTRA_OPEN_SETTINGS = "open_settings";
     // from the game after its own update (GameActivity.restartTick): start it again once its process has ended
     static final String EXTRA_RESTART_GAME = "restart_game";
+    /** The Vulkan driver chosen in the game's menu, handed over by its restart (VkDrivers: id, "" the system's). */
+    static final String EXTRA_VK_DRIVER = "vk_driver";
     // from the game's gear menu: move the game folder "internal" (the app's storage) or "shared" (Download), then start it
     static final String EXTRA_MOVE_GAME = "move_game";
     private static final String DEFAULT_PATH = "/storage/emulated/0/Download/factorio";
@@ -426,7 +428,7 @@ public class LauncherActivity extends Activity {
         // (loader/alloc.c purge_delay 0) the main menu takes 1.07 GB instead of 3.8 GB, ~1 % slower than before
         env.add("FN_MALLOC=" + (prefs.getBoolean("mimallocOn", true) ? "mimalloc" : "system"));
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
-        if (r == RENDER_VULKAN) env.addAll(VkDrivers.env(this, prefs));  // a custom Vulkan driver (Adreno), if chosen
+        if (r == RENDER_VULKAN) env.addAll(VkDrivers.env(this, prefs, getIntent().getStringExtra(EXTRA_VK_DRIVER)));  // a custom Vulkan driver (Adreno), if chosen
         env.add("FN_PROF_DIR=" + Dirs.work().getAbsolutePath());  // the profiler's files, nvk's caches
         env.add("FN_ETC2_DIRECT_STATUS=" + etc2DirectStatus().getAbsolutePath());
         env.add("FN_ETC2_DIRECT_KEY=" + gameKey());
