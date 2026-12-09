@@ -41,6 +41,13 @@ public class GameActivity extends SDLActivity {
     @Override
     protected String[] getArguments() {
         String[] args = getIntent().getStringArrayExtra(EXTRA_ARGS);
+        // the Vulkan driver's trace (vk-choice.log): what this process hands to the game
+        try (java.io.FileWriter w = new java.io.FileWriter(Dirs.work("vk-choice.log"), true)) {
+            w.write(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date())
+                    + " game pid " + android.os.Process.myPid() + " args driver [" + startedWith("FN_VK_DRIVER_NAME") + "]\n");
+        } catch (java.io.IOException ignored) {
+            // a trace only
+        }
         return args != null ? args : new String[0];
     }
 
