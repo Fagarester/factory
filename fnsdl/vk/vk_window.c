@@ -787,9 +787,7 @@ static void write_status(int asked) {
       for (char *c = drv; *c; c++)
         if (*c == '\n' || *c == '\r' || *c == '\t') *c = ' ';  // one line (Qualcomm's info has several)
     }
-    const char *asked = getenv("FN_VK_DRIVER_NAME");
-    fprintf(f, "vulkan\t%s\t%s\t%s\t%s\tasked=%s\n", vk.props.deviceName, vk_driver_in_use, drv,
-            vk_custom_failed ? "custom-failed" : "", asked && *asked ? asked : "none");
+    fprintf(f, "vulkan\t%s\t%s\t%s\t%s\n", vk.props.deviceName, vk_driver_in_use, drv, vk_custom_failed ? "custom-failed" : "");
   } else
     fprintf(f, "gles\t%s\n", asked ? (vk_fail_reason[0] ? vk_fail_reason : "renderer") : "");
   fclose(f);

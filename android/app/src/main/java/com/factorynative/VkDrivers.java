@@ -74,9 +74,7 @@ final class VkDrivers {
 
     /**
      * The chosen driver, or null: the system's. Kept in files/vkdrivers/chosen.txt (the app's own storage, read anew
-     * by each process). Not the preferences (another process's copy can be stale: 0.372–0.376) and not Download
-     * (0.378–0.379: a file the game's process had just written was read stale by the launcher's a second later — the
-     * restart button started the old driver). The restart button also hands the choice over in its intent.
+     * by each process); the restart button also hands it over in its intent.
      */
     static Driver chosen(Context c, SharedPreferences unused) {
         return byId(c, chosenId(c));
@@ -84,9 +82,8 @@ final class VkDrivers {
 
     static String chosenId(Context c) {
         try {
-            File f = new File(root(c), "chosen.txt"), old = Dirs.work("vk-driver.txt");  // old: 0.378–0.379's place
-            File use = f.isFile() && (!old.isFile() || f.lastModified() >= old.lastModified()) ? f : old.isFile() ? old : null;
-            if (use != null) return new String(java.nio.file.Files.readAllBytes(use.toPath()), "UTF-8").trim();
+            File f = new File(root(c), "chosen.txt");
+            if (f.isFile()) return new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").trim();
         } catch (IOException e) {
             // none: the system's
         }
@@ -106,7 +103,6 @@ final class VkDrivers {
             File t = new File(root, "chosen.txt.tmp"), f = new File(root, "chosen.txt");
             java.nio.file.Files.write(t.toPath(), id.getBytes("UTF-8"));
             if (!t.renameTo(f)) java.nio.file.Files.write(f.toPath(), id.getBytes("UTF-8"));
-            Dirs.work("vk-driver.txt").delete();  // 0.378–0.379's place: no longer read
         } catch (IOException e) {
             android.widget.Toast.makeText(c, Tr.t("Выбор драйвера не записан: ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
         }
