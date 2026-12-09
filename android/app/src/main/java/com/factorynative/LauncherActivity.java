@@ -428,7 +428,18 @@ public class LauncherActivity extends Activity {
         // (loader/alloc.c purge_delay 0) the main menu takes 1.07 GB instead of 3.8 GB, ~1 % slower than before
         env.add("FN_MALLOC=" + (prefs.getBoolean("mimallocOn", true) ? "mimalloc" : "system"));
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
-        if (r == RENDER_VULKAN) env.addAll(VkDrivers.env(this, prefs, getIntent().getStringExtra(EXTRA_VK_DRIVER)));  // a custom Vulkan driver (Adreno), if chosen
+        if (r == RENDER_VULKAN) {  // a custom Vulkan driver (Adreno), if chosen
+            String handed = getIntent().getStringExtra(EXTRA_VK_DRIVER);
+            List<String> drv = VkDrivers.env(this, prefs, handed);
+            env.addAll(drv);
+            try (java.io.FileWriter w = new java.io.FileWriter(Dirs.work("vk-choice.log"), true)) {  // the trace
+                w.write(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date())
+                        + " start: handed [" + handed + "], file [" + VkDrivers.chosenId(this) + "] -> "
+                        + (drv.isEmpty() ? "system" : drv.get(1)) + "\n");
+            } catch (IOException ignored) {
+                // a trace only
+            }
+        }
         env.add("FN_PROF_DIR=" + Dirs.work().getAbsolutePath());  // the profiler's files, nvk's caches
         env.add("FN_ETC2_DIRECT_STATUS=" + etc2DirectStatus().getAbsolutePath());
         env.add("FN_ETC2_DIRECT_KEY=" + gameKey());
