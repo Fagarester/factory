@@ -4,7 +4,6 @@
 // is gone, nvk replaces the game's renderer itself.
 #include "fnvk.h"
 #include "vk_internal.h"
-#include <unistd.h>
 #include "vk_debug.h"
 #include "vk_shader.h"
 #include "../fn_upscale.h"
@@ -789,8 +788,8 @@ static void write_status(int asked) {
         if (*c == '\n' || *c == '\r' || *c == '\t') *c = ' ';  // one line (Qualcomm's info has several)
     }
     const char *asked = getenv("FN_VK_DRIVER_NAME");
-    fprintf(f, "vulkan\t%s\t%s\t%s\t%s\tasked=%s pid=%d\n", vk.props.deviceName, vk_driver_in_use, drv,
-            vk_custom_failed ? "custom-failed" : "", asked && *asked ? asked : "none", (int)getpid());
+    fprintf(f, "vulkan\t%s\t%s\t%s\t%s\tasked=%s\n", vk.props.deviceName, vk_driver_in_use, drv,
+            vk_custom_failed ? "custom-failed" : "", asked && *asked ? asked : "none");
   } else
     fprintf(f, "gles\t%s\n", asked ? (vk_fail_reason[0] ? vk_fail_reason : "renderer") : "");
   fclose(f);

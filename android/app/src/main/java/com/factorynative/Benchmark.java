@@ -159,7 +159,11 @@ final class Benchmark {
             return;
         }
         AppLog.i("benchmark written: " + out);
-        // the game process ends with the benchmark (nothing to save)
-        handler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 3000);
+        // the game process ends with the benchmark (nothing to save), its task too: a kept task would come back with
+        // the benchmark's start (GameActivity.restartThroughLauncher)
+        handler.postDelayed(() -> {
+            act.finishAndRemoveTask();
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }, 3000);
     }
 }

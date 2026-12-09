@@ -124,3 +124,6 @@ Download/FactorioNative/vk-status.txt (рендер, устройство, др�
 0.380: выбор драйвера — files/vkdrivers/chosen.txt (свежее из него и старого Download/…/vk-driver.txt) + передаётся
 лаунчеру в Intent кнопки «Перезапустить игру» (EXTRA_VK_DRIVER). Причина (наблюдением): Download, записанный игрой,
 лаунчер читал устаревшим через ~1 с. docs/learning/app.md.
+0.383: «Перезапустить игру», перенос папки игры, конец замера — finishAndRemoveTask() перед killProcess: задача
+singleInstance-окна поднималась со старым интентом (параметры прошлого запуска), выбор драйвера/рендера не применялся.
+Найдено следом vk-choice.log (0.381–0.382, убран). docs/learning/app.md.

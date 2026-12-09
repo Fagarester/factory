@@ -41,13 +41,6 @@ public class GameActivity extends SDLActivity {
     @Override
     protected String[] getArguments() {
         String[] args = getIntent().getStringArrayExtra(EXTRA_ARGS);
-        // the Vulkan driver's trace (vk-choice.log): what this process hands to the game
-        try (java.io.FileWriter w = new java.io.FileWriter(Dirs.work("vk-choice.log"), true)) {
-            w.write(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date())
-                    + " game pid " + android.os.Process.myPid() + " args driver [" + startedWith("FN_VK_DRIVER_NAME") + "]\n");
-        } catch (java.io.IOException ignored) {
-            // a trace only
-        }
         return args != null ? args : new String[0];
     }
 
@@ -216,6 +209,10 @@ public class GameActivity extends SDLActivity {
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if (netPage != null) netPage.destroy();
         startActivity(again);
+        // the game's task goes too (as a close by hand): this singleInstance activity's kept task was brought back
+        // with its first intent — the old start's settings (a driver, the renderer) — not the launcher's new one
+        // (vk-choice.log 2026-12-09: the launcher handed the system's, the new process got the old Turnip)
+        finishAndRemoveTask();
         hudHandler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
     }
     private final int[] gamePing = new int[5];

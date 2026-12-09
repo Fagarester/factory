@@ -107,11 +107,6 @@ final class VkDrivers {
             java.nio.file.Files.write(t.toPath(), id.getBytes("UTF-8"));
             if (!t.renameTo(f)) java.nio.file.Files.write(f.toPath(), id.getBytes("UTF-8"));
             Dirs.work("vk-driver.txt").delete();  // 0.378–0.379's place: no longer read
-            // a trace of the choices (read by nobody: to check a start against the choice made before it)
-            try (java.io.FileWriter w = new java.io.FileWriter(Dirs.work("vk-choice.log"), true)) {
-                w.write(new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date())
-                        + " chosen [" + id + "]\n");
-            }
         } catch (IOException e) {
             android.widget.Toast.makeText(c, Tr.t("Выбор драйвера не записан: ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
         }

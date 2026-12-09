@@ -168,6 +168,7 @@ final class GameFilesSection {
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
                     if (a.netPage() != null) a.netPage().destroy();
                     a.startActivity(go);
+                    a.finishAndRemoveTask();  // its kept task would come back with the old start (GameActivity.restartThroughLauncher)
                     a.hudHandler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
                 }).show());
         box.addView(move, a.fullWidth(a.dp(4)));
