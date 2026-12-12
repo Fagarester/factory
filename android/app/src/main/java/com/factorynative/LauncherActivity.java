@@ -442,6 +442,8 @@ public class LauncherActivity extends Activity {
         // (loader/alloc.c purge_delay 0) the main menu takes 1.07 GB instead of 3.8 GB, ~1 % slower than before
         env.add("FN_MALLOC=" + (prefs.getBoolean("mimallocOn", true) ? "mimalloc" : "system"));
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
+        int astc = astcMode(r);  // the sprite atlases as ASTC 8x8 (libfnsdl tex/astc.c): all, or only transparent sprites
+        if (astc > 0) env.add("FN_ASTC=" + (astc == 2 ? "8x8a" : "8x8"));
         if (r == RENDER_VULKAN) {  // a custom Vulkan driver (Adreno), if chosen
             env.addAll(VkDrivers.env(this, prefs, getIntent().getStringExtra(EXTRA_VK_DRIVER)));
         }
@@ -475,8 +477,10 @@ public class LauncherActivity extends Activity {
         // The game's atlas cache holds BC (GPU with BC) or the ETC2 blocks the game wrote itself (no BC: libfnsdl
         // tex/direct.c). Dropped when that changes, and without BC when the last start with this game binary could not
         // make the game write ETC2: that cache was written from textures that cannot be read back.
-        boolean directFailed = !gpuHasBc() && etc2DirectFailed();
-        String cacheFormat = gpuHasBc() ? "bc" : "etc2";
+        // With ASTC atlases the cache holds their ASTC blocks (libfnsdl tex/astc.c), for each mode its own.
+        int astc = astcMode(renderer(m));
+        boolean directFailed = astc == 0 && !gpuHasBc() && etc2DirectFailed();
+        String cacheFormat = astc == 2 ? "astc8a" : astc == 1 ? "astc8" : gpuHasBc() ? "bc" : "etc2";
         if (!cacheFormat.equals(prefs.getString("atlasCacheFormat", cacheFormat)) || directFailed) {
             File old = atlasCacheFile();
             if (old.isFile()) old.delete();
@@ -615,6 +619,11 @@ public class LauncherActivity extends Activity {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /** ASTC atlases for a start with renderer r: 0 off, 1 all sprites, 2 transparent sprites only (OpenGL ES only). */
+    int astcMode(int r) {
+        return r == RENDER_VULKAN ? 0 : prefs.getInt("astcAtlases", 0);
     }
 
     private File atlasCacheFile() {

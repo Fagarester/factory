@@ -186,7 +186,7 @@ static size_t queued_bytes;
 #define QUEUE_LIMIT (96u << 20)  // BC bytes waiting: the game waits beyond this
 
 // stats
-static unsigned long st_writes, st_unaligned, st_pixels, st_failed, st_glerr;
+static unsigned long st_writes, st_unaligned, st_pixels, st_failed, st_glerr, st_cached, st_saved;
 static double st_encode_s;
 static int64_t st_bc_bytes, st_astc_bytes;
 
@@ -438,6 +438,38 @@ static uint8_t *copy_data(const void *data, size_t size) {
   return c;
 }
 
+// The game's atlas cache (atlas-cache.dat) with ASTC atlases: a level read back is given to the game as a header and
+// the level's ASTC blocks in place of its BC bytes (fewer: BC1 holds 4 bits a pixel, ASTC 8x8 2); the game writes them
+// back on its next start and they go to the texture as they are. Changing the mode drops the cache (the launcher).
+static const char MAGIC[8] = {'F', 'N', 'A', 'S', 'T', 'C', '8', 1};
+typedef struct {
+  char magic[8];
+  uint32_t w, h, size;  // the level, its ASTC bytes after this header
+} cache_head;
+
+// A level as it was cached (the header): uploaded at once. Returns 1 when it was one.
+static int cached_level(owned *o, GLint level, const uint8_t *data, size_t size) {
+  if (size < sizeof(cache_head) || memcmp(data, MAGIC, 8)) return 0;
+  cache_head hd;
+  memcpy(&hd, data, sizeof hd);
+  int lw = o->w >> level, lh = o->h >> level;
+  if (lw < 1) lw = 1;
+  if (lh < 1) lh = 1;
+  if ((int)hd.w != lw || (int)hd.h != lh || hd.size != (uint32_t)((lw + 7) / 8) * ((lh + 7) / 8) * 16 ||
+      sizeof hd + hd.size > size) {
+    FNLOG(FNLOG_TEX, "astc: a cached level of atlas %u does not fit (%ux%u, %u bytes)", o->name, hd.w, hd.h, hd.size);
+    return 1;  // not BC either: dropped
+  }
+  drain(o->name);
+  GLint pbo = 0;
+  r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
+  if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+  r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, 0, 0, lw, lh, ASTC_8X8, (GLsizei)hd.size, data + sizeof hd);
+  if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
+  st_cached++;
+  return 1;
+}
+
 // A write of BC blocks into one of ours (o): queued. Returns 1 when handled here.
 static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt,
                        GLsizei size, const void *data) {
@@ -456,6 +488,11 @@ static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, G
   if (!j) return 1;
   j->src = data ? copy_data(data, (size_t)size) : NULL;
   if (!j->src) {
+    free(j);
+    return 1;
+  }
+  if (x == 0 && y == 0 && cached_level(o, level, j->src, (size_t)size)) {  // from the game's atlas cache
+    free(j->src);
     free(j);
     return 1;
   }
@@ -567,20 +604,91 @@ static void a_glGetTexLevelParameteriv(GLenum target, GLint level, GLenum pname,
      : ((w + 3) / 4) * ((h + 3) / 4) * (o->bc == BC3 ? 16 : 8);
 }
 
-// Reading an atlas back (the game's atlas cache): its BC bytes no longer exist — zeros; the cache is off with ASTC.
+// Reading an atlas level back (the game's atlas cache): the header and its ASTC blocks, through a copy of the blocks
+// into an RGBA32UI texture (one texel a block) read by glReadPixels, in pieces of 64 x 64 blocks (one copy of a whole
+// atlas loses blocks on Adreno 830, fngl.c).
 static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
   owned *o = nown ? owned_bound(target) : NULL;
   if (!o) {
     n_glGetCompressedTexImage(target, level, img);
     return;
   }
-  static int told;
-  if (!told++) FNLOG(FNLOG_TEX, "astc: the game reads an ASTC atlas back (its atlas cache): zeros");
-  int w = o->w >> level, h = o->h >> level;
-  size_t n = (size_t)((w + 3) / 4) * ((h + 3) / 4) * (o->bc == BC3 ? 16 : 8);
+  drain(o->name);
+  int lw = o->w >> level, lh = o->h >> level;
+  if (lw < 1) lw = 1;
+  if (lh < 1) lh = 1;
+  size_t bc = (size_t)((lw + 3) / 4) * ((lh + 3) / 4) * (o->bc == BC3 ? 16 : 8);
+  int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
+  size_t n = (size_t)bw * bh * 16;
+  uint8_t *out = calloc(1, bc);
+  if (!out) return;
+  if (sizeof(cache_head) + n <= bc) {
+    void (*gen)(GLsizei, GLuint *) = driver("glGenTextures");
+    void (*del)(GLsizei, const GLuint *) = driver("glDeleteTextures");
+    void (*storage)(GLenum, GLsizei, GLenum, GLsizei, GLsizei) = driver("glTexStorage2D");
+    void (*copy)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint, GLint, GLsizei,
+                 GLsizei, GLsizei) = driver("glCopyImageSubData");
+    void (*genfb)(GLsizei, GLuint *) = driver("glGenFramebuffers");
+    void (*delfb)(GLsizei, const GLuint *) = driver("glDeleteFramebuffers");
+    void (*bindfb)(GLenum, GLuint) = driver("glBindFramebuffer");
+    void (*attach)(GLenum, GLenum, GLenum, GLuint, GLint) = driver("glFramebufferTexture2D");
+    void (*read)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *) = driver("glReadPixels");
+    void (*store)(GLenum, GLint) = driver("glPixelStorei");
+    GLint bound = 0, rfb = 0, pack = 0, align = 4;
+    r_glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    r_glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &rfb);
+    r_glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+    r_glGetIntegerv(GL_PACK_ALIGNMENT, &align);
+    GLuint tmp = 0, fb = 0;
+    gen(1, &tmp);
+    r_glBindTexture(GL_TEXTURE_2D, tmp);
+    storage(GL_TEXTURE_2D, 1, GL_RGBA32UI, bw, bh);
+    for (int by = 0; by < bh; by += 64)
+      for (int bx = 0; bx < bw; bx += 64) {
+        int cw = bx + 64 > bw ? bw - bx : 64, ch = by + 64 > bh ? bh - by : 64;
+        int pw = bx * 8 + cw * 8 > lw ? lw - bx * 8 : cw * 8, ph = by * 8 + ch * 8 > lh ? lh - by * 8 : ch * 8;
+        copy(o->name, GL_TEXTURE_2D, level, bx * 8, by * 8, 0, tmp, GL_TEXTURE_2D, 0, bx, by, 0, pw, ph, 1);
+      }
+    genfb(1, &fb);
+    bindfb(GL_READ_FRAMEBUFFER, fb);
+    attach(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tmp, 0);
+    if (pack) r_glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    store(GL_PACK_ALIGNMENT, 4);
+    cache_head hd;
+    memcpy(hd.magic, MAGIC, 8);
+    hd.w = (uint32_t)lw;
+    hd.h = (uint32_t)lh;
+    hd.size = (uint32_t)n;
+    memcpy(out, &hd, sizeof hd);
+    read(0, 0, bw, bh, GL_RGBA_INTEGER, GL_UNSIGNED_INT, out + sizeof hd);
+    store(GL_PACK_ALIGNMENT, align);
+    if (pack) r_glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack);
+    bindfb(GL_READ_FRAMEBUFFER, (GLuint)rfb);
+    delfb(1, &fb);
+    r_glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
+    del(1, &tmp);
+    fngl_bind_cache_reset();
+    GLenum err = r_glGetError();
+    if (err) {
+      FNLOG(FNLOG_TEX, "astc: reading atlas %u level %d back: GL error 0x%x (zeros to the game)", o->name, level, err);
+      memset(out, 0, bc);
+    } else {
+      st_saved++;
+    }
+  } else {
+    static int told;
+    if (!told++) FNLOG(FNLOG_TEX, "astc: atlas %u level %d (%dx%d) too small to cache as ASTC: zeros", o->name, level,
+                       lw, lh);
+  }
   GLint pack = 0;
   r_glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
-  if (!pack) memset(img, 0, n);
+  if (pack) {
+    void (*sub)(GLenum, GLintptr, GLsizeiptr, const void *) = driver("glBufferSubData");
+    sub(GL_PIXEL_PACK_BUFFER, (GLintptr)img, (GLsizeiptr)bc, out);
+  } else {
+    memcpy(img, out, bc);
+  }
+  free(out);
 }
 
 static void a_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint sy, GLint sz, GLuint d, GLenum dt,
@@ -613,8 +721,9 @@ void tex_astc_report(void) {
   last = t;
   told = st_writes;
   FNLOG(FNLOG_TEX, "astc: %d atlases, %lu writes (%lu off the grid, %lu failed, %d pending), %.0f Mpx, encoding %.1f s "
-        "of CPU; BC %.1f MB -> ASTC %.1f MB", nown, st_writes, st_unaligned, st_failed, atomic_load(&pending_all),
-        st_pixels / 1e6, st_encode_s, st_bc_bytes / 1048576.0, st_astc_bytes / 1048576.0);
+        "of CPU; BC %.1f MB -> ASTC %.1f MB; atlas cache: %lu levels saved, %lu loaded", nown, st_writes, st_unaligned,
+        st_failed, atomic_load(&pending_all), st_pixels / 1e6, st_encode_s, st_bc_bytes / 1048576.0,
+        st_astc_bytes / 1048576.0, st_saved, st_cached);
 }
 
 void *tex_astc_wrap(const char *name, void *next, void *(*drv)(const char *)) {

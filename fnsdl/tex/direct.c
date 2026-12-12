@@ -407,7 +407,7 @@ int tex_direct_enable(void) {
   } else {
     state = install();
   }
-  write_status();
+  if (!tex_astc_active()) write_status();  // off for ASTC is not "this game cannot": the last answer stays
   return state;
 }
 

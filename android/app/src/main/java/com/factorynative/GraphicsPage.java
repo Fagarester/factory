@@ -259,7 +259,7 @@ final class GraphicsPage {
         });
     }
 
-    /** "Графика": OpenGL ES or Vulkan, and the game's atlas cache (on by default) — for the next start of the game
+    /** "Графика": OpenGL ES or Vulkan, ASTC atlases (OpenGL ES), and the game's atlas cache (on by default) — for the next start of the game
      * (a renderer cannot be changed in a running game: every texture lives in the old one). Written to the launcher's
      * settings, which start the game. */
     private void addRendererChoice(LinearLayout g, android.content.SharedPreferences lp) {
@@ -321,6 +321,32 @@ final class GraphicsPage {
                 .message(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
                 .button(Tr.t("Отмена"), null).button(Tr.t("Перезапустить"), a::restartThroughLauncher).show());
         android.content.res.ColorStateList plain = restart.getTextColors();
+        // ASTC atlases (OpenGL ES only: libfnsdl tex/astc.c): off / all sprites / transparent sprites only (sub-item)
+        android.widget.CheckBox astc = new android.widget.CheckBox(a), astcAlpha = new android.widget.CheckBox(a);
+        astc.setText(Tr.t("Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти"));
+        astcAlpha.setText(Tr.t("только прозрачные спрайты"));
+        astc.setTextSize(15);
+        astcAlpha.setTextSize(15);
+        int astcMode = lp.getInt("astcAtlases", 0);
+        astc.setChecked(astcMode > 0);
+        astcAlpha.setChecked(astcMode == 2);
+        TextView astcNote = a.menuNote(Tr.t("Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз)."));
+        LinearLayout astcBox = new LinearLayout(a);
+        astcBox.setOrientation(LinearLayout.VERTICAL);
+        astcBox.setPadding(0, a.dp(8), 0, 0);
+        astcBox.addView(astc);
+        LinearLayout.LayoutParams sub = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sub.leftMargin = a.dp(28);  // under the main item, indented
+        astcBox.addView(astcAlpha, sub);
+        astcBox.addView(astcNote);
+        Runnable astcSave = () -> {
+            a.launcherPrefs().edit().putInt("astcAtlases", !astc.isChecked() ? 0 : astcAlpha.isChecked() ? 2 : 1).commit();
+            astcAlpha.setEnabled(astc.isChecked());
+        };
+        astc.setOnCheckedChangeListener((b, on) -> astcSave.run());
+        astcAlpha.setOnCheckedChangeListener((b, on) -> astcSave.run());
+        astcAlpha.setEnabled(astc.isChecked());
         // the driver Vulkan runs on now ("system" or its file), from libfnsdl's vk-status.txt (what "Сейчас работает"
         // shows); without it (not Vulkan now) the start's own setting
         Runnable mark = () -> {
@@ -329,6 +355,7 @@ final class GraphicsPage {
             running.setVisibility(now.isEmpty() ? View.GONE : View.VISIBLE);
             String nowDriver = runningDriver();
             angle.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);
+            astcBox.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);  // the Vulkan renderer has no ASTC atlases
             VkDrivers.Driver d = VkDrivers.chosen(a, a.launcherPrefs());
             driver.setText(Tr.t("Драйвер: ") + (d != null ? d.name : Tr.t("системный")) + "  ▾");
             PadLook.button(a, driver);
@@ -384,6 +411,7 @@ final class GraphicsPage {
             else w.button("OK", null);
             w.show();
         });
+        g.addView(astcBox);  // between the renderer and the atlas cache
         LinearLayout cacheRow = new LinearLayout(a);
         cacheRow.setOrientation(LinearLayout.HORIZONTAL);
         cacheRow.setGravity(Gravity.CENTER_VERTICAL);

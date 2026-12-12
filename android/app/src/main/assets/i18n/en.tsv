@@ -706,3 +706,6 @@ ID: латиница, цифры и _, не с цифры	ID: Latin letters, dig
 Клавиши и стик слева; карандаш — свои кнопки на Lua.	Keys and stick on the left; pencil: your own keys in Lua.
 Клавиши и стик слева.	Keys and stick on the left.
 Обучение	Tutorial
+Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти	ASTC atlas compression — 3–4 times less video memory
+только прозрачные спрайты	transparent sprites only
+Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз).	The first start takes longer: the atlases are re-encoded (once, with the atlas cache).
