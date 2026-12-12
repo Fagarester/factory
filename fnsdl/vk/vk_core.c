@@ -97,9 +97,12 @@ static void timestamps_read(unsigned slot) {
 
 static void slice_free(vk_slice s);
 
+static void vk_trim(void);
 static void frame_release(frame *f) {
+  static unsigned n;
   for (size_t i = 0; i < f->nretired; i++) slice_free(f->retired[i]);
   f->nretired = 0;
+  if (++n % 64 == 0) vk_trim();
   for (size_t i = 0; i < f->ndefs; i++) f->defs[i].fn(f->defs[i].arg);
   f->ndefs = 0;
   f->staged = 0;
@@ -254,15 +257,19 @@ void vk_defer(void (*fn)(void *), void *arg) {
 }
 
 // ---------------------------------------------------------------- host-visible slices
-// Size classes 256 B .. 256 MB (powers of two). A chunk is one VkBuffer of max(32 MB, class) bytes on
-// persistently mapped coherent memory, cut into equal slots with a free list.
+// Size classes 256 B .. 256 MB (powers of two). A chunk is one VkBuffer of max(4 MB, class) bytes on
+// persistently mapped coherent memory, cut into equal slots with a free list. Chunks with no slot in use go back to
+// the driver (vk_trim; a spare kept for small slices): the game's atlases pass through staging slices at load, and a pool
+// kept at that peak held 1.2 GB of nothing on the Mali megabase — the game's heap went to swap (12 FPS, 2026-12-12).
 #define NCLASS 21
-#define CHUNK_MIN (32u << 20)
+#define CHUNK_MIN (4u << 20)
 
 typedef struct {
-  VkBuffer buf;
+  VkBuffer buf;  // VK_NULL_HANDLE: given back (vk_trim)
   VkDeviceMemory mem;
   uint8_t *ptr;
+  VkDeviceSize size;
+  uint32_t used;  // slots handed out
 } chunk;
 
 typedef struct {
@@ -313,23 +320,28 @@ static int add_chunk(uint32_t c) {
     fnvk_log("out of host-visible memory (%llu MB in use)", (unsigned long long)(host_bytes >> 20));
     return 0;
   }
-  chunk *grown = realloc(sc->chunks, (sc->nchunks + 1) * sizeof *sc->chunks);
-  if (!grown) {
-    vkFreeMemory(vk.dev, ch.mem, NULL);
-    vkDestroyBuffer(vk.dev, ch.buf, NULL);
-    return 0;
+  uint32_t at = 0;  // the place of one given back (vk_trim), else a new one
+  while (at < sc->nchunks && sc->chunks[at].buf != VK_NULL_HANDLE) at++;
+  if (at == sc->nchunks) {
+    chunk *grown = realloc(sc->chunks, (sc->nchunks + 1) * sizeof *sc->chunks);
+    if (!grown) {
+      vkFreeMemory(vk.dev, ch.mem, NULL);
+      vkDestroyBuffer(vk.dev, ch.buf, NULL);
+      return 0;
+    }
+    sc->chunks = grown;
+    sc->nchunks++;
   }
-  sc->chunks = grown;
   VKCHECK(vkBindBufferMemory(vk.dev, ch.buf, ch.mem, 0));
   VKCHECK(vkMapMemory(vk.dev, ch.mem, 0, VK_WHOLE_SIZE, 0, (void **)&ch.ptr));
+  ch.size = size;
   host_bytes += size;
   vks.host_chunks++;
   FNLOG(FNLOG_VKMEM, "host chunk %llu MB for slices of %llu bytes (pool %llu MB)", (unsigned long long)(size >> 20),
         (unsigned long long)cs, (unsigned long long)(host_bytes >> 20));
-  sc->chunks[sc->nchunks] = ch;
+  sc->chunks[at] = ch;
   uint32_t slots = (uint32_t)(size / cs);
-  for (uint32_t s = slots; s-- > 0;) push_free(sc, ((uint64_t)sc->nchunks << 32) | s);
-  sc->nchunks++;
+  for (uint32_t s = slots; s-- > 0;) push_free(sc, ((uint64_t)at << 32) | s);
   return 1;
 }
 
@@ -346,6 +358,7 @@ vk_slice vk_alloc(VkDeviceSize size) {
   if (!sc->nfree && !add_chunk(c)) return s;
   uint64_t v = sc->free[--sc->nfree];
   chunk *ch = &sc->chunks[v >> 32];
+  ch->used++;
   s.buf = ch->buf;
   s.off = (v & 0xffffffffu) * class_size(c);
   s.size = size;
@@ -357,7 +370,49 @@ vk_slice vk_alloc(VkDeviceSize size) {
 
 static void slice_free(vk_slice s) {
   if (s.cls == 0xffff) return;
+  classes[s.cls].chunks[s.chunk].used--;
   push_free(&classes[s.cls], ((uint64_t)s.chunk << 32) | (s.off / class_size(s.cls)));
+}
+
+/** Chunks with no slot in use back to the driver; one empty one kept in each class of slices under 1 MB (vertices,
+ * uniforms: reused at once). The big ones are the atlases' staging at load. */
+static void vk_trim(void) {
+  static unsigned calls;
+  if (FNLOG_ON(FNLOG_VKMEM) && ++calls % 16 == 0)  // the pool by class: chunks, empty ones, free MB
+    for (uint32_t c = 0; c < NCLASS; c++) {
+      sclass *sc = &classes[c];
+      uint32_t live = 0, empty = 0;
+      for (uint32_t i = 0; i < sc->nchunks; i++)
+        if (sc->chunks[i].buf != VK_NULL_HANDLE) live++, empty += !sc->chunks[i].used;
+      if (live)
+        fnlog_write(FNLOG_VKMEM, "  slices of %llu bytes: %u chunks (%u empty), %.1f MB free", (unsigned long long)class_size(c),
+                    live, empty, sc->nfree * (double)class_size(c) / 1048576.0);
+    }
+  for (uint32_t c = 0; c < NCLASS; c++) {
+    sclass *sc = &classes[c];
+    uint32_t spare = UINT32_MAX, dropped = 0;
+    for (uint32_t i = 0; i < sc->nchunks; i++) {
+      chunk *ch = &sc->chunks[i];
+      if (ch->buf == VK_NULL_HANDLE || ch->used) continue;
+      if (spare == UINT32_MAX && class_size(c) < (1u << 20)) {  // a spare for the small slices of every frame
+        spare = i;
+        continue;
+      }
+      vkDestroyBuffer(vk.dev, ch->buf, NULL);
+      vkFreeMemory(vk.dev, ch->mem, NULL);  // unmaps it too
+      host_bytes -= ch->size;
+      ch->buf = VK_NULL_HANDLE;
+      ch->ptr = NULL;
+      dropped++;
+    }
+    if (!dropped) continue;
+    size_t k = 0;  // its slots out of the free list
+    for (size_t i = 0; i < sc->nfree; i++)
+      if (sc->chunks[sc->free[i] >> 32].buf != VK_NULL_HANDLE) sc->free[k++] = sc->free[i];
+    sc->nfree = k;
+    FNLOG(FNLOG_VKMEM, "%u empty chunks of slices of %llu bytes given back (pool %llu MB)", dropped,
+          (unsigned long long)class_size(c), (unsigned long long)(host_bytes >> 20));
+  }
 }
 
 void vk_retire(vk_slice s) {
