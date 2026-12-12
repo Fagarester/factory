@@ -163,3 +163,11 @@ Mali ~32 при 9 Вт, раньше и Vulkan на Mali 5–10 FPS). Гипот
 2026-12-09; через 5–7 мин 33–40 FPS, ~6,9 Вт, кожух 51 °C (греется быстро). Звук ~22 % ядра (44,1 кГц, пересчёт в AAudio)
 — замер без звука не сделан. ANR-окно: сторож UI-потока игры (anr.log) за 10 мин не поймал — возможно, другой процесс
 (лаунчер); проверить exits.log (ApplicationExitInfo) и `dumpsys activity exit-info`. Связь оборвалась.
+
+2026-12-12 (0.394): окно «Сталася помилка» — не ANR, а сторож MIUI ScoutDisplayMemoryManager: память ГП процесса
+больше порога 1 572 864 кБ (зашит в систему) → «GpuMemory_leak», окно на переднем плане; в фоне MIUI может убить
+процесс (killProcess / scheduleCrashApp, miui-services.jar). Счётчик FN_GL_MEM=1 (env.txt, fngl_mem.c): игра сама
+просит 3,46 ГБ (GL mtrack драйвера 3,77 ГБ, +9 %), дублирования в FNative нет: сжатые атласы ~2,8 ГБ (high + all),
+38× R16UI 2048² = 304 МБ — карты (Chart::initNewChart, по поверхности), атлас иконок без сжатия 163 МБ, 7 полноэкранных
+буферов 88 МБ. Ниже порога без снижения качества не уложиться. simpleperf работает: `run-as com.factorynative
+simpleperf stat -p <pid> --per-thread -e cpu-cycles,instructions,task-clock`.
