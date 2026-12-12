@@ -32,8 +32,21 @@ static long long cpu_ns(clockid_t c) {
   return t.tv_sec * 1000000000LL + t.tv_nsec;
 }
 
+// The last ticks' start times (CLOCK_MONOTONIC ns) for libfnsdl's frame timeline (FN_GPU_PASSES): fn_tick_times.
+static volatile uint64_t tick_ring[64];
+static volatile unsigned tick_ring_n;
+
+__attribute__((visibility("default"))) int fn_tick_times(uint64_t *out, int max) {
+  unsigned n = tick_ring_n;
+  int k = 0;
+  for (; k < max && k < 64 && (unsigned)k < n; k++) out[k] = tick_ring[(n - 1 - k) % 64];  // the newest first
+  return k;
+}
+
 static void tick(void) {
   static long long next, last_cpu, last_proc;
+  tick_ring[tick_ring_n % 64] = (uint64_t)now_ns();
+  tick_ring_n++;
   static pid_t tick_tid;
   fn_tick_count++;  // the HUD's UPS
   fn_prof_tick();

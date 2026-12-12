@@ -17,6 +17,7 @@ typedef struct {
   void (*stat_frame)(double ms);
   void (*text_input)(int active);
   uint64_t (*game_ticks)(void);
+  int (*tick_times)(uint64_t *out, int max);  // the last ticks' start times, newest first (loader/tick.c)
   void (*game_poll)(void);  // the loader's work on the game's main thread
   // the game's code (loader/hook.c)
   void *(*game_symbol)(const char *name);

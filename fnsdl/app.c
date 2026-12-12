@@ -28,6 +28,7 @@ void app_init(void) {
   GET(stat_frame, "fn_stat_frame");
   GET(text_input, "fn_text_input");
   GET(game_ticks, "fn_game_ticks");
+  GET(tick_times, "fn_tick_times");
   GET(game_poll, "fn_game_poll");
   GET(game_symbol, "fn_game_symbol");
   GET(game_symbol_size, "fn_game_symbol_size");

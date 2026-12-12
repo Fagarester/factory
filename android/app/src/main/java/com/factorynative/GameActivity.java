@@ -518,6 +518,41 @@ public class GameActivity extends SDLActivity {
             }
     }
 
+    /**
+     * The system told what runs, as games do: the surface's frame rate (60, or the FPS limit) and the game state
+     * (playing / loading, Android 13+). MediaTek's frame governor (FPSGO) and the makers' game modes set the CPU clocks
+     * by them: without them a Mali phone (9300+) kept the render thread at 0.7-1.5 GHz at ~30 FPS, its frame preparation
+     * taking 19 ms (timeline 2026-12-12); a Snapdragon raises the clocks anyway. Sent on a change only.
+     */
+    private int toldPlaying = -1, toldRate;
+
+    private void tellSystemPlaying(boolean playing) {
+        int limit = getSharedPreferences("game", MODE_PRIVATE).getInt("fpsLimit", 0);
+        int rate = limit > 0 ? limit : 60;
+        if (android.os.Build.VERSION.SDK_INT >= 30 && mSurface != null && rate != toldRate) {
+            android.view.Surface sf = mSurface.getHolder().getSurface();
+            if (sf != null && sf.isValid()) try {
+                sf.setFrameRate(rate, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+                toldRate = rate;
+                AppLog.i("surface frame rate: " + rate);
+            } catch (RuntimeException e) {
+                AppLog.i("surface frame rate refused: " + e);
+            }
+        }
+        int now = playing ? 1 : 0;
+        if (android.os.Build.VERSION.SDK_INT >= 33 && now != toldPlaying) {
+            android.app.GameManager gm = (android.app.GameManager) getSystemService(GAME_SERVICE);
+            if (gm != null) try {
+                gm.setGameState(new android.app.GameState(!playing,
+                        playing ? android.app.GameState.MODE_GAMEPLAY_UNINTERRUPTIBLE : android.app.GameState.MODE_NONE));
+                AppLog.i("game state: " + (playing ? "playing" : "loading / menu"));
+            } catch (RuntimeException e) {
+                AppLog.i("game state refused: " + e);
+            }
+            toldPlaying = now;
+        }
+    }
+
     private long gameStateSince;  // when the checks began
 
     private final Runnable gameStateTick = new Runnable() {
@@ -530,6 +565,7 @@ public class GameActivity extends SDLActivity {
             }
             // unknown (still starting, or a game version without the hooks): hidden at first, shown after 15 s
             boolean world = state > 0;  // the hooks saw a game world (not the 15 s guess below)
+            tellSystemPlaying(world);
             if (state < 0) state = android.os.SystemClock.uptimeMillis() - gameStateSince > 15000 ? 1 : 0;
             showKeys(state != 0);
             firstWorldTutorial(world);

@@ -168,6 +168,7 @@ GLuint fn_upscale_fbo(void) { return ready ? fbo : 0; }
 void fn_upscale_set_bind(void (*real_bind)(GLenum, GLuint)) { r_glBindFramebuffer = real_bind; }
 
 void fn_upscale_bind(GLenum target, GLuint name) {
+  fngl_pass_mark(target, name);  // FN_GPU_PASSES: a pass ends (fngl.c)
   r_glBindFramebuffer(target, name == 0 && ready ? fbo : name);
 }
 

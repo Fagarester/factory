@@ -5,6 +5,8 @@
 // differ get an adapter here. Names with no GLES equivalent get a stub that
 // logs its first call (log category "gl" or "vk"), so missing pieces show up at run time.
 #include "fngl.h"
+#include "fnsdl.h"
+#include "app.h"
 #include "fngl_tex.h"
 #include "tex/direct.h"
 #include "fngl_prof.h"
@@ -725,6 +727,138 @@ static void resolve_real(void) {
     glEnable(GL_DEBUG_OUTPUT);
     glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
     glDebugMessageCallback(debug_cb, NULL);
+  }
+}
+
+
+// ---- GPU time per render pass (FN_GPU_PASSES=1, a measurement): a GL_TIMESTAMP query at each bind of a draw
+// framebuffer (the game's, through the upscaler's glBindFramebuffer) and at the frame's end; read 6 frames later; every
+// 300 frames the "frame" log gets the mean GPU ms of each pass (its place in the frame, its framebuffer) and of the
+// whole frame. To see where a tile GPU (Mali) spends the frame: passes, their switches (tile loads / stores).
+#define GP_FRAMES 8
+#define GP_MAX 64
+static int gp_on = -1;
+static void (*gp_gen)(GLsizei, GLuint *), (*gp_counter)(GLuint, GLenum), (*gp_get_u64)(GLuint, GLenum, GLuint64 *);
+static void (*gp_get_iv)(GLuint, GLenum, GLint *);
+static GLuint gp_q[GP_FRAMES][GP_MAX + 1];
+static GLuint gp_fbo[GP_FRAMES][GP_MAX];
+static double gp_cpu[GP_FRAMES][GP_MAX + 1], gp_start[GP_FRAMES];  // CPU time of each bind / the frame's end; its start
+static double gp_off;  // CPU seconds minus GPU seconds (synced every 60 frames)
+static double tl_cpu[GP_MAX], tl_gs[GP_MAX], tl_ge[GP_MAX], tl_frame, tl_ticks, tl_tick_first, tl_tick_frames;
+static double tl_end_gpu;
+static int gp_n[GP_FRAMES], gp_cur, gp_frames;
+static double gp_sum[GP_MAX], gp_frame_sum;
+static GLuint gp_name[GP_MAX];
+static int gp_cnt[GP_MAX], gp_samples;
+
+static int gp_enabled(void) {
+  if (gp_on < 0) {
+    const char *e = getenv("FN_GPU_PASSES");
+    gp_on = e && !strcmp(e, "1");
+    if (gp_on) {
+      gp_gen = driver("glGenQueries");
+      gp_counter = driver("glQueryCounterEXT");
+      if (!gp_counter) gp_counter = driver("glQueryCounter");
+      gp_get_u64 = driver("glGetQueryObjectui64vEXT");
+      gp_get_iv = driver("glGetQueryObjectivEXT");
+      if (!gp_gen || !gp_counter || !gp_get_u64 || !gp_get_iv) {
+        FNLOG(FNLOG_FRAME, "GPU passes: no timer queries");
+        gp_on = 0;
+      } else
+        for (int f = 0; f < GP_FRAMES; f++) gp_gen(GP_MAX + 1, gp_q[f]);
+    }
+  }
+  return gp_on;
+}
+
+/** A draw framebuffer is bound (the end of the last pass, the start of the next). */
+void fngl_pass_mark(unsigned target, unsigned fbo) {
+  if (target == GL_READ_FRAMEBUFFER || !gp_enabled()) return;
+  int f = gp_cur, n = gp_n[f];
+  if (n >= GP_MAX) return;
+  gp_counter(gp_q[f][n], 0x8E28);  // GL_TIMESTAMP_EXT
+  gp_fbo[f][n] = fbo;
+  gp_cpu[f][n] = fnsdl_now();
+  gp_n[f] = n + 1;
+}
+
+/** The frame ends (before the swap): its last timestamp; results of a frame 6 back added up. */
+void fngl_pass_frame_end(void) {
+  if (!gp_enabled()) return;
+  int f = gp_cur;
+  double now = fnsdl_now();
+  gp_counter(gp_q[f][gp_n[f]], 0x8E28);
+  gp_cpu[f][gp_n[f]] = now;
+  if (gp_frames % 60 == 0) {  // the GPU's clock against ours
+    GLint64 g = 0;
+    glGetInteger64v(0x8E28, &g);
+    gp_off = fnsdl_now() - (double)g / 1e9;
+  }
+  gp_cur = (gp_cur + 1) % GP_FRAMES;
+  gp_start[gp_cur] = now;  // the next frame starts at this one's end
+  int old = (gp_cur + 1) % GP_FRAMES;  // written 6 frames ago
+  int n = gp_n[old];
+  if (gp_frames >= GP_FRAMES && n > 0) {
+    GLint ok = 0;
+    gp_get_iv(gp_q[old][n], 0x8867 /* GL_QUERY_RESULT_AVAILABLE */, &ok);
+    if (ok) {
+      GLuint64 t[GP_MAX + 1];
+      for (int i = 0; i <= n; i++) gp_get_u64(gp_q[old][i], 0x8866 /* GL_QUERY_RESULT */, &t[i]);
+      double f0 = gp_start[old];
+      for (int i = 0; i < n; i++) {
+        gp_sum[i] += (double)(t[i + 1] - t[i]) / 1e6;
+        gp_name[i] = gp_fbo[old][i];
+        gp_cnt[i]++;
+        // the timeline: ms from the frame's start (the previous frame's end on the CPU)
+        tl_cpu[i] += (gp_cpu[old][i] - f0) * 1e3;
+        tl_gs[i] += ((double)t[i] / 1e9 + gp_off - f0) * 1e3;
+        tl_ge[i] += ((double)t[i + 1] / 1e9 + gp_off - f0) * 1e3;
+      }
+      tl_end_gpu += ((double)t[n] / 1e9 + gp_off - f0) * 1e3;
+      tl_frame += (gp_cpu[old][n] - f0) * 1e3;
+      if (app.tick_times) {  // the game's ticks started in this frame
+        uint64_t tk[64];
+        int k = app.tick_times(tk, 64), in = 0;
+        double first = 1e9;
+        for (int j = 0; j < k; j++) {
+          double ts = (double)tk[j] / 1e9;
+          if (ts >= f0 && ts < gp_cpu[old][n]) {
+            in++;
+            if ((ts - f0) * 1e3 < first) first = (ts - f0) * 1e3;
+          }
+        }
+        tl_ticks += in;
+        if (in) {
+          tl_tick_first += first;
+          tl_tick_frames++;
+        }
+      }
+      gp_frame_sum += (double)(t[n] - t[0]) / 1e6;
+      gp_samples++;
+    }
+  }
+  gp_n[old] = 0;
+  gp_frames++;
+  if (gp_samples >= 300) {
+    FNLOG(FNLOG_FRAME, "GPU passes, %d frames: first bind to frame end %.2f ms GPU", gp_samples, gp_frame_sum / gp_samples);
+    for (int i = 0; i < GP_MAX && gp_cnt[i]; i++)
+      FNLOG(FNLOG_FRAME, "  pass %2d fbo %u: %.3f ms (%d frames)", i, gp_name[i], gp_sum[i] / gp_cnt[i], gp_cnt[i]);
+    // where each side is in a frame (mean ms from its start): the CPU's binds, the GPU's passes, the game's ticks
+    FNLOG(FNLOG_FRAME, "timeline, ms from the frame's start: frame ends (CPU swap) %.1f, GPU done %.1f; ticks %.2f a frame, "
+          "the first at %.1f", tl_frame / gp_samples, tl_end_gpu / gp_samples, tl_ticks / gp_samples,
+          tl_tick_frames ? tl_tick_first / tl_tick_frames : -1.0);
+    for (int i = 0; i < GP_MAX && gp_cnt[i]; i++)
+      if (i < 2 || gp_sum[i] / gp_cnt[i] > 0.3)
+        FNLOG(FNLOG_FRAME, "  pass %2d fbo %u: CPU bound it at %.1f; GPU %.1f to %.1f", i, gp_name[i], tl_cpu[i] / gp_cnt[i],
+              tl_gs[i] / gp_cnt[i], tl_ge[i] / gp_cnt[i]);
+    memset(tl_cpu, 0, sizeof tl_cpu);
+    memset(tl_gs, 0, sizeof tl_gs);
+    memset(tl_ge, 0, sizeof tl_ge);
+    tl_frame = tl_end_gpu = tl_ticks = tl_tick_first = tl_tick_frames = 0;
+    memset(gp_sum, 0, sizeof gp_sum);
+    memset(gp_cnt, 0, sizeof gp_cnt);
+    gp_frame_sum = 0;
+    gp_samples = 0;
   }
 }
 

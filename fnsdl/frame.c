@@ -10,6 +10,8 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+
+#include "fngl.h"
 #include <zlib.h>
 
 #include "fn_upscale.h"
@@ -198,34 +200,78 @@ static long thread_cpu_ticks(pid_t tid) {
   return (long)(ut + st);
 }
 
-// Render thread first, then up to 7 other threads with the most CPU time.
+static int thread_named(pid_t tid, const char *name) {
+  char path[64], buf[32] = {0};
+  snprintf(path, sizeof path, "/proc/self/task/%d/comm", tid);
+  FILE *f = fopen(path, "r");
+  if (!f) return 0;
+  size_t n = fread(buf, 1, sizeof buf - 1, f);
+  fclose(f);
+  buf[n] = 0;
+  if (n && buf[n - 1] == '\n') buf[n - 1] = 0;
+  return !strcmp(buf, name);
+}
+
+// Render thread first, the game's update thread ("GameUpdate") always, then the threads busiest SINCE THE LAST
+// PICK (up to 8 in all). By the CPU time since the start (before 2026-12-12) the sprite loader threads, busy for
+// minutes while a megabase's atlases were made, filled the list and the update thread made later was left out: its
+// core stayed at 0.5-1.7 GHz (Mali phone, 9300+: 32 FPS with the hint "on"; the hint gave 46 there on 2026-11-24).
+#define PICK_MAX 128
+static struct {
+  pid_t tid;
+  long t;
+} last_pick[PICK_MAX];
+static size_t last_pick_n;
+
 static size_t pick_threads(pid_t *out) {
-  pid_t self = gettid();
+  pid_t self = gettid(), update = 0;
   struct {
     pid_t tid;
-    long t;
+    long dt;
   } top[7] = {{0}};
+  size_t now_n = 0;
+  static struct {
+    pid_t tid;
+    long t;
+  } now[PICK_MAX];
   DIR *d = opendir("/proc/self/task");
   if (d) {
     struct dirent *e;
     while ((e = readdir(d))) {
       pid_t tid = atoi(e->d_name);
       if (tid <= 0 || tid == self) continue;
-      long t = thread_cpu_ticks(tid);
+      long t = thread_cpu_ticks(tid), before = 0;
+      for (size_t i = 0; i < last_pick_n; i++)
+        if (last_pick[i].tid == tid) before = last_pick[i].t;
+      if (now_n < PICK_MAX) {
+        now[now_n].tid = tid;
+        now[now_n++].t = t;
+      }
+      if (!update && thread_named(tid, "GameUpdate")) {
+        update = tid;
+        continue;
+      }
+      long dt = t - before;  // since the last pick (a new thread: all its time, which is recent)
       for (int i = 0; i < 7; i++)
-        if (t > top[i].t) {
+        if (dt > top[i].dt) {
           memmove(&top[i + 1], &top[i], sizeof top[0] * (6 - i));
           top[i].tid = tid;
-          top[i].t = t;
+          top[i].dt = dt;
           break;
         }
     }
     closedir(d);
   }
+  memcpy(last_pick, now, sizeof now[0] * now_n);
+  last_pick_n = now_n;
   size_t n = 0;
   out[n++] = self;
-  for (int i = 0; i < 7; i++)
-    if (top[i].tid && top[i].t > 0) out[n++] = top[i].tid;
+  if (update) out[n++] = update;
+  for (int i = 0; i < 7 && n < 8; i++)
+    if (top[i].tid && top[i].dt > 0) out[n++] = top[i].tid;
+  char list[160] = "";
+  for (size_t i = 0; i < n; i++) snprintf(list + strlen(list), sizeof list - strlen(list), " %d", out[i]);
+  FNLOG(FNLOG_FRAME, "ADPF threads:%s (update thread %s)", list, update ? "in" : "not found");
   return n;
 }
 
@@ -397,6 +443,7 @@ bool SDLCALL fn_GL_SwapWindow(SDL_Window *win) {
   frame_no++;
   if (shot_due()) take_shot(win ? win : vk_win, vulkan);
   limit_fps();
+  if (!fnvk_active()) fngl_pass_frame_end();  // FN_GPU_PASSES (fngl.c)
   if (fngl_prof_enabled()) fngl_prof_swap_begin();
   bool r = true;
   if (vulkan) {
