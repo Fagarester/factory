@@ -8,6 +8,7 @@
 
 #include <GLES3/gl32.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -381,4 +382,13 @@ void fngl_mem_frame(void) {
       FNLOG(FNLOG_FRAME, "  %8.1f MB  %3d x %s 0x%x %dx%dx%d, %d levels", g[j].bytes / 1048576.0, g[j].count,
             kind_name[g[j].k], g[j].fmt, g[j].w, g[j].h, g[j].d, g[j].levels);
   }
+}
+
+void fngl_mem_describe(int texture, unsigned name, char *out, unsigned long n) {
+  int k = texture ? K_TEX : K_RB;
+  pthread_mutex_lock(&lock);
+  obj *o = on == 1 && name < cap[k] ? &objs[k][name] : NULL;
+  if (o && o->fmt) snprintf(out, n, "0x%x %dx%d", o->fmt, o->w, o->h);
+  else snprintf(out, n, "?");
+  pthread_mutex_unlock(&lock);
 }

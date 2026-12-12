@@ -2,7 +2,8 @@
 //   FN_PROF_THREADS=1  threads.log: every second, the CPU use of each thread (by name) and the cores' frequencies.
 //   FN_PROF_SAMPLE=1   prof.log: every 5 s, where the CPU time goes: SIGPROF samples (one per ms of process CPU
 //                      time, ITIMER_PROF) of the interrupted pc, as game functions (mangled names: c++filt) or
-//                      library!symbol, per thread name; also every gap of more than 100 ms between game ticks.
+//                      library!symbol (with "<- " the game function that called it), per thread name; also
+//                      every gap of more than 100 ms between game ticks.
 //   FN_PROF_SYS=1      sys.log: every second, the process's memory (RSS, every 5 s PSS) and page faults, the phone's free
 //                      memory and swap, pressure (PSI), the hottest thermal zones, battery, GPU clock and load (if
 //                      readable).
@@ -127,7 +128,7 @@ static void threads_line(double dt) {
 
 // ---------------------------------------------------------------- prof.log
 typedef struct {
-  uintptr_t pc;
+  uintptr_t pc, caller;  // caller: outside the game, the first game function up the stack (else the return address)
   pid_t tid;
 } sample;
 #define RING 65536
@@ -140,8 +141,21 @@ static void on_prof(int sig, siginfo_t *si, void *ctx) {
   (void)si;
   int saved = errno;
   ucontext_t *u = ctx;
+  uintptr_t pc = (uintptr_t)u->uc_mcontext.pc, lr = (uintptr_t)u->uc_mcontext.regs[30], caller = 0;
+  uintptr_t lo = (uintptr_t)fn_img.base, hi = lo + fn_img.span;
+  if (pc < lo || pc >= hi) {  // a library: who called it (frame records, checked to stay on this stack)
+    caller = lr;
+    uintptr_t sp = (uintptr_t)u->uc_mcontext.sp, fp = (uintptr_t)u->uc_mcontext.regs[29];
+    for (int k = 0; k < 8 && (caller < lo || caller >= hi); k++) {
+      if (fp < sp || fp >= sp + (1 << 20) || (fp & 7)) break;
+      uintptr_t ra = ((uintptr_t *)fp)[1], next = ((uintptr_t *)fp)[0];
+      if (ra >= lo && ra < hi) caller = ra;
+      if (next <= fp) break;
+      fp = next;
+    }
+  }
   unsigned i = atomic_fetch_add_explicit(&ring_w, 1, memory_order_relaxed);
-  ring[i % RING] = (sample){(uintptr_t)u->uc_mcontext.pc, gettid()};
+  ring[i % RING] = (sample){pc, caller, gettid()};
   errno = saved;
 }
 
@@ -152,10 +166,17 @@ typedef struct {
 } bucket;
 #define MAXB 8192
 
+static const char *intern(const char *buf) {
+  static char *names[8192];
+  static int nnames;
+  for (int i = 0; i < nnames; i++)
+    if (!strcmp(names[i], buf)) return names[i];
+  if (nnames == 8192) return "other";
+  return names[nnames++] = strdup(buf);
+}
+
 // "symbol" of the game, "lib!symbol" elsewhere; the returned string stays valid (interned)
 static const char *where_of(uintptr_t pc) {
-  static char *names[4096];
-  static int nnames;
   char buf[512];
   if (pc >= (uintptr_t)fn_img.base && pc < (uintptr_t)fn_img.base + fn_img.span) {
     const Elf64_Sym *s = fn_symbol_at(&fn_img, pc);
@@ -169,10 +190,7 @@ static const char *where_of(uintptr_t pc) {
   } else {
     snprintf(buf, sizeof buf, "?");
   }
-  for (int i = 0; i < nnames; i++)
-    if (!strcmp(names[i], buf)) return names[i];
-  if (nnames == 4096) return "other";
-  return names[nnames++] = strdup(buf);
+  return intern(buf);
 }
 
 static int by_count(const void *a, const void *b) {
@@ -188,6 +206,11 @@ static void prof_window(void) {
   for (; ring_r != w; ring_r++) {
     sample s = ring[ring_r % RING];
     const char *at = where_of(s.pc);
+    if (s.caller) {  // "lib!symbol <- caller", interned as one name
+      char both[768];
+      snprintf(both, sizeof both, "%s <- %s", at, where_of(s.caller));
+      at = intern(both);
+    }
     int i = 0;
     while (i < nb && (b[i].tid != s.tid || b[i].where != at)) i++;
     if (i == nb) {

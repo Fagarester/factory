@@ -170,6 +170,7 @@ void fn_upscale_set_bind(void (*real_bind)(GLenum, GLuint)) { r_glBindFramebuffe
 void fn_upscale_bind(GLenum target, GLuint name) {
   fngl_pass_mark(target, name);  // FN_GPU_PASSES: a pass ends (fngl.c)
   r_glBindFramebuffer(target, name == 0 && ready ? fbo : name);
+  fngl_pass_bound(target, name);
 }
 
 // First call with a current context, and on every window size change.

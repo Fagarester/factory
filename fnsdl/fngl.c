@@ -211,7 +211,13 @@ static void a_glDrawBuffers(GLsizei n, const GLenum *bufs) {
 static void (*r_glReadBuffer)(GLenum);
 static void a_glReadBuffer(GLenum b) { r_glReadBuffer(back_to_attachment(b, GL_READ_FRAMEBUFFER_BINDING)); }
 static void (*r_glInvalidateFramebuffer)(GLenum, GLsizei, const GLenum *);
+// how each pass treats what its framebuffer held (Mali, a tiler: neither cleared nor invalidated = the whole
+// framebuffer read back from memory into the tiles first): PF_* bits
+enum { PF_COLOR = 1, PF_DEPTH = 2, PF_STENCIL = 4, PF_SCISSORED = 8, PF_INVALIDATED = 16, PF_DEPTH_TEST = 32,
+       PF_STENCIL_TEST = 64, PF_DRAWN = 128, PF_N = 8 };
+static void pass_note(unsigned bits);  // FN_GPU_PASSES
 static void a_glInvalidateFramebuffer(GLenum target, GLsizei n, const GLenum *att) {
+  if (target != GL_READ_FRAMEBUFFER) pass_note(PF_INVALIDATED);
   GLint cur = 0;
   r_glGetIntegerv(target == GL_READ_FRAMEBUFFER ? GL_READ_FRAMEBUFFER_BINDING : GL_DRAW_FRAMEBUFFER_BINDING, &cur);
   if (!fn_upscale_fbo() || (GLuint)cur != fn_upscale_fbo() || n > 8) { r_glInvalidateFramebuffer(target, n, att); return; }
@@ -743,6 +749,9 @@ static void (*gp_gen)(GLsizei, GLuint *), (*gp_counter)(GLuint, GLenum), (*gp_ge
 static void (*gp_get_iv)(GLuint, GLenum, GLint *);
 static GLuint gp_q[GP_FRAMES][GP_MAX + 1];
 static GLuint gp_fbo[GP_FRAMES][GP_MAX];
+static unsigned gp_flags[GP_FRAMES][GP_MAX];
+static GLboolean (*r_glIsEnabled)(GLenum);
+static int gp_fl_cnt[GP_MAX][PF_N];  // frames with each PF_ bit, per pass
 static double gp_cpu[GP_FRAMES][GP_MAX + 1], gp_start[GP_FRAMES];  // CPU time of each bind / the frame's end; its start
 static double gp_off;  // CPU seconds minus GPU seconds (synced every 60 frames)
 static double tl_cpu[GP_MAX], tl_gs[GP_MAX], tl_ge[GP_MAX], tl_frame, tl_ticks, tl_tick_first, tl_tick_frames;
@@ -762,6 +771,7 @@ static int gp_enabled(void) {
       if (!gp_counter) gp_counter = driver("glQueryCounter");
       gp_get_u64 = driver("glGetQueryObjectui64vEXT");
       gp_get_iv = driver("glGetQueryObjectivEXT");
+      r_glIsEnabled = driver("glIsEnabled");
       if (!gp_gen || !gp_counter || !gp_get_u64 || !gp_get_iv) {
         FNLOG(FNLOG_FRAME, "GPU passes: no timer queries");
         gp_on = 0;
@@ -772,6 +782,58 @@ static int gp_enabled(void) {
   return gp_on;
 }
 
+/** Once per framebuffer: what is attached (textures described by FN_GL_MEM when on). */
+static void describe_fbo(unsigned fbo) {
+  static unsigned seen[32];
+  static int n;
+  for (int i = 0; i < n; i++)
+    if (seen[i] == fbo) return;
+  if (n == 32) return;
+  seen[n++] = fbo;
+  static const GLenum att[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_DEPTH_ATTACHMENT, GL_STENCIL_ATTACHMENT};
+  static const char *const an[] = {"colour0", "colour1", "depth", "stencil"};
+  char line[512];
+  int k = snprintf(line, sizeof line, "framebuffer %u:", fbo);
+  void (*get)(GLenum, GLenum, GLenum, GLint *) = driver("glGetFramebufferAttachmentParameteriv");
+  for (int i = 0; i < 4 && fbo && get; i++) {
+    GLint type = 0, name = 0;
+    get(GL_DRAW_FRAMEBUFFER, att[i], GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type);
+    if (!type) continue;
+    get(GL_DRAW_FRAMEBUFFER, att[i], GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &name);
+    char d[96];
+    fngl_mem_describe(type == GL_TEXTURE, (unsigned)name, d, sizeof d);
+    k += snprintf(line + k, sizeof line - k, " %s %s %d (%s)", an[i], type == GL_TEXTURE ? "texture" : "renderbuffer", name, d);
+  }
+  FNLOG(FNLOG_FRAME, "%s", line);
+}
+
+static void (*r_glEnable)(GLenum);
+static void g_glEnable(GLenum cap) {
+  if (cap == GL_DEPTH_TEST) pass_note(PF_DEPTH_TEST);
+  else if (cap == GL_STENCIL_TEST) pass_note(PF_STENCIL_TEST);
+  r_glEnable(cap);
+}
+static void (*p_glDrawElements)(GLenum, GLsizei, GLenum, const void *);
+static void (*p_glDrawElementsBaseVertex)(GLenum, GLsizei, GLenum, const void *, GLint);
+static void (*p_glDrawElementsInstancedBaseVertex)(GLenum, GLsizei, GLenum, const void *, GLsizei, GLint);
+static void (*p_glDrawArrays)(GLenum, GLint, GLsizei);
+static void (*p_glDrawArraysInstanced)(GLenum, GLint, GLsizei, GLsizei);
+static void p2_glDrawElements(GLenum m, GLsizei c, GLenum t, const void *o) { pass_note(PF_DRAWN); p_glDrawElements(m, c, t, o); }
+static void p2_glDrawElementsBaseVertex(GLenum m, GLsizei c, GLenum t, const void *o, GLint b) { pass_note(PF_DRAWN); p_glDrawElementsBaseVertex(m, c, t, o, b); }
+static void p2_glDrawElementsInstancedBaseVertex(GLenum m, GLsizei c, GLenum t, const void *o, GLsizei i, GLint b) { pass_note(PF_DRAWN); p_glDrawElementsInstancedBaseVertex(m, c, t, o, i, b); }
+static void p2_glDrawArrays(GLenum m, GLint f, GLsizei c) { pass_note(PF_DRAWN); p_glDrawArrays(m, f, c); }
+static void p2_glDrawArraysInstanced(GLenum m, GLint f, GLsizei c, GLsizei i) { pass_note(PF_DRAWN); p_glDrawArraysInstanced(m, f, c, i); }
+
+/** FN_GPU_PASSES: the wrappers that see what each pass does (clears, depth / stencil tests, draws), or NULL. */
+static void *pass_proc(const char *name, void *next) {
+  if (!next) return NULL;
+  if (!strcmp(name, "glEnable")) { r_glEnable = next; return (void *)g_glEnable; }
+#define P(n) if (!strcmp(name, #n)) { p_##n = next; return (void *)p2_##n; }
+  P(glDrawElements) P(glDrawElementsBaseVertex) P(glDrawElementsInstancedBaseVertex) P(glDrawArrays) P(glDrawArraysInstanced)
+#undef P
+  return NULL;
+}
+
 /** A draw framebuffer is bound (the end of the last pass, the start of the next). */
 void fngl_pass_mark(unsigned target, unsigned fbo) {
   if (target == GL_READ_FRAMEBUFFER || !gp_enabled()) return;
@@ -779,8 +841,27 @@ void fngl_pass_mark(unsigned target, unsigned fbo) {
   if (n >= GP_MAX) return;
   gp_counter(gp_q[f][n], 0x8E28);  // GL_TIMESTAMP_EXT
   gp_fbo[f][n] = fbo;
+  gp_flags[f][n] = (r_glIsEnabled(GL_DEPTH_TEST) ? PF_DEPTH_TEST : 0) | (r_glIsEnabled(GL_STENCIL_TEST) ? PF_STENCIL_TEST : 0);
   gp_cpu[f][n] = fnsdl_now();
   gp_n[f] = n + 1;
+}
+
+/** What the current pass did with its framebuffer's contents (PF_ bits). */
+static void pass_note(unsigned bits) {
+  if (gp_on != 1 || !gp_n[gp_cur]) return;
+  gp_flags[gp_cur][gp_n[gp_cur] - 1] |= bits;
+}
+
+static void (*r_glClear)(GLbitfield);
+static void g_glClear(GLbitfield m) {
+  pass_note((m & GL_COLOR_BUFFER_BIT ? PF_COLOR : 0) | (m & GL_DEPTH_BUFFER_BIT ? PF_DEPTH : 0) |
+            (m & GL_STENCIL_BUFFER_BIT ? PF_STENCIL : 0) | (r_glIsEnabled(GL_SCISSOR_TEST) ? PF_SCISSORED : 0));
+  r_glClear(m);
+}
+
+/** After the real bind: the framebuffer's attachments once (in the 600th frame and later, when they exist). */
+void fngl_pass_bound(unsigned target, unsigned fbo) {
+  if (target != GL_READ_FRAMEBUFFER && gp_on == 1 && gp_frames > 600) describe_fbo(fbo);
 }
 
 /** The frame ends (before the swap): its last timestamp; results of a frame 6 back added up. */
@@ -810,6 +891,7 @@ void fngl_pass_frame_end(void) {
         gp_sum[i] += (double)(t[i + 1] - t[i]) / 1e6;
         gp_name[i] = gp_fbo[old][i];
         gp_cnt[i]++;
+        for (int b = 0; b < PF_N; b++) gp_fl_cnt[i][b] += !!(gp_flags[old][i] & (1u << b));
         // the timeline: ms from the frame's start (the previous frame's end on the CPU)
         tl_cpu[i] += (gp_cpu[old][i] - f0) * 1e3;
         tl_gs[i] += ((double)t[i] / 1e9 + gp_off - f0) * 1e3;
@@ -840,10 +922,13 @@ void fngl_pass_frame_end(void) {
   }
   gp_n[old] = 0;
   gp_frames++;
+#define PCT(b) (gp_fl_cnt[i][b] * 100 / gp_cnt[i])
   if (gp_samples >= 300) {
     FNLOG(FNLOG_FRAME, "GPU passes, %d frames: first bind to frame end %.2f ms GPU", gp_samples, gp_frame_sum / gp_samples);
     for (int i = 0; i < GP_MAX && gp_cnt[i]; i++)
-      FNLOG(FNLOG_FRAME, "  pass %2d fbo %u: %.3f ms (%d frames)", i, gp_name[i], gp_sum[i] / gp_cnt[i], gp_cnt[i]);
+      FNLOG(FNLOG_FRAME, "  pass %2d fbo %u: %.3f ms (%d frames); %% of frames: drawn %d; clear of colour %d, depth %d, "
+            "stencil %d, scissored %d; invalidated %d; depth test %d, stencil test %d", i, gp_name[i],
+            gp_sum[i] / gp_cnt[i], gp_cnt[i], PCT(7), PCT(0), PCT(1), PCT(2), PCT(3), PCT(4), PCT(5), PCT(6));
     // where each side is in a frame (mean ms from its start): the CPU's binds, the GPU's passes, the game's ticks
     FNLOG(FNLOG_FRAME, "timeline, ms from the frame's start: frame ends (CPU swap) %.1f, GPU done %.1f; ticks %.2f a frame, "
           "the first at %.1f", tl_frame / gp_samples, tl_end_gpu / gp_samples, tl_ticks / gp_samples,
@@ -858,9 +943,11 @@ void fngl_pass_frame_end(void) {
     tl_frame = tl_end_gpu = tl_ticks = tl_tick_first = tl_tick_frames = 0;
     memset(gp_sum, 0, sizeof gp_sum);
     memset(gp_cnt, 0, sizeof gp_cnt);
+    memset(gp_fl_cnt, 0, sizeof gp_fl_cnt);
     gp_frame_sum = 0;
     gp_samples = 0;
   }
+#undef PCT
 }
 
 // ---- texture and sampler bindings: a binding the same as the one in place is not passed on. The game binds each
@@ -962,10 +1049,20 @@ static void *bind_cache_proc(const char *name) {
 static void *get_proc_plain(const char *name);
 
 // The GPU memory count (FN_GL_MEM=1, fngl_mem.c) wraps what the game would get.
-static void *get_proc(const char *name) { return fngl_mem_wrap(name, get_proc_plain(name), driver); }
+static void *get_proc(const char *name) {
+  void *p = get_proc_plain(name);
+  const char *e = getenv("FN_GPU_PASSES");
+  void *w = e && !strcmp(e, "1") ? pass_proc(name, p) : NULL;
+  return fngl_mem_wrap(name, w ? w : p, driver);
+}
 
 static void *get_proc_plain(const char *name) {
   resolve_real();
+  if (!strcmp(name, "glClear") && getenv("FN_GPU_PASSES") && !strcmp(getenv("FN_GPU_PASSES"), "1")) {
+    r_glClear = driver(name);
+    r_glIsEnabled = driver("glIsEnabled");
+    return (void *)g_glClear;  // FN_GPU_PASSES: which passes clear (pass_note)
+  }
   if ((trace || sync_maps) && !strcmp(name, "glMapBufferRange")) {
     r_glMapBufferRange = driver(name);
     return (void *)t_glMapBufferRange;
