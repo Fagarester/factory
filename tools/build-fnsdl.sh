@@ -22,12 +22,15 @@ for f in fnsdl.c frame.c background.c app.c ../common/fnlog.c fngl.c fngl_mem.c 
   $CC -c -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -fPIC -fvisibility=hidden -DVK_USE_PLATFORM_ANDROID_KHR -I"$SDL/include" -I"$SDL/src" -I"$AT/include" -I"$AT/lib/linkernsbypass" -o "$o" "$ROOT/fnsdl/$f" &
   OBJS="$OBJS $o"
 done
+[ -f "$ROOT/work/astcenc/libastcenc.a" ] || "$ROOT/tools/build-astcenc.sh"
+"${CC}++" -c -O2 -g -Wall -Wextra -fPIC -fvisibility=hidden -std=c++17 -I"$ROOT/work/astcenc" \
+  -o "$O/astc_enc.o" "$ROOT/fnsdl/tex/astc_enc.cpp" &
 "${CC}++" -c -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-missing-field-initializers -fPIC -fvisibility=hidden -std=c++17 -I"$G" -I"$ROOT/work/glslang/include" \
   -o "$O/vk_shader.o" "$ROOT/fnsdl/vk/vk_shader.cpp" &
 wait
 # --exclude-libs: nothing of the static libraries is exported (linkernsbypass's android_get_exported_namespace
 # shadowed libdl's for the system libEGL -> crash in proot)
-"${CC}++" -shared -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,--exclude-libs,ALL -o "$ROOT/out/libfnsdl.so" $OBJS "$O/vk_shader.o" \
-  "$ROOT/work/glslang/libglslang.a" "$ROOT/work/adrenotools-build/libadrenotools.a" \
+"${CC}++" -shared -Wl,-z,max-page-size=16384 -Wl,--no-undefined -Wl,--exclude-libs,ALL -o "$ROOT/out/libfnsdl.so" $OBJS "$O/vk_shader.o" "$O/astc_enc.o" \
+  "$ROOT/work/glslang/libglslang.a" "$ROOT/work/astcenc/libastcenc.a" "$ROOT/work/adrenotools-build/libadrenotools.a" \
   "$ROOT/work/adrenotools-build/lib/linkernsbypass/liblinkernsbypass.a" -static-libstdc++ -ldl -lGLESv3 -lz
 echo "built $ROOT/out/libfnsdl.so"

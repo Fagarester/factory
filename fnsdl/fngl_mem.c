@@ -38,6 +38,7 @@ static void (*n_glTexStorage3D)(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLsiz
 static void (*n_glTexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
 static void (*n_glTexImage3D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
 static void (*n_glCompressedTexImage2D)(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void *);
+static void (*n_glCompressedTexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, const void *);
 static void (*n_glCompressedTexImage3D)(GLenum, GLint, GLenum, GLsizei, GLsizei, GLsizei, GLint, GLsizei, const void *);
 static void (*n_glGenerateMipmap)(GLenum);
 static void (*n_glDeleteTextures)(GLsizei, const GLuint *);
@@ -240,6 +241,22 @@ static void m_glCompressedTexImage3D(GLenum t, GLint l, GLenum f, GLsizei w, GLs
   n_glCompressedTexImage3D(t, l, f, w, h, d, b, n, p);
   tex_levels(t, l, 1, f, w << l, h << l, t == GL_TEXTURE_3D ? d << l : d);
 }
+// writes into big textures (atlases, 4096 and wider): how many start on an 8-pixel grid and cover whole 8x8 blocks
+static unsigned long sub_all, sub_x8, sub_wh8;
+static void m_glCompressedTexSubImage2D(GLenum t, GLint l, GLint x, GLint y, GLsizei w, GLsizei h, GLenum f, GLsizei n,
+                                        const void *p) {
+  n_glCompressedTexSubImage2D(t, l, x, y, w, h, f, n, p);
+  pthread_mutex_lock(&lock);
+  obj *o = get(K_TEX, bound(tex_binding(t)));
+  if (o && o->w >= 4096 && l == 0) {
+    sub_all++;
+    if (x % 8 == 0 && y % 8 == 0) {
+      sub_x8++;
+      sub_wh8 += (w % 8 == 0 || x + w == o->w) && (h % 8 == 0 || y + h == o->h);
+    }
+  }
+  pthread_mutex_unlock(&lock);
+}
 static void m_glGenerateMipmap(GLenum t) {  // a texture of glTexImage levels gets the whole chain
   n_glGenerateMipmap(t);
   pthread_mutex_lock(&lock);
@@ -317,7 +334,7 @@ void *fngl_mem_wrap(const char *name, void *next, void *(*driver)(const char *))
   if (!r_glGetIntegerv) r_glGetIntegerv = driver("glGetIntegerv");
 #define W(fn) if (!strcmp(name, #fn)) { n_##fn = next; return (void *)m_##fn; }
   W(glTexStorage2D) W(glTexStorage3D) W(glTexImage2D) W(glTexImage3D) W(glCompressedTexImage2D)
-  W(glCompressedTexImage3D) W(glGenerateMipmap) W(glDeleteTextures) W(glRenderbufferStorage)
+  W(glCompressedTexImage3D) W(glCompressedTexSubImage2D) W(glGenerateMipmap) W(glDeleteTextures) W(glRenderbufferStorage)
   W(glRenderbufferStorageMultisample) W(glDeleteRenderbuffers) W(glBufferData) W(glBufferStorage) W(glDeleteBuffers)
 #undef W
   return next;
@@ -374,6 +391,9 @@ void fngl_mem_frame(void) {
   FNLOG(FNLOG_FRAME, "GPU memory asked by the game: %.1f MB (textures %.1f MB in %d, renderbuffers %.1f MB in %d, "
         "buffers %.1f MB in %d); biggest groups:", all / 1048576.0, total[K_TEX] / 1048576.0, objects[K_TEX],
         total[K_RB] / 1048576.0, objects[K_RB], total[K_BUF] / 1048576.0, objects[K_BUF]);
+  if (sub_all)
+    FNLOG(FNLOG_FRAME, "  atlas writes (level 0): %lu, on the 8-pixel grid %lu (%.1f %%), of whole 8x8 blocks %lu (%.1f %%)",
+          sub_all, sub_x8, 100.0 * sub_x8 / sub_all, sub_wh8, 100.0 * sub_wh8 / sub_all);
   for (int j = 0; j < ng && j < 30; j++) {
     if (g[j].k == K_BUF)
       FNLOG(FNLOG_FRAME, "  %8.1f MB  %3d x buffer target 0x%x usage 0x%x, %.2f MB each", g[j].bytes / 1048576.0,

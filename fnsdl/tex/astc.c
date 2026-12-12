@@ -1,0 +1,638 @@
+// ASTC 8x8 sprite atlases (FN_ASTC=8x8 / 8x8a), in progress.
+//
+// 1. The grid. The game packs every atlas in cells of whole BC blocks (AtlasBuilder::tryToPrepare, a shelf packer): a
+//    sprite's cell is its size plus its border on both sides, rounded up to the atlas's step; the step is 4
+//    (compressed atlases, mipmapped ones), 8 (one kind of atlas the game already steps by 8), or 1 (uncompressed).
+//    ASTC 8x8 needs cells on an 8-pixel grid: the two "4"s of that choice become 8 (checked instruction by
+//    instruction; the same code and offsets in 2.1.19 and 2.1.25). On the 2m_final test every one of the 79 366
+//    sprite writes then starts on the grid (23 % before), +1.7 % atlas area, the same picture (proot, 2026-12-12).
+// 2. The atlases. A texture the game creates for an atlas (Atlas::createBitmap up the call chain) in BC1 or BC3 is
+//    stored as ASTC 8x8 (2 bits a pixel: BC3 is 8, BC1 4). The game's writes of BC blocks into it are decoded and
+//    encoded again on worker threads (astcenc, fastest), then uploaded on the GL thread: when the game binds such a
+//    texture with work pending, the work is finished first. "8x8a": only BC3 (sprites with alpha), BC1 (ground,
+//    opaque) stays.
+// Everything else passes through unchanged.
+#include "astc.h"
+
+#include <GLES3/gl32.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+
+#include "../../common/fnlog.h"
+#include "../app.h"
+#include "../fngl.h"
+#include "astc_enc.h"
+#include "direct.h"
+#include "etc2.h"
+
+#define TRY_TO_PREPARE "_ZN12AtlasBuilder12tryToPrepareER5Atlasmmi"
+#define CREATE_BITMAP "_ZN5Atlas12createBitmapEv"
+#define ASTC_8X8 0x93B7  // GL_COMPRESSED_RGBA_ASTC_8x8_KHR
+#define BC1_RGB 0x83F0
+#define BC1_RGBA 0x83F1
+#define BC3 0x83F3
+
+static int align = 4;
+static int mode;  // 0 off, 1 BC1 and BC3, 2 BC3 only
+static int preset = -1;  // astcenc search (astc_enc.cpp): -1 the leanest (12 Mpx/s a core), 0 fastest (0.5)
+
+int tex_astc_align(void) { return align; }
+int tex_astc_active(void) { return mode > 0; }
+
+// ---------------------------------------------------------------- 1. the packer's step
+// The step choice in tryToPrepare (offsets in the function):
+//   +0x5ec  mov w13, #4      mipmapped atlases
+//   +0x640  ldrb w9, [x24, #0xa]; and w10, w9, #0xfe; cmp w10, #8; b.ne; mov w13, #8
+//   +0x668  mov w9, #4; csinc w13, w9, wzr, eq    compressed atlases (else 1)
+static const struct { uint32_t off, insn; } shape[] = {
+  {0x5ec, 0x5280008du},  // mov w13, #4
+  {0x640, 0x39402b09u},  // ldrb w9, [x24, #0xa]
+  {0x644, 0x121f192au},  // and w10, w9, #0xfe
+  {0x648, 0x7100215fu},  // cmp w10, #8
+  {0x650, 0x5280010du},  // mov w13, #8
+  {0x668, 0x52800089u},  // mov w9, #4
+  {0x66c, 0x1a9f052du},  // csinc w13, w9, wzr, eq
+};
+
+static int patch_packer(int step) {
+  uint8_t *f = app.game_symbol ? app.game_symbol(TRY_TO_PREPARE) : NULL;
+  if (!f || !app.game_patch) {
+    FNLOG(FNLOG_TEX, "astc: no AtlasBuilder::tryToPrepare (or the loader cannot patch)");
+    return 0;
+  }
+  for (size_t i = 0; i < sizeof shape / sizeof shape[0]; i++)
+    if (*(uint32_t *)(f + shape[i].off) != shape[i].insn) {
+      FNLOG(FNLOG_TEX, "astc: tryToPrepare+0x%x is %08x, not %08x: the packer is not as known", shape[i].off,
+            *(uint32_t *)(f + shape[i].off), shape[i].insn);
+      return 0;
+    }
+  uint32_t imm = (uint32_t)step << 5;  // movz's imm16 field
+  int r = app.game_patch(f + 0x5ec, 0x5280008du, 0x5280000du | imm);
+  r |= app.game_patch(f + 0x668, 0x52800089u, 0x52800009u | imm);
+  if (r) {
+    FNLOG(FNLOG_TEX, "astc: patching the packer failed (%d)", r);
+    abort();  // half patched: the atlases would mix steps
+  }
+  FNLOG(FNLOG_TEX, "astc: the atlas packer steps by %d pixels", step);
+  return 1;
+}
+
+static uintptr_t create_a, create_e;  // Atlas::createBitmap
+
+void tex_astc_init(void) {
+  static int done;
+  if (done++) return;
+  app_init();
+  const char *e = getenv("FN_ASTC_ALIGN"), *m = getenv("FN_ASTC");
+  int step = e ? atoi(e) : 0;
+  int want = m && !strcmp(m, "8x8") ? 1 : m && !strcmp(m, "8x8a") ? 2 : 0;
+  if (want) step = 8;
+  if (step == 8 && patch_packer(step)) align = step;
+  if (want && align == 8 && app.game_symbol && app.game_symbol_size) {
+    create_a = (uintptr_t)app.game_symbol(CREATE_BITMAP);
+    create_e = create_a + app.game_symbol_size(CREATE_BITMAP);
+    if (create_a && create_e > create_a) mode = want;
+  }
+  const char *p = getenv("FN_ASTC_PRESET");
+  if (p) preset = atoi(p);
+  if (want && !mode) FNLOG(FNLOG_TEX, "astc: off (the game is not as known)");
+  if (mode) FNLOG(FNLOG_TEX, "astc: atlases in ASTC 8x8 (%s)", mode == 1 ? "BC1 and BC3" : "BC3 only");
+}
+
+// ---------------------------------------------------------------- 2. the atlases
+static void *(*driver)(const char *);
+static void (*r_glGetIntegerv)(GLenum, GLint *);
+static void (*r_glBindTexture)(GLenum, GLuint);
+static void (*r_glCompressedTexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, const void *);
+static void (*r_glCompressedTexImage2D)(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void *);
+static void (*r_glBindBuffer)(GLenum, GLuint);
+static void *(*r_glMapBufferRange)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
+static GLboolean (*r_glUnmapBuffer)(GLenum);
+static GLenum (*r_glGetError)(void);
+// the next ones in the chain (the game's calls go on to them)
+static void (*n_glTexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
+static void (*n_glTexStorage2D)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+static void (*n_glCompressedTexImage2D)(GLenum, GLint, GLenum, GLsizei, GLsizei, GLint, GLsizei, const void *);
+static void (*n_glCompressedTexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, const void *);
+static void (*n_glBindTexture)(GLenum, GLuint);
+static void (*n_glDeleteTextures)(GLsizei, const GLuint *);
+static void (*n_glGetTexLevelParameteriv)(GLenum, GLint, GLenum, GLint *);
+static void (*n_glGetCompressedTexImage)(GLenum, GLint, void *);
+static void (*n_glCopyImageSubData)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint,
+                                    GLint, GLsizei, GLsizei, GLsizei);
+
+// the atlases held as ASTC: few (30 on 2m_final), looked up by name
+#define MAX_OWNED 256
+typedef struct {
+  GLuint name;
+  GLenum bc;      // the game's format
+  int w, h;       // level 0
+  int pending;    // writes not uploaded yet
+} owned;
+static owned own[MAX_OWNED];
+static int nown;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t work_cv = PTHREAD_COND_INITIALIZER, done_cv = PTHREAD_COND_INITIALIZER,
+                      room_cv = PTHREAD_COND_INITIALIZER;
+static atomic_int pending_all;  // writes queued or encoded, not uploaded
+
+// every other texture made in a BC format (the game's GPU compression test among them): copies into them are skipped
+// in ASTC mode, as on Mali: the test fails and the game compresses on the CPU, through uploads we see
+static GLuint *bc_names;
+static int n_bc, cap_bc;
+static void bc_add(GLuint name) {  // under lock
+  for (int i = 0; i < n_bc; i++)
+    if (bc_names[i] == name) return;
+  if (n_bc == cap_bc) {
+    GLuint *g = realloc(bc_names, (cap_bc ? cap_bc * 2 : 64) * sizeof *g);
+    if (!g) return;
+    bc_names = g;
+    cap_bc = cap_bc ? cap_bc * 2 : 64;
+  }
+  bc_names[n_bc++] = name;
+}
+static int bc_has(GLuint name) {  // under lock
+  for (int i = 0; i < n_bc; i++)
+    if (bc_names[i] == name) return 1;
+  return 0;
+}
+static int is_bc(GLenum f) { return (f >= 0x83F0 && f <= 0x83F3) || (f >= 0x8C4C && f <= 0x8C4F) || (f >= 0x8DBB && f <= 0x8DBE); }
+
+static owned *find(GLuint name) {  // under lock
+  for (int i = 0; i < nown; i++)
+    if (own[i].name == name) return &own[i];
+  return NULL;
+}
+
+typedef struct job {
+  struct job *next;
+  GLuint tex;
+  GLenum target, bc;
+  int level, x, y, w, h;  // the game's region (BC blocks: w, h multiples of 4 or the level's edge)
+  int ow, oh;             // the ASTC region uploaded (whole 8x8 blocks, or to the level's edge)
+  uint8_t *src;           // the game's BC blocks
+  size_t src_size;
+  uint8_t *out;           // ASTC blocks
+  size_t out_size;
+  int ok;
+} job;
+static job *todo_head, *todo_tail, *done_head;
+static size_t queued_bytes;
+#define QUEUE_LIMIT (96u << 20)  // BC bytes waiting: the game waits beyond this
+
+// stats
+static unsigned long st_writes, st_unaligned, st_pixels, st_failed, st_glerr;
+static double st_encode_s;
+static int64_t st_bc_bytes, st_astc_bytes;
+
+static double now_s(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec + t.tv_nsec * 1e-9;
+}
+
+// BC blocks (bw x bh) -> RGBA pixels of a W x H image (W, H >= bw*4, bh*4), the rest copied from the last column / row
+static void decode(GLenum bc, const uint8_t *src, int bw, int bh, uint8_t *rgba, int W, int H) {
+  int sbb = bc == BC3 ? 16 : 8;
+  GLenum f = bc == BC1_RGB ? BC1_RGB : bc;
+  uint8_t px[64];
+  for (int by = 0; by < bh; by++)
+    for (int bx = 0; bx < bw; bx++) {
+      etc2DecodeBCBlock(f, src + ((size_t)by * bw + bx) * sbb, px);
+      for (int r = 0; r < 4; r++) memcpy(rgba + ((size_t)(by * 4 + r) * W + bx * 4) * 4, px + r * 16, 16);
+    }
+  int w = bw * 4, h = bh * 4;
+  for (int y = 0; y < h; y++)
+    for (int x = w; x < W; x++) memcpy(rgba + ((size_t)y * W + x) * 4, rgba + ((size_t)y * W + w - 1) * 4, 4);
+  for (int y = h; y < H; y++) memcpy(rgba + (size_t)y * W * 4, rgba + (size_t)(h - 1) * W * 4, (size_t)W * 4);
+}
+
+static void *worker(void *arg) {
+  (void)arg;
+  size_t cap = 0;
+  uint8_t *rgba = NULL;
+  for (;;) {
+    pthread_mutex_lock(&lock);
+    while (!todo_head) pthread_cond_wait(&work_cv, &lock);
+    job *j = todo_head;
+    todo_head = j->next;
+    if (!todo_head) todo_tail = NULL;
+    pthread_mutex_unlock(&lock);
+    double t0 = now_s();
+    int bw = (j->w + 3) / 4, bh = (j->h + 3) / 4, W = (j->ow + 7) / 8 * 8, H = (j->oh + 7) / 8 * 8;
+    if (W < bw * 4) W = (bw * 4 + 7) / 8 * 8;
+    if (H < bh * 4) H = (bh * 4 + 7) / 8 * 8;
+    size_t need = (size_t)W * H * 4;
+    if (need > cap) {
+      free(rgba);
+      rgba = malloc(need);
+      cap = rgba ? need : 0;
+    }
+    j->out_size = (size_t)(W / 8) * (H / 8) * 16;
+    j->out = rgba ? malloc(j->out_size) : NULL;
+    if (j->out) {
+      decode(j->bc, j->src, bw, bh, rgba, W, H);
+      j->ok = fn_astc_encode(rgba, W, H, 8, 8, 0, preset, j->out, j->out_size);
+    }
+    double dt = now_s() - t0;
+    pthread_mutex_lock(&lock);
+    st_encode_s += dt;
+    queued_bytes -= j->src_size;
+    free(j->src);
+    j->src = NULL;
+    j->next = done_head;
+    done_head = j;
+    pthread_cond_broadcast(&done_cv);
+    pthread_cond_broadcast(&room_cv);
+    pthread_mutex_unlock(&lock);
+  }
+  return NULL;
+}
+
+static void start_workers(void) {
+  static int started;
+  if (started) return;
+  started = 1;
+  long n = sysconf(_SC_NPROCESSORS_ONLN) - 1;
+  if (n < 1) n = 1;
+  if (n > 8) n = 8;
+  for (long i = 0; i < n; i++) {
+    pthread_t t;
+    pthread_create(&t, NULL, worker, NULL);
+    pthread_setname_np(t, "fn-astc");
+    pthread_detach(t);
+  }
+  FNLOG(FNLOG_TEX, "astc: %ld encoding threads", n);
+}
+
+static GLenum binding_of(GLenum target) { return target == GL_TEXTURE_2D ? GL_TEXTURE_BINDING_2D : 0; }
+
+// Uploads the finished writes (GL thread). wait_tex: also waits for that texture's (UINT32_MAX: everything).
+static void drain(GLuint wait_tex) {
+  for (;;) {
+    pthread_mutex_lock(&lock);
+    job *list = done_head;
+    done_head = NULL;
+    int must_wait = 0;
+    if (!list && wait_tex) {
+      if (wait_tex == UINT32_MAX) must_wait = atomic_load(&pending_all) > 0;
+      else {
+        owned *o = find(wait_tex);
+        must_wait = o && o->pending > 0;
+      }
+      if (must_wait) pthread_cond_wait(&done_cv, &lock);
+    }
+    pthread_mutex_unlock(&lock);
+    if (!list) {
+      if (!must_wait) return;
+      continue;
+    }
+    GLint bound = 0, pbo = 0;
+    r_glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+    r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
+    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    GLuint cur = (GLuint)bound;
+    for (job *j = list, *next; j; j = next) {
+      next = j->next;
+      pthread_mutex_lock(&lock);
+      owned *o = find(j->tex);
+      if (o) o->pending--;
+      pthread_mutex_unlock(&lock);
+      if (o && j->ok) {
+        if (cur != j->tex) r_glBindTexture(GL_TEXTURE_2D, cur = j->tex);
+        r_glCompressedTexSubImage2D(GL_TEXTURE_2D, j->level, j->x, j->y, j->ow, j->oh, ASTC_8X8, (GLsizei)j->out_size,
+                                    j->out);
+        GLenum err = r_glGetError();
+        if (err && st_glerr++ < 10)
+          FNLOG(FNLOG_TEX, "astc: upload into atlas %u level %d (%d,%d) %dx%d of %dx%d: GL error 0x%x", j->tex, j->level,
+                j->x, j->y, j->ow, j->oh, o->w >> j->level, o->h >> j->level, err);
+        st_astc_bytes += (int64_t)j->out_size;
+      } else if (o) {
+        st_failed++;
+      }
+      free(j->out);
+      free(j);
+      atomic_fetch_sub(&pending_all, 1);
+    }
+    if (cur != (GLuint)bound) r_glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
+    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
+    fngl_bind_cache_reset();  // our own binds: the binding filter forgets (fngl.c)
+  }
+}
+
+// the texture being created is an atlas: Atlas::createBitmap up the call chain
+static int from_atlas(void) {
+  void **fp = __builtin_frame_address(0);
+  for (int i = 0; i < 12 && fp; i++) {
+    uintptr_t ra = (uintptr_t)fp[1];
+    if (ra > create_a && ra <= create_e) return 1;
+    void **next = fp[0];
+    if (next <= fp) break;
+    fp = next;
+  }
+  return 0;
+}
+
+static int wanted(GLenum bc) { return bc == BC3 || (mode == 1 && (bc == BC1_RGB || bc == BC1_RGBA)); }
+
+static GLuint bound_tex(GLenum target) {
+  GLint t = 0;
+  GLenum b = binding_of(target);
+  if (b) r_glGetIntegerv(b, &t);
+  return (GLuint)t;
+}
+
+// 16 bytes: an ASTC void-extent block of transparent black (what the atlas holds before the game's writes)
+static const uint8_t void_block[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0};
+
+static void alloc_astc(GLenum target, GLint level, GLsizei w, GLsizei h) {
+  size_t n = (size_t)((w + 7) / 8) * ((h + 7) / 8) * 16;
+  uint8_t *z = malloc(n ? n : 16);
+  if (!z) return;
+  for (size_t i = 0; i < n; i += 16) memcpy(z + i, void_block, 16);
+  GLint pbo = 0;
+  r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
+  if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+  r_glCompressedTexImage2D(target, level, ASTC_8X8, w, h, 0, (GLsizei)n, z);
+  if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
+  free(z);
+}
+
+// a new atlas level: ASTC if it is one of ours; returns 1 when done here
+static int take_level(GLenum target, GLint level, GLenum bc, GLsizei w, GLsizei h) {
+  if (target != GL_TEXTURE_2D) return 0;
+  GLuint name = bound_tex(target);
+  pthread_mutex_lock(&lock);
+  owned *o = find(name);
+  if (!o && level == 0 && wanted(bc) && from_atlas() && nown < MAX_OWNED) {
+    o = &own[nown++];
+    *o = (owned){name, bc, w, h, 0};
+  }
+  if (!o && is_bc(bc)) bc_add(name);
+  pthread_mutex_unlock(&lock);
+  if (!o) return 0;
+  start_workers();
+  alloc_astc(target, level, w, h);
+  return 1;
+}
+
+static void a_glTexImage2D(GLenum target, GLint level, GLint ifmt, GLsizei w, GLsizei h, GLint border, GLenum f,
+                           GLenum type, const void *data) {
+  if (!data && take_level(target, level, (GLenum)ifmt, w, h)) return;
+  if (data && is_bc((GLenum)ifmt)) {
+    GLuint name = bound_tex(target);
+    pthread_mutex_lock(&lock);
+    bc_add(name);
+    pthread_mutex_unlock(&lock);
+  }
+  n_glTexImage2D(target, level, ifmt, w, h, border, f, type, data);
+}
+
+static void a_glTexStorage2D(GLenum target, GLsizei levels, GLenum fmt, GLsizei w, GLsizei h) {
+  GLuint name = bound_tex(target);
+  int mine = 0;
+  if (target == GL_TEXTURE_2D && wanted(fmt) && from_atlas()) {
+    pthread_mutex_lock(&lock);
+    if (!find(name) && nown < MAX_OWNED) {
+      own[nown++] = (owned){name, fmt, w, h, 0};
+      mine = 1;
+    }
+    pthread_mutex_unlock(&lock);
+  }
+  if (!mine) {
+    if (is_bc(fmt)) {
+      pthread_mutex_lock(&lock);
+      bc_add(name);
+      pthread_mutex_unlock(&lock);
+    }
+    n_glTexStorage2D(target, levels, fmt, w, h);
+    return;
+  }
+  start_workers();
+  void (*storage)(GLenum, GLsizei, GLenum, GLsizei, GLsizei) = driver("glTexStorage2D");
+  storage(target, levels, ASTC_8X8, w, h);
+}
+
+// The game's bytes (may be in an unpack buffer): a malloc'ed copy.
+static uint8_t *copy_data(const void *data, size_t size) {
+  uint8_t *c = malloc(size ? size : 1);
+  if (!c) return NULL;
+  GLint pbo = 0;
+  r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
+  if (!pbo) {
+    memcpy(c, data, size);
+    return c;
+  }
+  void *p = r_glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, (GLintptr)data, (GLsizeiptr)size, GL_MAP_READ_BIT);
+  if (!p) {
+    free(c);
+    return NULL;
+  }
+  memcpy(c, p, size);
+  r_glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
+  return c;
+}
+
+// A write of BC blocks into one of ours (o): queued. Returns 1 when handled here.
+static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt,
+                       GLsizei size, const void *data) {
+  int lw = o->w >> level, lh = o->h >> level;
+  if (lw < 1) lw = 1;
+  if (lh < 1) lh = 1;
+  st_writes++;
+  if (x % 8 || y % 8) {  // not seen on the test; the blocks it shares with a neighbour would lose that one's pixels
+    if (st_unaligned++ < 10)
+      FNLOG(FNLOG_TEX, "astc: write off the 8-pixel grid into atlas %u level %d: (%d,%d) %dx%d", o->name, level, x, y,
+            w, h);
+    x &= ~7;
+    y &= ~7;
+  }
+  job *j = calloc(1, sizeof *j);
+  if (!j) return 1;
+  j->src = data ? copy_data(data, (size_t)size) : NULL;
+  if (!j->src) {
+    free(j);
+    return 1;
+  }
+  int ow = (w + 7) / 8 * 8, oh = (h + 7) / 8 * 8;
+  if (x + ow > lw) ow = lw - x;  // to the level's edge: allowed for a partial block
+  if (y + oh > lh) oh = lh - y;
+  *j = (job){NULL, o->name, target, fmt == BC1_RGBA ? BC1_RGBA : fmt, level, x, y, w, h, ow, oh, j->src, (size_t)size,
+             NULL, 0, 0};
+  st_pixels += (unsigned long)w * h;
+  st_bc_bytes += size;
+  pthread_mutex_lock(&lock);
+  o->pending++;
+  atomic_fetch_add(&pending_all, 1);
+  while (queued_bytes > QUEUE_LIMIT) {  // the encoders are behind: upload what is done, wait for room
+    pthread_mutex_unlock(&lock);
+    drain(0);
+    pthread_mutex_lock(&lock);
+    if (queued_bytes > QUEUE_LIMIT) pthread_cond_wait(&room_cv, &lock);
+  }
+  queued_bytes += j->src_size;
+  if (todo_tail) todo_tail->next = j;
+  else todo_head = j;
+  todo_tail = j;
+  pthread_cond_signal(&work_cv);
+  pthread_mutex_unlock(&lock);
+  return 1;
+}
+
+static owned *owned_bound(GLenum target) {
+  if (!atomic_load(&pending_all) && !nown) return NULL;
+  GLuint name = bound_tex(target);
+  pthread_mutex_lock(&lock);
+  owned *o = find(name);
+  pthread_mutex_unlock(&lock);
+  return o;
+}
+
+static void a_glCompressedTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt,
+                                        GLsizei size, const void *data) {
+  owned *o = target == GL_TEXTURE_2D ? owned_bound(target) : NULL;
+  if (o && (fmt == BC3 || fmt == BC1_RGB || fmt == BC1_RGBA)) {
+    queue_write(o, target, level, x, y, w, h, fmt, size, data);
+    if (atomic_load(&pending_all)) drain(0);
+    return;
+  }
+  if (o) FNLOG(FNLOG_TEX, "astc: write of format 0x%x into atlas %u skipped", fmt, o->name);
+  else n_glCompressedTexSubImage2D(target, level, x, y, w, h, fmt, size, data);
+}
+
+static void a_glCompressedTexImage2D(GLenum target, GLint level, GLenum fmt, GLsizei w, GLsizei h, GLint border,
+                                     GLsizei size, const void *data) {
+  if (target == GL_TEXTURE_2D && (fmt == BC3 || fmt == BC1_RGB || fmt == BC1_RGBA)) {
+    if (take_level(target, level, fmt, w, h)) {  // ours: allocated as ASTC; its data written as a whole-level write
+      if (data) {
+        owned *o = owned_bound(target);
+        if (o) queue_write(o, target, level, 0, 0, w, h, fmt, size, data);
+      }
+      return;
+    }
+  }
+  if (is_bc(fmt) && target == GL_TEXTURE_2D) {
+    GLuint name = bound_tex(target);
+    pthread_mutex_lock(&lock);
+    bc_add(name);
+    pthread_mutex_unlock(&lock);
+  }
+  n_glCompressedTexImage2D(target, level, fmt, w, h, border, size, data);
+}
+
+static void a_glBindTexture(GLenum target, GLuint name) {
+  if (atomic_load(&pending_all)) {
+    drain(0);
+    pthread_mutex_lock(&lock);
+    owned *o = find(name);
+    int wait = o && o->pending > 0;
+    pthread_mutex_unlock(&lock);
+    if (wait) drain(name);  // the game is about to draw from it (or copy, or read): its writes first
+  }
+  n_glBindTexture(target, name);
+}
+
+static void a_glDeleteTextures(GLsizei n, const GLuint *names) {
+  if (nown || n_bc) {
+    drain(UINT32_MAX);  // rare (atlases live as long as the game): no write may land on a reused name
+    pthread_mutex_lock(&lock);
+    for (GLsizei i = 0; i < n; i++)
+      for (int k = 0; k < nown; k++)
+        if (own[k].name == names[i]) own[k--] = own[--nown];
+    for (GLsizei i = 0; i < n; i++)
+      for (int k = 0; k < n_bc; k++)
+        if (bc_names[k] == names[i]) bc_names[k--] = bc_names[--n_bc];
+    pthread_mutex_unlock(&lock);
+  }
+  n_glDeleteTextures(n, names);
+}
+
+// The game asks what its texture is: as the BC texture it created.
+static void a_glGetTexLevelParameteriv(GLenum target, GLint level, GLenum pname, GLint *v) {
+  owned *o = (pname == GL_TEXTURE_INTERNAL_FORMAT || pname == 0x86A0 || pname == GL_TEXTURE_COMPRESSED) && nown
+                 ? owned_bound(target) : NULL;
+  if (!o) {
+    n_glGetTexLevelParameteriv(target, level, pname, v);
+    return;
+  }
+  int w = o->w >> level, h = o->h >> level;
+  if (w < 1) w = 1;
+  if (h < 1) h = 1;
+  *v = pname == GL_TEXTURE_INTERNAL_FORMAT ? (GLint)o->bc : pname == GL_TEXTURE_COMPRESSED ? 1
+     : ((w + 3) / 4) * ((h + 3) / 4) * (o->bc == BC3 ? 16 : 8);
+}
+
+// Reading an atlas back (the game's atlas cache): its BC bytes no longer exist — zeros; the cache is off with ASTC.
+static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
+  owned *o = nown ? owned_bound(target) : NULL;
+  if (!o) {
+    n_glGetCompressedTexImage(target, level, img);
+    return;
+  }
+  static int told;
+  if (!told++) FNLOG(FNLOG_TEX, "astc: the game reads an ASTC atlas back (its atlas cache): zeros");
+  int w = o->w >> level, h = o->h >> level;
+  size_t n = (size_t)((w + 3) / 4) * ((h + 3) / 4) * (o->bc == BC3 ? 16 : 8);
+  GLint pack = 0;
+  r_glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+  if (!pack) memset(img, 0, n);
+}
+
+static void a_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint sy, GLint sz, GLuint d, GLenum dt,
+                                 GLint dl, GLint dx, GLint dy, GLint dz, GLsizei w, GLsizei h, GLsizei dd) {
+  if (nown || n_bc) {
+    pthread_mutex_lock(&lock);
+    int mine = (st != GL_RENDERBUFFER && find(s)) || (dt != GL_RENDERBUFFER && (find(d) || bc_has(d)));
+    pthread_mutex_unlock(&lock);
+    if (mine) {
+      static int told;
+      if (told++ < 5) {
+        char bt[1024];
+        tex_direct_backtrace(bt, sizeof bt);
+        FNLOG(FNLOG_TEX, "astc: a copy from / into an ASTC atlas or into a BC texture (%u level %d (%d,%d) -> %u level %d "
+              "(%d,%d), %dx%d) skipped; from%s", s, sl, sx, sy, d, dl, dx, dy, w, h, bt);
+      }
+      return;
+    }
+  }
+  n_glCopyImageSubData(s, st, sl, sx, sy, sz, d, dt, dl, dx, dy, dz, w, h, dd);
+}
+
+void tex_astc_report(void) {
+  if (!mode || !st_writes) return;
+  static unsigned long told;
+  static double last;
+  double t = now_s();
+  if (told == st_writes && !atomic_load(&pending_all)) return;
+  if (t - last < 5) return;
+  last = t;
+  told = st_writes;
+  FNLOG(FNLOG_TEX, "astc: %d atlases, %lu writes (%lu off the grid, %lu failed, %d pending), %.0f Mpx, encoding %.1f s "
+        "of CPU; BC %.1f MB -> ASTC %.1f MB", nown, st_writes, st_unaligned, st_failed, atomic_load(&pending_all),
+        st_pixels / 1e6, st_encode_s, st_bc_bytes / 1048576.0, st_astc_bytes / 1048576.0);
+}
+
+void *tex_astc_wrap(const char *name, void *next, void *(*drv)(const char *)) {
+  if (!mode || !next) return next;
+  if (!driver) {
+    driver = drv;
+    r_glGetIntegerv = drv("glGetIntegerv");
+    r_glBindTexture = drv("glBindTexture");
+    r_glCompressedTexSubImage2D = drv("glCompressedTexSubImage2D");
+    r_glCompressedTexImage2D = drv("glCompressedTexImage2D");
+    r_glBindBuffer = drv("glBindBuffer");
+    r_glMapBufferRange = drv("glMapBufferRange");
+    r_glUnmapBuffer = drv("glUnmapBuffer");
+    r_glGetError = drv("glGetError");
+  }
+#define W(fn) if (!strcmp(name, #fn)) { n_##fn = next; return (void *)a_##fn; }
+  W(glTexImage2D) W(glTexStorage2D) W(glCompressedTexImage2D) W(glCompressedTexSubImage2D) W(glBindTexture)
+  W(glDeleteTextures) W(glGetTexLevelParameteriv) W(glGetCompressedTexImage) W(glCopyImageSubData)
+#undef W
+  return next;
+}

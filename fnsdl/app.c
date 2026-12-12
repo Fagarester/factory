@@ -36,6 +36,7 @@ void app_init(void) {
   GET(game_redirect, "fn_game_redirect");
   GET(game_redirect_at, "fn_game_redirect_at");
   GET(game_poke, "fn_game_poke");
+  GET(game_patch, "fn_game_patch");
   GET(game_describe, "fn_game_describe");
 #undef GET
 }

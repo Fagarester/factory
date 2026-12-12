@@ -6,6 +6,7 @@
 // logs its first call (log category "gl" or "vk"), so missing pieces show up at run time.
 #include "fngl.h"
 #include "fngl_mem.h"
+#include "tex/astc.h"
 #include "fnsdl.h"
 #include "app.h"
 #include "fngl_tex.h"
@@ -1053,7 +1054,8 @@ static void *get_proc(const char *name) {
   void *p = get_proc_plain(name);
   const char *e = getenv("FN_GPU_PASSES");
   void *w = e && !strcmp(e, "1") ? pass_proc(name, p) : NULL;
-  return fngl_mem_wrap(name, w ? w : p, driver);
+  p = tex_astc_wrap(name, w ? w : p, driver);  // FN_ASTC: the atlases as ASTC 8x8 (tex/astc.c)
+  return fngl_mem_wrap(name, p, driver);
 }
 
 static void *get_proc_plain(const char *name) {

@@ -26,6 +26,7 @@ typedef struct {
   int (*game_redirect)(const char *name, void *to, void **orig);
   int (*game_redirect_at)(void *fn, void *to, void **orig);
   int (*game_poke)(void *at, void *value);
+  int (*game_patch)(void *at, uint32_t expect, uint32_t insn);  // one instruction, if it is `expect`
   int (*game_describe)(const void *pc, char *out, size_t n);  // "symbol+offset" of a game address
 } fnsdl_app;
 

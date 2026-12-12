@@ -19,6 +19,7 @@
 #include <unistd.h>
 
 #include "../common/fnlog.h"
+#include "tex/astc.h"
 #include "tex/direct.h"
 #include "tex/etc2.h"
 
@@ -577,6 +578,7 @@ static void a_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint 
 
 // ---------------------------------------------------------------- public
 void fngl_tex_init(int (*driver_has)(const char *), void *(*driver)(const char *)) {
+  tex_astc_init();  // FN_ASTC_ALIGN: the atlas packer's step, before any atlas
   drv = driver;
   r_glGetIntegerv = driver("glGetIntegerv");
   int s3tc = driver_has("GL_EXT_texture_compression_s3tc");

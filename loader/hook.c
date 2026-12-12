@@ -217,6 +217,19 @@ __attribute__((visibility("default"))) int fn_game_redirect(const char *name, vo
   return fn_game_redirect_at(fn, to, orig);
 }
 
+// Replaces one instruction of the game at `at` with `insn` if it is `expect` (else nothing). Returns 0 when replaced.
+__attribute__((visibility("default"))) int fn_game_patch(void *at, uint32_t expect, uint32_t insn) {
+  fn_image *img = &fn_img;
+  uint32_t *site = at;
+  if ((uint8_t *)at < img->base || (uint8_t *)at + 4 > img->base + img->span || ((uintptr_t)at & 3)) return -1;
+  if (*site != expect) return -2;
+  if (sealed) set_prot(site, 4, PROT_READ | PROT_WRITE | PROT_EXEC);
+  __atomic_store_n(site, insn, __ATOMIC_RELEASE);
+  __builtin___clear_cache((char *)site, (char *)(site + 1));
+  if (sealed) set_prot(site, 4, PROT_READ | PROT_EXEC);
+  return 0;
+}
+
 // Writes a pointer into the game's read-only data (a vtable slot).
 __attribute__((visibility("default"))) int fn_game_poke(void *at, void *value) {
   uintptr_t page = (uintptr_t)sysconf(_SC_PAGESIZE);

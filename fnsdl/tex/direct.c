@@ -24,6 +24,7 @@
 // texture stored as ETC2 is not done, fngl_tex.c a_glCopyImageSubData; nvk has no such copy) and the game uses
 // the CPU, as on Mali before.
 #include "direct.h"
+#include "astc.h"
 
 #include <dlfcn.h>
 #include <pthread.h>
@@ -397,7 +398,10 @@ static void write_status(void) {
 int tex_direct_enable(void) {
   if (state >= 0) return state;
   const char *e = getenv("FN_ETC2_DIRECT");  // 0: convert at upload as before (comparison, other game versions)
-  if (e && !strcmp(e, "0")) {
+  if (tex_astc_active()) {  // the atlases become ASTC from the game's BC blocks (tex/astc.c)
+    state = 0;
+    FNLOG(FNLOG_TEX, "etc2 direct: off (ASTC atlases)");
+  } else if (e && !strcmp(e, "0")) {
     state = 0;
     FNLOG(FNLOG_TEX, "etc2 direct: off (FN_ETC2_DIRECT=0)");
   } else {
