@@ -5,6 +5,7 @@
 // differ get an adapter here. Names with no GLES equivalent get a stub that
 // logs its first call (log category "gl" or "vk"), so missing pieces show up at run time.
 #include "fngl.h"
+#include "fngl_mem.h"
 #include "fnsdl.h"
 #include "app.h"
 #include "fngl_tex.h"
@@ -958,7 +959,12 @@ static void *bind_cache_proc(const char *name) {
   return NULL;
 }
 
-static void *get_proc(const char *name) {
+static void *get_proc_plain(const char *name);
+
+// The GPU memory count (FN_GL_MEM=1, fngl_mem.c) wraps what the game would get.
+static void *get_proc(const char *name) { return fngl_mem_wrap(name, get_proc_plain(name), driver); }
+
+static void *get_proc_plain(const char *name) {
   resolve_real();
   if ((trace || sync_maps) && !strcmp(name, "glMapBufferRange")) {
     r_glMapBufferRange = driver(name);

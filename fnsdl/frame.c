@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "fngl.h"
+#include "fngl_mem.h"
 #include <zlib.h>
 
 #include "fn_upscale.h"
@@ -443,7 +444,10 @@ bool SDLCALL fn_GL_SwapWindow(SDL_Window *win) {
   frame_no++;
   if (shot_due()) take_shot(win ? win : vk_win, vulkan);
   limit_fps();
-  if (!fnvk_active()) fngl_pass_frame_end();  // FN_GPU_PASSES (fngl.c)
+  if (!fnvk_active()) {  // FN_GPU_PASSES (fngl.c), FN_GL_MEM (fngl_mem.c)
+    fngl_pass_frame_end();
+    fngl_mem_frame();
+  }
   if (fngl_prof_enabled()) fngl_prof_swap_begin();
   bool r = true;
   if (vulkan) {

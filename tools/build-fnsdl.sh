@@ -15,7 +15,7 @@ mkdir -p "$ROOT/out" "$O"
 [ -f "$ROOT/fnsdl/fngl_stubs.h" ] || "$ROOT/tools/gen-fngl-stubs.sh"
 [ -f "$ROOT/work/glslang/libglslang.a" ] || "$ROOT/tools/build-glslang.sh"
 OBJS=
-for f in fnsdl.c frame.c background.c app.c ../common/fnlog.c fngl.c fngl_tex.c tex/etc2.c tex/direct.c fn_upscale.c \
+for f in fnsdl.c frame.c background.c app.c ../common/fnlog.c fngl.c fngl_mem.c fngl_tex.c tex/etc2.c tex/direct.c fn_upscale.c \
     fngl_prof.c fngl_prof.S vk/vk_core.c vk/vk_debug.c vk/vk_window.c nvk/nvk_main.c nvk/nvk_res.c nvk/nvk_draw.c \
     nvk/nvk_gl.c nvk/nvk_thunk.S ../third_party/volk/volk.c; do
   o="$O/$(echo "$f" | tr / _ | tr -d .).o"
