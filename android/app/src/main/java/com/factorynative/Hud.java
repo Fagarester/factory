@@ -40,8 +40,7 @@ final class Hud {
     private TextView[] items;
     // the multiplayer ping (loader/netping.c), off until switched on
     private boolean pingOn;
-    // "RAM в HUD": the game process's memory as Android counts it (total PSS: Java, native, graphics), sampled every
-    // 5 s on a thread of its own (Debug.getMemoryInfo reads /proc/self/smaps: slow for a big process)
+    // "RAM в HUD": the game process's memory (in RAM and swapped out: processKb), every 5 s on a thread of its own
     private volatile boolean ramOn;
     private volatile String ramText;
     private Thread ramThread;
@@ -371,6 +370,25 @@ final class Hud {
         return Tr.t("пинг ") + (lo == hi ? String.valueOf(hi) : lo + "–" + hi) + Tr.t(" мс");
     }
 
+    /**
+     * The game process's memory in KB: in RAM plus swapped out (VmRSS + VmSwap of /proc/self/status: kernel counters,
+     * no walk). Debug.getMemoryInfo read /proc/self/smaps (92k lines on a megabase) every 5 s, walking the page tables
+     * of gigabytes under the process's memory lock while the game and the GPU driver waited for it (Mali phone,
+     * 2026-12-12). The GPU driver's memory (textures) is not in this count.
+     */
+    static long processKb() {
+        long rss = 0, swap = 0;
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/proc/self/status"))) {
+            for (String l; (l = r.readLine()) != null; ) {
+                if (l.startsWith("VmRSS:")) rss = Long.parseLong(l.replaceAll("[^0-9]", ""));
+                else if (l.startsWith("VmSwap:")) swap = Long.parseLong(l.replaceAll("[^0-9]", ""));
+            }
+        } catch (java.io.IOException | NumberFormatException e) {
+            return 0;
+        }
+        return rss + swap;
+    }
+
     private void startRamSampler() {
         if (ramThread != null) return;
         ramThread = new Thread(() -> {
@@ -380,9 +398,8 @@ final class Hud {
                         Thread.sleep(1000);
                         continue;
                     }
-                    android.os.Debug.MemoryInfo mi = new android.os.Debug.MemoryInfo();
-                    android.os.Debug.getMemoryInfo(mi);
-                    ramText = "RAM " + String.format(Locale.ROOT, "%.1f", mi.getTotalPss() / 1048576.0) + Tr.t(" ГБ");
+                    long kb = processKb();
+                    if (kb > 0) ramText = "RAM " + String.format(Locale.ROOT, "%.1f", kb / 1048576.0) + Tr.t(" ГБ");
                     Thread.sleep(5000);
                 } catch (InterruptedException e) {
                     return;
