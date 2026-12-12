@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Copyright © 2021 Billy Laws
 
+#include <mutex>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -126,7 +127,9 @@ static void *align_ptr(void *ptr) {
 }
 
 /* Private */
-__attribute__((constructor)) static void resolve_linker_symbols() {
+// FNative: not a load-time constructor any more (it walked dlopen's code in every process that loaded libfnsdl, OpenGL
+// ES players too); linkernsbypass_init() runs it once, before a custom driver is loaded.
+static void resolve_linker_symbols() {
     using loader_dlopen_t = void *(*)(const char *, int, const void *);
 
     if (android_get_device_api_level() < 28)
@@ -189,4 +192,9 @@ __attribute__((constructor)) static void resolve_linker_symbols() {
 
     // Lib is now safe to use
     lib_loaded = true;
+}
+
+void linkernsbypass_init() {
+    static std::once_flag once;
+    std::call_once(once, resolve_linker_symbols);
 }

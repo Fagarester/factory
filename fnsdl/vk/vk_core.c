@@ -438,6 +438,7 @@ int vk_core_init(void) {
 // libadrenotools' hook libraries are). A custom driver that does not load: the system's (logged).
 #include <dlfcn.h>
 #include "adrenotools/driver.h"
+#include "android_linker_ns.h"
 
 const char *vk_driver_in_use = "system";
 char vk_fail_reason[200];  // why Vulkan did not start (vk-status.txt for the app)
@@ -449,6 +450,7 @@ static int loader_init(void) {
   const char *dir = getenv("FN_VK_DRIVER_DIR"), *name = getenv("FN_VK_DRIVER_NAME"), *hooks = getenv("FN_VK_HOOKS");
   void *lib = NULL;
   if (dir && name && hooks && *dir && *name && *hooks) {
+    linkernsbypass_init();  // the linker's internals, only now (third_party: no longer at load)
     lib = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, NULL, hooks, dir, name, NULL, NULL);
     fnvk_log("custom Vulkan driver %s%s: %s", dir, name, lib ? "loaded" : "failed, the system's instead");
     if (lib) vk_driver_in_use = name;

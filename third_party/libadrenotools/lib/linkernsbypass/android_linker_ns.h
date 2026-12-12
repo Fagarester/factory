@@ -24,6 +24,11 @@ enum {
  * @note IMPORTANT: This should be called before any calls to the rest of the library are made
  * @return true if loading succeeded
  */
+/**
+ * @brief Finds the linker's internals (FNative: once, on the first call; before any other function here)
+ */
+void linkernsbypass_init();
+
 bool linkernsbypass_load_status();
 
 // https://cs.android.com/android/platform/superproject/+/0a492a4685377d41fef2b12e9af4ebfa6feef9c2:art/libnativeloader/include/nativeloader/dlext_namespaces.h;l=86;bpv=1;bpt=1
