@@ -46,3 +46,8 @@
 - 2026-12-08, релизы и окно обновления: приложение (Updates.java, с 0.371) берёт короткий список из раздела
   «### Коротко» описания последнего релиза (иначе — жирные заголовки ниже первого «###»). В описание каждого релиза
   включать «### Коротко»: 5–10 строк «- …» по-русски, только нововведения и исправления.
+- 2026-12-12, стенд proot (tools/run-offscreen.sh) падал: libfnsdl с -landroid тянул libandroid, а экспортированный
+  символ linkernsbypass из libadrenotools перехватывал загрузку — сначала нет eglQueryDevicesEXT, затем SIGSEGV в
+  android_get_exported_namespace. Исправление: без -landroid, `-Wl,--exclude-libs,ALL`, linkernsbypass_init() лениво
+  (std::call_once) перед adrenotools_open_libvulkan. Найдено бисекцией по старым библиотекам APK и gdb (87cb79c).
+  Путь своего драйвера Turnip после этой правки проверять на 8 Элит.
