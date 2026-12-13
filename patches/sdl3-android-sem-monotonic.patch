@@ -1,0 +1,27 @@
+diff --git a/src/thread/pthread/SDL_syssem.c b/src/thread/pthread/SDL_syssem.c
+index eb697c2..9b28f56 100644
+--- a/src/thread/pthread/SDL_syssem.c
++++ b/src/thread/pthread/SDL_syssem.c
+@@ -33,7 +33,12 @@
+ #include "../generic/SDL_syssem.c"
+ #else
+ 
+-#if defined(HAVE_CLOCK_GETTIME) && (defined(HAVE_SEM_CLOCKWAIT) || defined(HAVE_SEM_CLOCKWAIT_NP))
++// Android 9 and 10 have no sem_clockwait (API 30), but bionic has the same monotonic wait under another name
++#if defined(SDL_PLATFORM_ANDROID) && !defined(HAVE_SEM_CLOCKWAIT) && defined(HAVE_SEM_TIMEDWAIT) && __ANDROID_API__ >= 28
++#define SEM_TIMEDWAIT_MONOTONIC_NP
++#endif
++
++#if defined(HAVE_CLOCK_GETTIME) && (defined(HAVE_SEM_CLOCKWAIT) || defined(HAVE_SEM_CLOCKWAIT_NP) || defined(SEM_TIMEDWAIT_MONOTONIC_NP))
+ #define SEM_CLOCK CLOCK_MONOTONIC
+ #else
+ #define SEM_CLOCK CLOCK_REALTIME
+@@ -120,6 +125,8 @@ bool SDL_WaitSemaphoreTimeoutNS(SDL_Semaphore *sem, Sint64 timeoutNS)
+         rc = sem_clockwait(&sem->sem, SEM_CLOCK, &ts_timeout);
+ #elif defined(HAVE_SEM_CLOCKWAIT_NP)
+         rc = sem_clockwait_np(&sem->sem, SEM_CLOCK, TIMER_ABSTIME, &ts_timeout, NULL);
++#elif defined(SEM_TIMEDWAIT_MONOTONIC_NP) && defined(HAVE_CLOCK_GETTIME)
++        rc = sem_timedwait_monotonic_np(&sem->sem, &ts_timeout);
+ #else
+         rc = sem_timedwait(&sem->sem, &ts_timeout);
+ #endif

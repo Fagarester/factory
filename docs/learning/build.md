@@ -51,3 +51,8 @@
   android_get_exported_namespace. Исправление: без -landroid, `-Wl,--exclude-libs,ALL`, linkernsbypass_init() лениво
   (std::call_once) перед adrenotools_open_libvulkan. Найдено бисекцией по старым библиотекам APK и gdb (87cb79c).
   Путь своего драйвера Turnip после этой правки проверять на 8 Элит.
+- 2026-12-13, Android 10 (Pocophone F1, SD 845): «dlopen failed: cannot locate symbol sem_clockwait … libSDL3.so».
+  work/sdl3-build был настроен с ANDROID_PLATFORM=android-30 при minSdk 29. SDL3 собирать с android-29 в чистой папке
+  (смена уровня в старом кэше не перепроверяет HAVE_*), патч patches/sdl3-android-sem-monotonic.patch сохраняет
+  монотонное ожидание. Проверка APK: в .so нет версий символов @LIBC_R и новее (llvm-readelf --dyn-syms). Запуск на
+  Android 10 ещё не подтверждён.
