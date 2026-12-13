@@ -980,3 +980,74 @@ OpenGL ES	OpenGL ES
 Кнопка мыши	Tlačítko myši
 Макрос	Makro
 Свой код	Vlastní kód
+\n   ⚠ игра ещё не принимает игроков: создай мультиплеерную игру	\n   ⚠ hra zatím nepřijímá hráče: vytvoř hru pro více hráčů
+ · игроков: 	 · hráčů: 
+ · отброшено чужих пакетов: 	 · zahozeno cizích paketů: 
+%.0f КБ	%.0f KB
+%.1f МБ	%.1f MB
+), восстанавливаю…	), obnovuji…
+, повторов отброшено 	, zahozeno opakování 
+, тишина 	, ticho 
+NAT «конусный»: пробивка вероятна. 	NAT «kuželový»: proražení je pravděpodobné. 
+NAT нет: телефон виден из интернета напрямую. 	Bez NAT: telefon je z internetu viditelný přímo. 
+NAT симметричный (порт меняется для каждого адресата): пробивка вряд ли — нужен IPv6 или UPnP у одной из сторон. 	Symetrický NAT (port se mění pro každého adresáta): proražení nepravděpodobné — je třeba IPv6 nebo UPnP na jedné straně. 
+STUN не ответил (UDP в интернет закрыт или серверы недоступны). 	STUN neodpověděl (UDP do internetu zavřené nebo servery nedostupné). 
+STUN: ответил 1 сервер, тип NAT неизвестен. 	STUN: odpověděl 1 server, typ NAT neznámý. 
+UPnP: порт на роутере проброшен	UPnP: port na routeru přesměrován
+UPnP: роутер отказал в пробросе. 	UPnP: router přesměrování odmítl. 
+Сеть: 	Síť: 
+жду игроков; в игре создай мультиплеерную игру	čekám na hráče; ve hře vytvoř hru pro více hráčů
+игрок	hráč
+код не от этого приглашения или изменён	kód není z této pozvánky nebo byl změněn
+код от другого приглашения	kód je z jiné pozvánky
+напрямую хост не отвечает: покажи хосту ответный QR (или жди)	hostitel neodpovídá přímo: ukaž hostiteli svůj QR odpovědi (nebo čekej)
+не удалось соединиться за 	nepodařilo se připojit za 
+нет ни одного адреса: включи Wi-Fi или мобильный интернет	žádná adresa: zapni Wi-Fi nebo mobilní data
+нет связи, жду возвращения	bez spojení, čekám na návrat
+ошибка: 	chyba: 
+порт для игры гостя занят (другая сеть FNative ещё работает?)	herní port hosta je obsazený (běží ještě jiná síť FNative?)
+приглашение устарело: попроси у хоста новое	pozvánka vypršela: požádej hostitele o novou
+связь прервалась (	spojení se přerušilo (
+связь с хостом потеряна: не нашёл его за 	spojení s hostitelem ztraceno: nenalezen za 
+сеть остановлена	síť zastavena
+сеть телефона сменилась	síť telefonu se změnila
+собираю адреса этого телефона…	sbírám adresy tohoto telefonu…
+соединяюсь с хостом…	připojuji se k hostiteli…
+соединён; в игре: Мультиплеер → Локальные игры	připojeno; ve hře: Hra více hráčů → Místní hry
+туннель не отвечает	tunel neodpovídá
+у хоста нет свободных мест	hostitel nemá volná místa
+хост	hostitel
+хост видит тебя и должен подтвердить вход	hostitel tě vidí a musí schválit vstup
+хост закрыл сеть или отключил тебя	hostitel zavřel síť nebo tě odpojil
+хост молчит 	hostitel mlčí 
+хост отказал во входе	hostitel odmítl vstup
+это не ответный код FNative	toto není kód odpovědi FNative
+● %s — %s\n   пинг %s, потери %d%%, ↓%.1f ↑%.1f КБ/с, всего ↓%s ↑%s, %d мин%s%s%s	● %s — %s\n   ping %s, ztráty %d%%, ↓%.1f ↑%.1f KB/s, celkem ↓%s ↑%s, %d min%s%s%s
+запуск	spouštění
+соединение	připojování
+подключено	připojeno
+ошибка	chyba
+остановлена	zastavena
+локальная сеть	místní síť
+роутер (UPnP)	router (UPnP)
+пробивка NAT	prorážení NAT
+адрес отправителя	adresa odesílatele
+интернет (IPv4)	internet (IPv4)
+ — но сам роутер за CGNAT провайдера, снаружи не достать	 — ale sám router je za CGNAT poskytovatele, zvenku nedostupný
+ЛКМ	LTM
+СКМ	STM
+Кол.↑	Kol↑
+Кол.↓	Kol↓
+Мышь↑	Myš↑
+Мышь↓	Myš↓
+Мышь←	Myš←
+Мышь→	Myš→
+Слот 	Políčko 
+Левый стик	Levá páčka
+Правый стик	Pravá páčka
+Кол↑	Kol↑
+Кол↓	Kol↓
+М↑	M↑
+М↓	M↓
+М←	M←
+М→	M→

@@ -13,6 +13,7 @@ S="$ROOT/android/app/src/main/java/com/factorynative"
 cp "$S/PadProfile.java" "$S/PadBinding.java" "$S/PadFormat.java" "$S/FactorioPad.java" "$ROOT/tests/pads/PadTest.java" "$T/src/com/factorynative/"
 # Dirs only gives the folder (not used here)
 printf 'package com.factorynative;\nfinal class Dirs { static java.io.File work(String n) { return new java.io.File(n); } }\n' > "$T/src/com/factorynative/Dirs.java"
+printf 'package com.factorynative;\nfinal class Tr { static String t(String s) { return s; } }\n' > "$T/src/com/factorynative/Tr.java"
 "$J/javac" -nowarn -encoding UTF-8 -cp "$JSON:$SDK" -d "$T/cls" "$T"/src/com/factorynative/*.java
 # org.json before android.jar: the SDK's org.json is stubs
 exec "$J/java" -cp "$T/cls:$JSON:$SDK" com.factorynative.PadTest "$ROOT/android/app/src/main/assets/pads/profiles" "$ROOT/tests/pads/data"

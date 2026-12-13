@@ -178,6 +178,11 @@ final class KeyPicker {
 
     /** A key's name on the keyboard: short (the block says what it is: the number pad's "7", the mouse's "М↑"). */
     private static String shortLabel(String b) {
+        String l = shortSource(b);
+        return l.matches(".*[А-Яа-яЁё].*") ? Tr.t(l) : l;
+    }
+
+    private static String shortSource(String b) {
         if (b.startsWith("KEY_KP_")) {
             switch (b) {
                 case "KEY_KP_ADD": return "+";

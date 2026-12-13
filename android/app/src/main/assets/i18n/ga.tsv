@@ -980,3 +980,74 @@ OpenGL ES	OpenGL ES
 Кнопка мыши	Cnaipe luiche
 Макрос	Macra
 Свой код	Cód féin
+\n   ⚠ игра ещё не принимает игроков: создай мультиплеерную игру	\n   ⚠ níl an cluiche ag glacadh le himreoirí fós: cruthaigh cluiche ilimreoirí
+ · игроков: 	 · imreoirí: 
+ · отброшено чужих пакетов: 	 · pacáistí eachtracha caite uait: 
+%.0f КБ	%.0f KB
+%.1f МБ	%.1f MB
+), восстанавливаю…	), á athbhunú…
+, повторов отброшено 	, athsheinm caite uait 
+, тишина 	, ciúnas 
+NAT «конусный»: пробивка вероятна. 	NAT «cón»: is dócha go bpollfar. 
+NAT нет: телефон виден из интернета напрямую. 	Gan NAT: tá an fón inrochtana ón idirlíon go díreach. 
+NAT симметричный (порт меняется для каждого адресата): пробивка вряд ли — нужен IPv6 или UPnP у одной из сторон. 	NAT siméadrach (athraíonn an port do gach ceann scríbe): ní dócha go bpollfar — teastaíonn IPv6 nó UPnP ar thaobh amháin. 
+STUN не ответил (UDP в интернет закрыт или серверы недоступны). 	Níor fhreagair STUN (UDP chuig an idirlíon dúnta nó freastalaithe as raon). 
+STUN: ответил 1 сервер, тип NAT неизвестен. 	STUN: d’fhreagair 1 freastalaí, cineál NAT anaithnid. 
+UPnP: порт на роутере проброшен	UPnP: atreoraíodh an port ar an ródaire
+UPnP: роутер отказал в пробросе. 	UPnP: dhiúltaigh an ródaire don atreorú. 
+Сеть: 	Líonra: 
+жду игроков; в игре создай мультиплеерную игру	ag fanacht le himreoirí; cruthaigh cluiche ilimreoirí sa chluiche
+игрок	imreoir
+код не от этого приглашения или изменён	ní ón gcuireadh seo an cód nó athraíodh é
+код от другого приглашения	ó chuireadh eile an cód
+напрямую хост не отвечает: покажи хосту ответный QR (или жди)	ní fhreagraíonn an t-óstach go díreach: taispeáin do QR freagra don óstach (nó fan)
+не удалось соединиться за 	níorbh fhéidir ceangal laistigh de 
+нет ни одного адреса: включи Wi-Fi или мобильный интернет	gan seoladh ar bith: cuir Wi-Fi nó sonraí soghluaiste ar siúl
+нет связи, жду возвращения	gan cheangal, ag fanacht leis an bhfilleadh
+ошибка: 	earráid: 
+порт для игры гостя занят (другая сеть FNative ещё работает?)	tá port cluiche an aoi tógtha (an bhfuil líonra FNative eile fós ag rith?)
+приглашение устарело: попроси у хоста новое	tá an cuireadh as dáta: iarr ceann nua ar an óstach
+связь прервалась (	bhris an ceangal (
+связь с хостом потеряна: не нашёл его за 	cailleadh an ceangal leis an óstach: níor aimsíodh é laistigh de 
+сеть остановлена	stopadh an líonra
+сеть телефона сменилась	d’athraigh líonra an fhóin
+собираю адреса этого телефона…	seoltaí an fhóin seo á mbailiú…
+соединяюсь с хостом…	ag ceangal leis an óstach…
+соединён; в игре: Мультиплеер → Локальные игры	ceangailte; sa chluiche: Ilimreoirí → Cluichí áitiúla
+туннель не отвечает	ní fhreagraíonn an tollán
+у хоста нет свободных мест	níl áit saor ag an óstach
+хост	óstach
+хост видит тебя и должен подтвердить вход	feiceann an t-óstach thú agus caithfidh sé an teacht isteach a cheadú
+хост закрыл сеть или отключил тебя	dhún an t-óstach an líonra nó dhícheangail sé thú
+хост молчит 	tá an t-óstach ina thost 
+хост отказал во входе	dhiúltaigh an t-óstach don teacht isteach
+это не ответный код FNative	ní cód freagra FNative é seo
+● %s — %s\n   пинг %s, потери %d%%, ↓%.1f ↑%.1f КБ/с, всего ↓%s ↑%s, %d мин%s%s%s	● %s — %s\n   ping %s, caillteanas %d%%, ↓%.1f ↑%.1f KB/s, iomlán ↓%s ↑%s, %d nóim%s%s%s
+запуск	ag tosú
+соединение	ag ceangal
+подключено	ceangailte
+ошибка	earráid
+остановлена	stoptha
+локальная сеть	líonra áitiúil
+роутер (UPnP)	ródaire (UPnP)
+пробивка NAT	pollta NAT
+адрес отправителя	seoladh an tseoltóra
+интернет (IPv4)	idirlíon (IPv4)
+ — но сам роутер за CGNAT провайдера, снаружи не достать	 — ach tá an ródaire féin taobh thiar de CGNAT an tsoláthraí, as raon ón taobh amuigh
+ЛКМ	CCL
+СКМ	CLL
+Кол.↑	Roth↑
+Кол.↓	Roth↓
+Мышь↑	Luch↑
+Мышь↓	Luch↓
+Мышь←	Luch←
+Мышь→	Luch→
+Слот 	Sliotán 
+Левый стик	Maide clé
+Правый стик	Maide deas
+Кол↑	Roth↑
+Кол↓	Roth↓
+М↑	L↑
+М↓	L↓
+М←	L←
+М→	L→

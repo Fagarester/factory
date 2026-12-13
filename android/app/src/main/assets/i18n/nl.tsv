@@ -980,3 +980,74 @@ OpenGL ES	OpenGL ES
 Кнопка мыши	Muisknop
 Макрос	Macro
 Свой код	Eigen code
+\n   ⚠ игра ещё не принимает игроков: создай мультиплеерную игру	\n   ⚠ het spel accepteert nog geen spelers: maak een multiplayerspel
+ · игроков: 	 · spelers: 
+ · отброшено чужих пакетов: 	 · vreemde pakketten genegeerd: 
+%.0f КБ	%.0f KB
+%.1f МБ	%.1f MB
+), восстанавливаю…	), herstellen…
+, повторов отброшено 	, herhalingen genegeerd 
+, тишина 	, stilte 
+NAT «конусный»: пробивка вероятна. 	NAT «cone»: doorbraak waarschijnlijk. 
+NAT нет: телефон виден из интернета напрямую. 	Geen NAT: de telefoon is rechtstreeks bereikbaar vanaf internet. 
+NAT симметричный (порт меняется для каждого адресата): пробивка вряд ли — нужен IPv6 или UPnP у одной из сторон. 	Symmetrische NAT (de poort verandert per bestemming): doorbraak onwaarschijnlijk — IPv6 of UPnP aan één kant is nodig. 
+STUN не ответил (UDP в интернет закрыт или серверы недоступны). 	STUN gaf geen antwoord (UDP naar internet geblokkeerd of servers onbereikbaar). 
+STUN: ответил 1 сервер, тип NAT неизвестен. 	STUN: 1 server antwoordde, NAT-type onbekend. 
+UPnP: порт на роутере проброшен	UPnP: poort doorgestuurd op de router
+UPnP: роутер отказал в пробросе. 	UPnP: de router weigerde het doorsturen. 
+Сеть: 	Netwerk: 
+жду игроков; в игре создай мультиплеерную игру	wacht op spelers; maak in het spel een multiplayerspel
+игрок	speler
+код не от этого приглашения или изменён	de code is niet van deze uitnodiging of is gewijzigd
+код от другого приглашения	de code is van een andere uitnodiging
+напрямую хост не отвечает: покажи хосту ответный QR (или жди)	de host antwoordt niet rechtstreeks: toon de host je antwoord-QR (of wacht)
+не удалось соединиться за 	geen verbinding binnen 
+нет ни одного адреса: включи Wi-Fi или мобильный интернет	geen enkel adres: zet wifi of mobiele data aan
+нет связи, жду возвращения	geen verbinding, wacht op de terugkeer
+ошибка: 	fout: 
+порт для игры гостя занят (другая сеть FNative ещё работает?)	de spelpoort van de gast is bezet (draait er nog een ander FNative-netwerk?)
+приглашение устарело: попроси у хоста новое	de uitnodiging is verouderd: vraag de host om een nieuwe
+связь прервалась (	de verbinding is verbroken (
+связь с хостом потеряна: не нашёл его за 	verbinding met de host verloren: niet gevonden binnen 
+сеть остановлена	netwerk gestopt
+сеть телефона сменилась	het netwerk van de telefoon is veranderd
+собираю адреса этого телефона…	adressen van deze telefoon verzamelen…
+соединяюсь с хостом…	verbinden met de host…
+соединён; в игре: Мультиплеер → Локальные игры	verbonden; in het spel: Multiplayer → Lokale spellen
+туннель не отвечает	de tunnel antwoordt niet
+у хоста нет свободных мест	de host heeft geen vrije plaatsen
+хост	host
+хост видит тебя и должен подтвердить вход	de host ziet je en moet de toegang goedkeuren
+хост закрыл сеть или отключил тебя	de host heeft het netwerk gesloten of je verbinding verbroken
+хост молчит 	de host zwijgt 
+хост отказал во входе	de host weigerde de toegang
+это не ответный код FNative	dit is geen FNative-antwoordcode
+● %s — %s\n   пинг %s, потери %d%%, ↓%.1f ↑%.1f КБ/с, всего ↓%s ↑%s, %d мин%s%s%s	● %s — %s\n   ping %s, verlies %d%%, ↓%.1f ↑%.1f KB/s, totaal ↓%s ↑%s, %d min%s%s%s
+запуск	starten
+соединение	verbinden
+подключено	verbonden
+ошибка	fout
+остановлена	gestopt
+локальная сеть	lokaal netwerk
+роутер (UPnP)	router (UPnP)
+пробивка NAT	NAT-doorbraak
+адрес отправителя	afzenderadres
+интернет (IPv4)	internet (IPv4)
+ — но сам роутер за CGNAT провайдера, снаружи не достать	 — maar de router zelf zit achter de CGNAT van de provider, van buitenaf onbereikbaar
+ЛКМ	LMK
+СКМ	MMK
+Кол.↑	Wiel↑
+Кол.↓	Wiel↓
+Мышь↑	Muis↑
+Мышь↓	Muis↓
+Мышь←	Muis←
+Мышь→	Muis→
+Слот 	Vak 
+Левый стик	Linkerstick
+Правый стик	Rechterstick
+Кол↑	Wiel↑
+Кол↓	Wiel↓
+М↑	M↑
+М↓	M↓
+М←	M←
+М→	M→

@@ -185,6 +185,11 @@ final class PadBinding {
 
     /** The short text of a binding on a button (as Factory showed it). */
     static String label(String b) {
+        String l = labelSource(b);
+        return l.matches(".*[А-Яа-яЁё].*") ? Tr.t(l) : l;  // the mouse's and sticks' names in the phone's language
+    }
+
+    private static String labelSource(String b) {
         if (b == null || b.equals(NONE)) return "";
         switch (b) {
             case "KEY_SHIFT_L": case "KEY_SHIFT": return "Shift";
@@ -237,7 +242,7 @@ final class PadBinding {
             String s = b.substring(4);
             return s.length() <= 3 ? s : s.charAt(0) + s.substring(1).toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
         }
-        if (quickBarSlot(b) >= 0) return "Слот " + (quickBarSlot(b) + 1);
+        if (quickBarSlot(b) >= 0) return Tr.t("Слот ") + (quickBarSlot(b) + 1);
         if (isShortcut(b)) return shortcutName(b);
         if (isSide(b)) return sideName(b);
         if (b.startsWith("GAMEPAD_")) {

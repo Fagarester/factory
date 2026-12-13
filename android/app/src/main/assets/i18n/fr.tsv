@@ -980,3 +980,74 @@ OpenGL ES	OpenGL ES
 Кнопка мыши	Bouton de souris
 Макрос	Macro
 Свой код	Code personnel
+\n   ⚠ игра ещё не принимает игроков: создай мультиплеерную игру	\n   ⚠ le jeu n’accepte pas encore de joueurs : crée une partie multijoueur
+ · игроков: 	 · joueurs : 
+ · отброшено чужих пакетов: 	 · paquets étrangers rejetés : 
+%.0f КБ	%.0f Ko
+%.1f МБ	%.1f Mo
+), восстанавливаю…	), rétablissement…
+, повторов отброшено 	, répétitions rejetées 
+, тишина 	, silence 
+NAT «конусный»: пробивка вероятна. 	NAT « conique » : traversée probable. 
+NAT нет: телефон виден из интернета напрямую. 	Pas de NAT : le téléphone est joignable directement depuis Internet. 
+NAT симметричный (порт меняется для каждого адресата): пробивка вряд ли — нужен IPv6 или UPnP у одной из сторон. 	NAT symétrique (le port change pour chaque destinataire) : traversée peu probable — IPv6 ou UPnP d’un côté est nécessaire. 
+STUN не ответил (UDP в интернет закрыт или серверы недоступны). 	STUN n’a pas répondu (UDP vers Internet fermé ou serveurs injoignables). 
+STUN: ответил 1 сервер, тип NAT неизвестен. 	STUN : 1 serveur a répondu, type de NAT inconnu. 
+UPnP: порт на роутере проброшен	UPnP : port redirigé sur le routeur
+UPnP: роутер отказал в пробросе. 	UPnP : le routeur a refusé la redirection. 
+Сеть: 	Réseau : 
+жду игроков; в игре создай мультиплеерную игру	j’attends des joueurs ; crée une partie multijoueur dans le jeu
+игрок	joueur
+код не от этого приглашения или изменён	le code ne vient pas de cette invitation ou a été modifié
+код от другого приглашения	le code vient d’une autre invitation
+напрямую хост не отвечает: покажи хосту ответный QR (или жди)	l’hôte ne répond pas directement : montre-lui ton QR de réponse (ou attends)
+не удалось соединиться за 	connexion impossible en 
+нет ни одного адреса: включи Wi-Fi или мобильный интернет	aucune adresse : active le Wi-Fi ou les données mobiles
+нет связи, жду возвращения	pas de connexion, j’attends le retour
+ошибка: 	erreur : 
+порт для игры гостя занят (другая сеть FNative ещё работает?)	le port de jeu de l’invité est pris (un autre réseau FNative tourne encore ?)
+приглашение устарело: попроси у хоста новое	l’invitation est périmée : demande-en une nouvelle à l’hôte
+связь прервалась (	la connexion a été coupée (
+связь с хостом потеряна: не нашёл его за 	connexion à l’hôte perdue : introuvable en 
+сеть остановлена	réseau arrêté
+сеть телефона сменилась	le réseau du téléphone a changé
+собираю адреса этого телефона…	je collecte les adresses de ce téléphone…
+соединяюсь с хостом…	connexion à l’hôte…
+соединён; в игре: Мультиплеер → Локальные игры	connecté ; dans le jeu : Multijoueur → Parties locales
+туннель не отвечает	le tunnel ne répond pas
+у хоста нет свободных мест	l’hôte n’a plus de place
+хост	hôte
+хост видит тебя и должен подтвердить вход	l’hôte te voit et doit valider l’entrée
+хост закрыл сеть или отключил тебя	l’hôte a fermé le réseau ou t’a déconnecté
+хост молчит 	l’hôte est silencieux 
+хост отказал во входе	l’hôte a refusé l’entrée
+это не ответный код FNative	ce n’est pas un code de réponse FNative
+● %s — %s\n   пинг %s, потери %d%%, ↓%.1f ↑%.1f КБ/с, всего ↓%s ↑%s, %d мин%s%s%s	● %s — %s\n   ping %s, pertes %d%%, ↓%.1f ↑%.1f Ko/s, total ↓%s ↑%s, %d min%s%s%s
+запуск	démarrage
+соединение	connexion
+подключено	connecté
+ошибка	erreur
+остановлена	arrêté
+локальная сеть	réseau local
+роутер (UPnP)	routeur (UPnP)
+пробивка NAT	traversée NAT
+адрес отправителя	adresse de l’expéditeur
+интернет (IPv4)	Internet (IPv4)
+ — но сам роутер за CGNAT провайдера, снаружи не достать	 — mais le routeur lui-même est derrière le CGNAT du fournisseur, injoignable de l’extérieur
+ЛКМ	Clic G
+СКМ	Clic M
+Кол.↑	Mol↑
+Кол.↓	Mol↓
+Мышь↑	Souris↑
+Мышь↓	Souris↓
+Мышь←	Souris←
+Мышь→	Souris→
+Слот 	Emplacement 
+Левый стик	Stick gauche
+Правый стик	Stick droit
+Кол↑	Mol↑
+Кол↓	Mol↓
+М↑	S↑
+М↓	S↓
+М←	S←
+М→	S→

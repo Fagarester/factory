@@ -818,7 +818,7 @@ final class NetPage implements NetTunnel.Listener {
             boolean connected = on && t.state == NetTunnel.CONNECTED;
             connectedInfo.setVisibility(connected ? View.VISIBLE : View.GONE);
             if (connected) connectedInfo.setText(Tr.t("Готово! В игре: Мультиплеер → Локальные игры — хост там в списке."));
-            boolean showAnswer = on && t.state == NetTunnel.CONNECTING && t.answerText != null && t.status.contains("ответный");
+            boolean showAnswer = on && t.state == NetTunnel.CONNECTING && t.answerText != null && t.answerHint;
             answerBox.setVisibility(showAnswer ? View.VISIBLE : View.GONE);
             if (showAnswer && !t.answerText.equals(shownAnswer)) {
                 shownAnswer = t.answerText;
@@ -837,9 +837,9 @@ final class NetPage implements NetTunnel.Listener {
             String state = t.state == NetTunnel.GATHERING ? "запуск" : t.state == NetTunnel.HOSTING ? "хост"
                     : t.state == NetTunnel.CONNECTING ? "соединение" : t.state == NetTunnel.CONNECTED ? "подключено"
                     : t.state == NetTunnel.FAILED ? "ошибка" : "остановлена";
-            st = "Сеть: " + state + " — " + t.status;
-            if (t.host) st += " · игроков: " + t.stats.size();
-            if (t.foreign > 0) st += " · отброшено чужих пакетов: " + t.foreign;
+            st = Tr.t("Сеть: ") + Tr.t(state) + " — " + t.status;
+            if (t.host) st += Tr.t(" · игроков: ") + t.stats.size();
+            if (t.foreign > 0) st += Tr.t(" · отброшено чужих пакетов: ") + t.foreign;
         }
         status.setText(st);
     }
@@ -882,10 +882,10 @@ final class NetPage implements NetTunnel.Listener {
                 tv.setText("● " + s.name + " — " + Tr.t("ждёт подтверждения"));
                 continue;
             }
-            tv.setText(String.format(Locale.ROOT, "● %s — %s\n   пинг %s, потери %d%%, ↓%.1f ↑%.1f КБ/с, всего ↓%s ↑%s, %d мин%s%s%s",
-                    s.name, s.path, s.rttMs >= 0 ? s.rttMs + " мс" : "—", s.lossPct, s.kbIn, s.kbOut, size(s.bytesIn), size(s.bytesOut),
-                    s.minutes, s.idleS >= 3 ? ", тишина " + s.idleS + " с" : "", s.replays > 0 ? ", повторов отброшено " + s.replays : "",
-                    s.gameDown ? (t.host ? "\n   ⚠ игра ещё не принимает игроков: создай мультиплеерную игру" : "") : ""));
+            tv.setText(String.format(Locale.ROOT, Tr.t("● %s — %s\n   пинг %s, потери %d%%, ↓%.1f ↑%.1f КБ/с, всего ↓%s ↑%s, %d мин%s%s%s"),
+                    s.name, s.path, s.rttMs >= 0 ? s.rttMs + Tr.t(" мс") : "—", s.lossPct, s.kbIn, s.kbOut, size(s.bytesIn), size(s.bytesOut),
+                    s.minutes, s.idleS >= 3 ? Tr.t(", тишина ") + s.idleS + Tr.t(" с") : "", s.replays > 0 ? Tr.t(", повторов отброшено ") + s.replays : "",
+                    s.gameDown ? (t.host ? Tr.t("\n   ⚠ игра ещё не принимает игроков: создай мультиплеерную игру") : "") : ""));
         }
     }
 
@@ -894,7 +894,7 @@ final class NetPage implements NetTunnel.Listener {
     }
 
     private static String size(long b) {
-        return b < 1024 * 1024 ? String.format(Locale.ROOT, "%.0f КБ", b / 1024.0) : String.format(Locale.ROOT, "%.1f МБ", b / 1048576.0);
+        return b < 1024 * 1024 ? String.format(Locale.ROOT, Tr.t("%.0f КБ"), b / 1024.0) : String.format(Locale.ROOT, Tr.t("%.1f МБ"), b / 1048576.0);
     }
 
     // ------------------------------------------------------------------ small views

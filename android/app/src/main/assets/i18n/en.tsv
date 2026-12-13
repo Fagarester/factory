@@ -1032,3 +1032,74 @@ Vulkan-рендер не подходит к этой версии игры	The 
 ЦП, %	CPU, %
 ГП, %	GPU, %
 Пинг	Ping
+\n   ⚠ игра ещё не принимает игроков: создай мультиплеерную игру	\n   ⚠ the game does not accept players yet: create a multiplayer game
+ · игроков: 	 · players: 
+ · отброшено чужих пакетов: 	 · foreign packets dropped: 
+%.0f КБ	%.0f KB
+%.1f МБ	%.1f MB
+), восстанавливаю…	), restoring…
+, повторов отброшено 	, replays dropped 
+, тишина 	, silence 
+NAT «конусный»: пробивка вероятна. 	“Cone” NAT: punching through is likely. 
+NAT нет: телефон виден из интернета напрямую. 	No NAT: the phone is reachable from the internet directly. 
+NAT симметричный (порт меняется для каждого адресата): пробивка вряд ли — нужен IPv6 или UPnP у одной из сторон. 	Symmetric NAT (the port changes for every peer): punching through is unlikely — IPv6 or UPnP on one side is needed. 
+STUN не ответил (UDP в интернет закрыт или серверы недоступны). 	STUN did not answer (UDP to the internet is closed or the servers are unreachable). 
+STUN: ответил 1 сервер, тип NAT неизвестен. 	STUN: 1 server answered, NAT type unknown. 
+UPnP: порт на роутере проброшен	UPnP: port forwarded on the router
+UPnP: роутер отказал в пробросе. 	UPnP: the router refused the forwarding. 
+Сеть: 	Network: 
+жду игроков; в игре создай мультиплеерную игру	waiting for players; create a multiplayer game in the game
+игрок	player
+код не от этого приглашения или изменён	the code is not from this invite or was changed
+код от другого приглашения	the code is from another invite
+напрямую хост не отвечает: покажи хосту ответный QR (или жди)	the host does not answer directly: show the host your answer QR (or wait)
+не удалось соединиться за 	could not connect within 
+нет ни одного адреса: включи Wi-Fi или мобильный интернет	no address at all: turn on Wi-Fi or mobile data
+нет связи, жду возвращения	no connection, waiting for the return
+ошибка: 	error: 
+порт для игры гостя занят (другая сеть FNative ещё работает?)	the guest's game port is taken (another FNative network still running?)
+приглашение устарело: попроси у хоста новое	the invite is out of date: ask the host for a new one
+связь прервалась (	the connection broke (
+связь с хостом потеряна: не нашёл его за 	connection to the host lost: not found within 
+сеть остановлена	network stopped
+сеть телефона сменилась	the phone's network changed
+собираю адреса этого телефона…	collecting this phone's addresses…
+соединяюсь с хостом…	connecting to the host…
+соединён; в игре: Мультиплеер → Локальные игры	connected; in the game: Multiplayer → Local games
+туннель не отвечает	the tunnel does not answer
+у хоста нет свободных мест	the host has no free places
+хост	host
+хост видит тебя и должен подтвердить вход	the host sees you and must approve the entry
+хост закрыл сеть или отключил тебя	the host closed the network or disconnected you
+хост молчит 	the host is silent 
+хост отказал во входе	the host refused the entry
+это не ответный код FNative	this is not an FNative answer code
+● %s — %s\n   пинг %s, потери %d%%, ↓%.1f ↑%.1f КБ/с, всего ↓%s ↑%s, %d мин%s%s%s	● %s — %s\n   ping %s, loss %d%%, ↓%.1f ↑%.1f KB/s, total ↓%s ↑%s, %d min%s%s%s
+запуск	starting
+соединение	connecting
+подключено	connected
+ошибка	error
+остановлена	stopped
+локальная сеть	local network
+роутер (UPnP)	router (UPnP)
+пробивка NAT	NAT punching
+адрес отправителя	sender address
+интернет (IPv4)	internet (IPv4)
+ — но сам роутер за CGNAT провайдера, снаружи не достать	 — but the router itself is behind the provider's CGNAT, unreachable from outside
+ЛКМ	LMB
+СКМ	MMB
+Кол.↑	Whl↑
+Кол.↓	Whl↓
+Мышь↑	Mouse↑
+Мышь↓	Mouse↓
+Мышь←	Mouse←
+Мышь→	Mouse→
+Слот 	Slot 
+Левый стик	Left stick
+Правый стик	Right stick
+Кол↑	Whl↑
+Кол↓	Whl↓
+М↑	M↑
+М↓	M↓
+М←	M←
+М→	M→

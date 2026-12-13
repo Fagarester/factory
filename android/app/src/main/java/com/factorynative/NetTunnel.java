@@ -85,6 +85,9 @@ final class NetTunnel {
     volatile int state;
     volatile String status = "";
     volatile String natNote = "";  // what STUN / UPnP found
+    // the guest's state as flags (the status text is translated: not to be compared): the host answered (it sees
+    // this guest), the guest should show its answer QR
+    volatile boolean hostSeen, answerHint;
     volatile long foreign;          // packets that did not verify (other people, scanners, wrong PIN)
     volatile int boundPort;
 
@@ -212,7 +215,7 @@ final class NetTunnel {
             } catch (IOException e) {
                 ext.close();
                 local.close();
-                throw new IOException("порт для игры гостя занят (другая сеть FNative ещё работает?)");
+                throw new IOException(Tr.t("порт для игры гостя занят (другая сеть FNative ещё работает?)"));
             }
             local.configureBlocking(false);
             local.register(selector, SelectionKey.OP_READ, "local");
@@ -277,7 +280,7 @@ final class NetTunnel {
     /** Host: the guest's answer code; the host knocks at its addresses. null = fine, else the reason. */
     String acceptAnswer(String text) {
         byte[] room = NetCodes.answerRoom(text);
-        if (room == null) return "это не ответный код FNative";
+        if (room == null) return Tr.t("это не ответный код FNative");
         String[] err = {null};
         Object lock = new Object();
         boolean[] done = {false};
@@ -289,8 +292,8 @@ final class NetTunnel {
                     a = NetCodes.openAnswer(text, p.joinKey);
                     if (a != null && a.guestId != p.gid) a = null;
                 }
-            if (invite == null) err[0] = "код от другого приглашения";
-            else if (a == null) err[0] = "код не от этого приглашения или изменён";
+            if (invite == null) err[0] = Tr.t("код от другого приглашения");
+            else if (a == null) err[0] = Tr.t("код не от этого приглашения или изменён");
             else {
                 punchTargets.put(a.guestId, a.cands);
                 punchUntil.add(new long[] {a.guestId, now() + cfg.punchSeconds * 1000L});
@@ -312,7 +315,7 @@ final class NetTunnel {
                 }
             }
         }
-        return done[0] ? err[0] : "туннель не отвечает";
+        return done[0] ? err[0] : Tr.t("туннель не отвечает");
     }
 
     /** Someone to talk to: a guest connected to the host, a host with a player that is on the line. */
@@ -356,7 +359,8 @@ final class NetTunnel {
 
     private void loop() {
         gatherStart = now();
-        setState(host ? GATHERING : CONNECTING, host ? "собираю адреса этого телефона…" : "соединяюсь с хостом…");
+        hostSeen = answerHint = false;
+        setState(host ? GATHERING : CONNECTING, host ? Tr.t("собираю адреса этого телефона…") : Tr.t("соединяюсь с хостом…"));
         gatherLocal();
         if (!host) {
             nonceG = random(16);
@@ -389,7 +393,7 @@ final class NetTunnel {
             }
         } catch (Exception e) {
             log("ошибка туннеля: " + e);
-            setState(FAILED, "ошибка: " + e.getMessage());
+            setState(FAILED, Tr.t("ошибка: ") + e.getMessage());
         } finally {
             for (Peer p : peers.values()) closeGame(p);
             if (upnp != null) {
@@ -403,7 +407,7 @@ final class NetTunnel {
             } catch (IOException ignored) {
                 // closing
             }
-            if (state != FAILED) setState(STOPPED, "сеть остановлена");
+            if (state != FAILED) setState(STOPPED, Tr.t("сеть остановлена"));
             running = false;
         }
     }
@@ -458,19 +462,21 @@ final class NetTunnel {
                     lastHello = t;
                     sendHellos();
                 }
-                if (t >= punchDeadline) setState(FAILED, "не удалось соединиться за " + cfg.punchSeconds + " с");
-                else if (t - connectStart > 3000 && answerText != null && !status.startsWith("хост"))
-                    setStatus("напрямую хост не отвечает: покажи хосту ответный QR (или жди)");
+                if (t >= punchDeadline) setState(FAILED, Tr.t("не удалось соединиться за ") + cfg.punchSeconds + Tr.t(" с"));
+                else if (t - connectStart > 3000 && answerText != null && !hostSeen && !answerHint) {
+                    setStatus(Tr.t("напрямую хост не отвечает: покажи хосту ответный QR (или жди)"));
+                    answerHint = true;
+                }
             } else if (state == CONNECTED && h != null) {
                 long quiet = t - h.lastRx;
-                if (!probing && quiet > cfg.pingSeconds * 2000L + 500) startProbe("хост молчит " + quiet / 1000.0 + " с");
+                if (!probing && quiet > cfg.pingSeconds * 2000L + 500) startProbe(Tr.t("хост молчит ") + quiet / 1000.0 + Tr.t(" с"));
                 if (probing) {
                     if (quiet < 1000 && t - probeStart > 3000) {
                         probing = false;  // the old path came back by itself
                         setStatus(connectedText());
                     } else if (t - probeStart > cfg.punchSeconds * 1000L) {
                         probing = false;
-                        setState(FAILED, "связь с хостом потеряна: не нашёл его за " + cfg.punchSeconds + " с");
+                        setState(FAILED, Tr.t("связь с хостом потеряна: не нашёл его за ") + cfg.punchSeconds + Tr.t(" с"));
                     } else if (t - lastHello >= 250) {
                         lastHello = t;
                         sendHellos();
@@ -519,7 +525,7 @@ final class NetTunnel {
             helloTargets.removeIf(c -> c.addr.equals(h.ep));
             helloTargets.add(0, new NetCodes.Cand(NetCodes.SEEN, h.ep));
         }
-        setStatus("связь прервалась (" + why + "), восстанавливаю…");
+        setStatus(Tr.t("связь прервалась (") + why + Tr.t("), восстанавливаю…"));
     }
 
     /** The phone's network changed (Wi-Fi ↔ mobile, a new address): look for the other side at once. */
@@ -539,14 +545,14 @@ final class NetTunnel {
                 }
             } else {
                 if (answerText != null) answerText = null;  // made again with the new addresses
-                if (state == CONNECTED) startProbe("сеть телефона сменилась");
+                if (state == CONNECTED) startProbe(Tr.t("сеть телефона сменилась"));
                 else lastHello = 0;
             }
         });
     }
 
     private String connectedText() {
-        return "соединён; в игре: Мультиплеер → Локальные игры";
+        return Tr.t("соединён; в игре: Мультиплеер → Локальные игры");
     }
 
     // ------------------------------------------------------------------ gathering
@@ -639,15 +645,15 @@ final class NetTunnel {
         stunDone = true;
         updateStunCand();
         if (cfg.stun) {
-            if (stunSeen.isEmpty()) natNote += "STUN не ответил (UDP в интернет закрыт или серверы недоступны). ";
+            if (stunSeen.isEmpty()) natNote += Tr.t("STUN не ответил (UDP в интернет закрыт или серверы недоступны). ");
             else {
                 Set<Integer> ports = new HashSet<>();
                 for (InetSocketAddress m : stunSeen.values()) ports.add(m.getPort());
                 InetSocketAddress m = stunSeen.values().iterator().next();
-                if (isLocal(m.getAddress())) natNote += "NAT нет: телефон виден из интернета напрямую. ";
-                else if (stunSeen.size() < 2) natNote += "STUN: ответил 1 сервер, тип NAT неизвестен. ";
-                else if (ports.size() == 1) natNote += "NAT «конусный»: пробивка вероятна. ";
-                else natNote += "NAT симметричный (порт меняется для каждого адресата): пробивка вряд ли — нужен IPv6 или UPnP у одной из сторон. ";
+                if (isLocal(m.getAddress())) natNote += Tr.t("NAT нет: телефон виден из интернета напрямую. ");
+                else if (stunSeen.size() < 2) natNote += Tr.t("STUN: ответил 1 сервер, тип NAT неизвестен. ");
+                else if (ports.size() == 1) natNote += Tr.t("NAT «конусный»: пробивка вероятна. ");
+                else natNote += Tr.t("NAT симметричный (порт меняется для каждого адресата): пробивка вряд ли — нужен IPv6 или UPnP у одной из сторон. ");
             }
             log("STUN: " + stunSeen);
         }
@@ -689,14 +695,14 @@ final class NetTunnel {
                     return;
                 }
                 if (!mapped) {
-                    natNote += "UPnP: роутер отказал в пробросе. ";
+                    natNote += Tr.t("UPnP: роутер отказал в пробросе. ");
                     log("UPnP: AddPortMapping не удался: " + u.error);
                     return;
                 }
                 upnp = u;
                 if (!running) return;
                 String cg = u.behindCgnat() ? " — но сам роутер за CGNAT провайдера, снаружи не достать" : "";
-                natNote += "UPnP: порт на роутере проброшен" + cg + ". ";
+                natNote += Tr.t("UPnP: порт на роутере проброшен") + (cg.isEmpty() ? "" : Tr.t(cg)) + ". ";
                 log("UPnP: проброшен порт " + boundPort + " (" + u.externalIp + ")" + cg);
                 try {
                     if (!u.behindCgnat() && !u.externalIp.isEmpty())
@@ -769,8 +775,8 @@ final class NetTunnel {
                 }
                 if (!inviteMade) {
                     inviteMade = true;
-                    if (invite.cands.isEmpty()) setState(HOSTING, "нет ни одного адреса: включи Wi-Fi или мобильный интернет");
-                    else setState(HOSTING, "жду игроков; в игре создай мультиплеерную игру");
+                    if (invite.cands.isEmpty()) setState(HOSTING, Tr.t("нет ни одного адреса: включи Wi-Fi или мобильный интернет"));
+                    else setState(HOSTING, Tr.t("жду игроков; в игре создай мультиплеерную игру"));
                 }
                 listener.changed();
             });
@@ -895,7 +901,7 @@ final class NetTunnel {
         }
         Peer np = new Peer();
         np.gid = gid;
-        np.name = name.isEmpty() ? "игрок" : name;
+        np.name = name.isEmpty() ? Tr.t("игрок") : name;
         np.joinKey = key;
         np.room = room;
         np.nonceG = ng;
@@ -978,7 +984,7 @@ final class NetTunnel {
         if (h != null && h.active && Arrays.equals(h.nonceH, nh)) return;  // the same WELCOME from another address
         if (h == null) {
             h = new Peer();
-            h.name = "хост";
+            h.name = Tr.t("хост");
             h.since = now();
             peers.put(0L, h);
         }
@@ -1020,10 +1026,13 @@ final class NetTunnel {
         }
         if (state != CONNECTING) return;
         switch (code) {
-            case 1: setStatus("хост видит тебя и должен подтвердить вход"); break;
-            case 2: setState(FAILED, "хост отказал во входе"); break;
-            case 3: setState(FAILED, "у хоста нет свободных мест"); break;
-            case 4: setState(FAILED, "приглашение устарело: попроси у хоста новое"); break;
+            case 1:
+                hostSeen = true;
+                setStatus(Tr.t("хост видит тебя и должен подтвердить вход"));
+                break;
+            case 2: setState(FAILED, Tr.t("хост отказал во входе")); break;
+            case 3: setState(FAILED, Tr.t("у хоста нет свободных мест")); break;
+            case 4: setState(FAILED, Tr.t("приглашение устарело: попроси у хоста новое")); break;
             default: break;
         }
     }
@@ -1156,7 +1165,7 @@ final class NetTunnel {
                     publish();
                 } else {
                     peer.active = false;
-                    setState(FAILED, "хост закрыл сеть или отключил тебя");
+                    setState(FAILED, Tr.t("хост закрыл сеть или отключил тебя"));
                 }
                 break;
             default:
@@ -1395,7 +1404,7 @@ final class NetTunnel {
             s.name = p.name;
             s.pending = p.pending;
             s.lost = p.lost;
-            s.path = p.lost ? "нет связи, жду возвращения" : p.active ? NetCodes.TYPE_NAMES[p.path] : "ждёт подтверждения";
+            s.path = p.lost ? Tr.t("нет связи, жду возвращения") : p.active ? Tr.t(NetCodes.TYPE_NAMES[p.path]) : Tr.t("ждёт подтверждения");
             s.rttMs = (int) Math.round(p.rttAvg);
             long sent = Math.max(0, p.pings - 1);  // the last one may still be on its way
             s.lossPct = sent > 0 ? (int) Math.max(0, Math.round(100.0 * (sent - Math.min(p.pongs, sent)) / sent)) : 0;
@@ -1421,6 +1430,7 @@ final class NetTunnel {
 
     private void setState(int s, String text) {
         state = s;
+        answerHint = false;
         status = noAddr(text);
         log(text);
         listener.changed();
@@ -1429,6 +1439,7 @@ final class NetTunnel {
     private void setStatus(String text) {
         text = noAddr(text);
         if (text.equals(status)) return;
+        answerHint = false;  // set again right after by the one status that asks for the answer QR
         status = text;
         log(text);
         listener.changed();
