@@ -1016,3 +1016,19 @@ Vulkan-рендер не подходит к этой версии игры	The 
 — без значка —	— no icon —
 — нет —	— none —
 🎒 — слот быстрой панели игры (на кнопке его предмет, серый, если его нет в инвентаре) или ярлык игры.	🎒 — a game quick bar slot (its item on the button, grey if it is not in the inventory) or a game shortcut.
+Знаки	Signs
+Интерфейс	Interface
+Сигналы	Signals
+Бой	Combat
+Предметы	Items
+Ещё предметы	More items
+Жидкости, боеприпасы	Fluids, ammo
+Интерфейс игры	Game interface
+Тревоги	Alerts
+Технологии	Technologies
+Враги, природа	Enemies, nature
+Буквы	Letters
+Ватты	Watts
+ЦП, %	CPU, %
+ГП, %	GPU, %
+Пинг	Ping
