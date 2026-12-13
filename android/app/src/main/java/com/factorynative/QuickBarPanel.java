@@ -236,8 +236,7 @@ final class QuickBarPanel {
         int i = n % 10, key = i == 9 ? KeyEvent.KEYCODE_0 : KeyEvent.KEYCODE_1 + i;
         boolean second = n >= 10;
         if (second) SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_CTRL_LEFT);
-        SDLActivity.onNativeKeyDown(key);
-        SDLActivity.onNativeKeyUp(key);
+        GameInput.tapKey(key);
         if (second) SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_CTRL_LEFT);
     }
 
@@ -437,9 +436,7 @@ final class QuickBarPanel {
         ask[0] = () -> {
             int r = GameActivity.nativeSideClickPoint(at);
             if (r == 1) {
-                SDLActivity.onNativeMouse(0, android.view.MotionEvent.ACTION_MOVE, at[0], at[1], false);
-                SDLActivity.onNativeMouse(android.view.MotionEvent.BUTTON_PRIMARY, android.view.MotionEvent.ACTION_DOWN, at[0], at[1], false);
-                SDLActivity.onNativeMouse(0, android.view.MotionEvent.ACTION_UP, at[0], at[1], false);
+                GameInput.click(android.view.MotionEvent.BUTTON_PRIMARY, at[0], at[1]);
             } else if (r == 0 && ++tries[0] < 10) h.postDelayed(ask[0], 30);
         };
         h.postDelayed(ask[0], 30);

@@ -306,8 +306,7 @@ final class PadControls {
         int code = PadBinding.keyCode(b);
         if (code != 0) {
             if (count(keys, code, down)) {
-                if (down) SDLActivity.onNativeKeyDown(code);
-                else SDLActivity.onNativeKeyUp(code);
+                GameInput.key(code, down);
             }
             return;
         }
@@ -404,9 +403,7 @@ final class PadControls {
         }
         org.libsdl.app.SDLSurface sf = a.surface();
         float bx = sf != null ? sf.toBufferX(x) : x, by = sf != null ? sf.toBufferY(a.surfaceY(y)) : y;
-        SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, bx, by, false);
-        SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, MotionEvent.ACTION_DOWN, bx, by, false);
-        SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, bx, by, false);
+        GameInput.click(MotionEvent.BUTTON_PRIMARY, bx, by);
     }
 
     void moveMouse(float dx, float dy) {

@@ -13,7 +13,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 final class Stick extends View {
     private final android.graphics.Paint ring = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG),
@@ -41,7 +40,7 @@ final class Stick extends View {
     private void set(int i, boolean on) {
         if (held[i] == on) return;
         held[i] = on;
-        if (on) SDLActivity.onNativeKeyDown(keys[i]); else SDLActivity.onNativeKeyUp(keys[i]);
+        GameInput.key(keys[i], on);
     }
 
     private void releaseAll() {
@@ -110,9 +109,7 @@ final class Stick extends View {
                     } else {
                         float ox = cx + getLeft(), oy = cy + getTop();  // the stick's zone -> the screen
                         float x = a.surface() != null ? a.surface().toBufferX(ox) : ox, y = a.surface() != null ? a.surface().toBufferY(a.surfaceY(oy)) : oy;
-                        SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, x, y, false);
-                        SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, MotionEvent.ACTION_DOWN, x, y, false);
-                        SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, x, y, false);
+                        GameInput.click(MotionEvent.BUTTON_PRIMARY, x, y);
                     }
                 }
                 return true;

@@ -6,7 +6,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLInputConnection;
 
 /**
@@ -117,8 +116,7 @@ final class NumPad extends LinearLayout {
     }
 
     private static void tap(int keycode) {
-        SDLActivity.onNativeKeyDown(keycode);
-        SDLActivity.onNativeKeyUp(keycode);
+        GameInput.tapKey(keycode);
     }
 
     /** The title dragged: the window goes with the finger, kept on the screen. */

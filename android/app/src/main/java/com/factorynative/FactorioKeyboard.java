@@ -13,7 +13,6 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 
-import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLInputConnection;
 
 import java.util.ArrayList;
@@ -471,7 +470,6 @@ final class FactorioKeyboard extends View {
     }
 
     private static void tap(int keycode) {
-        SDLActivity.onNativeKeyDown(keycode);
-        SDLActivity.onNativeKeyUp(keycode);
+        GameInput.tapKey(keycode);
     }
 }

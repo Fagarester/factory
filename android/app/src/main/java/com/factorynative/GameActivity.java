@@ -2756,7 +2756,7 @@ public class GameActivity extends SDLActivity {
         final java.util.function.BiConsumer<Integer, Boolean> set = (i, on) -> {
             if (held[i] == on) return;
             held[i] = on;
-            if (on) SDLActivity.onNativeKeyDown(keys[i]); else SDLActivity.onNativeKeyUp(keys[i]);
+            GameInput.key(keys[i], on);
         };
         rmb.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
@@ -2901,8 +2901,7 @@ public class GameActivity extends SDLActivity {
                         showWheel(false);
                     } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
                         // a tap: rotate
-                        SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_R);
-                        SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_R);
+                        GameInput.tapKey(KeyEvent.KEYCODE_R);
                     }
                     wheel[0] = false;
                     return true;
@@ -3000,7 +2999,7 @@ public class GameActivity extends SDLActivity {
         final java.util.function.BiConsumer<Integer, Boolean> set = (i, on) -> {
             if (held[i] == on) return;
             held[i] = on;
-            if (on) SDLActivity.onNativeKeyDown(keys[i]); else SDLActivity.onNativeKeyUp(keys[i]);
+            GameInput.key(keys[i], on);
         };
         k.setOnTouchListener((v, e) -> {
             switch (e.getActionMasked()) {
@@ -3047,8 +3046,7 @@ public class GameActivity extends SDLActivity {
                     if (space[0]) {
                         SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_SPACE);
                     } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                        SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_ALT_LEFT);  // a tap: Alt
-                        SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_ALT_LEFT);
+                        GameInput.tapKey(KeyEvent.KEYCODE_ALT_LEFT);  // a tap: Alt
                     }
                     space[0] = steer[0] = false;
                     return true;
@@ -3086,13 +3084,7 @@ public class GameActivity extends SDLActivity {
     void rightAtGame(boolean down) {
         float x = cursorMode && curX >= 0 ? curX : lastGameTouchX, y = cursorMode && curY >= 0 ? curY : lastGameTouchY;
         if (x < 0 || y < 0 || mSurface == null) return;
-        float bx = mSurface.toBufferX(x), by = mSurface.toBufferY(surfaceY(y));
-        if (down) {
-            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, bx, by, false);
-            SDLActivity.onNativeMouse(MotionEvent.BUTTON_SECONDARY, MotionEvent.ACTION_DOWN, bx, by, false);
-        } else {
-            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, bx, by, false);
-        }
+        GameInput.button(MotionEvent.BUTTON_SECONDARY, down, mSurface.toBufferX(x), mSurface.toBufferY(surfaceY(y)));
     }
 
     /** The result card pops up above [target], in the key style, pressed look. */
@@ -3143,13 +3135,7 @@ public class GameActivity extends SDLActivity {
         }
         float x = lastGameTouchX, y = lastGameTouchY;
         if (x < 0 || y < 0 || mSurface == null) return;
-        float bx = mSurface.toBufferX(x), by = mSurface.toBufferY(surfaceY(y));
-        if (down) {
-            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, bx, by, false);
-            SDLActivity.onNativeMouse(button, MotionEvent.ACTION_DOWN, bx, by, false);
-        } else {
-            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, bx, by, false);
-        }
+        GameInput.button(button, down, mSurface.toBufferX(x), mSurface.toBufferY(surfaceY(y)));
     }
 
     RadialMenu radialMenu() {
@@ -3521,9 +3507,7 @@ public class GameActivity extends SDLActivity {
         // SDL says "screen keyboard shown" (confirmed on the phone, v0.103) — so nothing blinks
         SDLActivity.onNativeScreenKeyboardHidden();
         hudHandler.postDelayed(() -> {
-            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_MOVE, bx, by, false);
-            SDLActivity.onNativeMouse(MotionEvent.BUTTON_PRIMARY, MotionEvent.ACTION_DOWN, bx, by, false);
-            SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, bx, by, false);
+            GameInput.click(MotionEvent.BUTTON_PRIMARY, bx, by);
         }, 50);
         // after the click: still typing (a field) — SDL is told the keyboard is up again; the input ended (a
         // button) — the keyboard goes

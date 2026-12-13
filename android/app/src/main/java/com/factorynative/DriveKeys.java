@@ -7,7 +7,6 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 /**
  * The driving keys of the standard controls (an experiment, gear menu switch): while the player rides a car, a tank or
@@ -337,8 +336,7 @@ final class DriveKeys {
     private void press(int k, boolean on) {
         if (down[k] == on) return;
         down[k] = on;
-        if (on) SDLActivity.onNativeKeyDown(codes[k]);
-        else SDLActivity.onNativeKeyUp(codes[k]);
+        GameInput.key(codes[k], on);
         if (custom == null) a.paintKey(keys[k], on);
         else {  // the finger or stick drive: the own key of that way lit, if there still is one
             View v = custom.views.get(IDS[k]);
