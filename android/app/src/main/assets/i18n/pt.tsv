@@ -229,3 +229,754 @@ factorio.com не сообщил размер	factorio.com não informou o taman
 RAM в HUD: память игры, как её считает Android (вместе с видеопамятью), раз в 5 с	RAM no HUD: memória do jogo como o Android a conta (com a memória de vídeo), a cada 5 s
 Клавиатура в стиле игры	Teclado no estilo do jogo
 Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.	Teclado na tela feito com os botões do jogo em vez do teclado do sistema: layout do idioma do telefone e inglês, símbolos. Não aparece com um teclado conectado.
+\n\nКартинка станет хуже, место на диске освободится. Скорость игры и видеопамять не изменятся.\n\n	\n\nA imagem fica pior e libera espaço em disco. A velocidade do jogo e a memória de vídeo não mudam.\n\n
+\n\nПеренос идёт по файлу: если он прервётся, то продолжится при следующем запуске.	\n\nA transferência vai arquivo por arquivo: se for interrompida, continua no próximo início.
+\nPIN скажу отдельно.	\nO PIN eu te digo separadamente.
+\nОн продолжится при следующем запуске приложения (или нажми «Повторить»).	\nEla continua no próximo início do app (ou toque em «Tentar de novo»).
+\nРазмер: считаю…	\nTamanho: calculando…
+ · вход с твоего подтверждения	 · entra com a sua aprovação
+ · на одного игрока	 · para um jogador
+ — в игре не найдены	 — não encontrado no jogo
+ — подробности в редакторе	 — detalhes no editor
+ — развернуть	 — abrir
+ — свернуть	 — recolher
+ → апскейл до 	 → ampliado para 
+%d %% · %.2f из %.2f ГБ · %.0f МБ/с	%d %% · %.2f de %.2f GB · %.0f MB/s
+(копия)	(cópia)
+(пусто)	(vazio)
+) навсегда изменит файлы игры в её папке:\n	) vai mudar para sempre os arquivos do jogo na pasta dele:\n
+, новая — 	, nova — 
+, рендер 	, renderizador 
+. Интерфейс игры при апскейле крупнее.	. Com a ampliação, a interface do jogo fica maior.
+. Свой драйвер не загрузился — взят системный	. O driver próprio não carregou — usado o do sistema
+; драйвер: 	; driver: 
+ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (do sistema, OpenGL ES sobre Vulkan)
+FNative работает в фоне	O FNative está rodando em segundo plano
+FNative: ответный код	FNative: código de resposta
+FNative: приглашение в сеть	FNative: convite para a rede
+HUD сверху	HUD no topo
+ID: латиница, цифры и _, не с цифры	ID: letras latinas, dígitos e _, sem começar com dígito
+IPv6 напрямую	IPv6 direto
+OpenGL ES — нативный на 97 %	OpenGL ES — 97 % nativo
+PIN из 6 цифр (не в QR, сообщи его отдельно)	PIN de 6 dígitos (não vai no QR, informe separadamente)
+PIN хоста	PIN do anfitrião
+STUN-серверы (через пробел):	Servidores STUN (separados por espaço):
+UDP-порт туннеля (0 — случайный)	Porta UDP do túnel (0 — aleatória)
+Vulkan — нативный на 100 %	Vulkan — 100 % nativo
+Vulkan-рендер не подходит к этой версии игры	O renderizador Vulkan não serve para esta versão do jogo
+«При нажатии» — вид панели, пока держишь кнопку шторки.	«Ao pressionar» — a aparência do painel enquanto você segura o botão da gaveta.
+» выбран — нужен перезапуск игры	» escolhido — reinicie o jogo
+Архив драйвера	Arquivo do driver
+Без камеры: выбери фото с QR или вставь код	Sem câmera: escolha uma foto com o QR ou cole o código
+Без касания	Sem toque
+Без срока	Sem prazo
+Библиотека	Biblioteca
+Библиотека скопирована	Biblioteca copiada
+Блум	Brilho
+Быстрая панель и ярлыки	Barra rápida e atalhos
+В игре: Мультиплеер → Создать игру. Если игра требует учётную запись factorio.com, отключи в настройках сервера проверку пользователей (Verify user identity).	No jogo: Multijogador → Hospedar jogo. Se o jogo pedir uma conta factorio.com, desative a verificação de usuários nas configurações do servidor (Verify user identity).
+В машине, танке и поезде включает езду, как «Кнопки транспорта» у минимального управления; стики профиля на это время прячутся. В игре сам элемент не виден.	Em carro, tanque e trem, ativa a direção como os «Botões de veículo» do controle mínimo; enquanto isso os sticks do perfil se escondem. O elemento em si não aparece no jogo.
+В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. Паукотрон — стиком.	Em carro, tanque e trem: à esquerda frente e ré, à direita esquerda e direita; enquanto isso o stick se esconde. Spidertron — com o stick.
+В папке Download нет .zip. Положи туда архив драйвера (Turnip и т. п., как для Winlator) и нажми снова.	Não há .zip em Download. Coloque lá um arquivo de driver (Turnip e afins, como para o Winlator) e toque de novo.
+В центре	No centro
+Вверх	Cima
+Вдавленная	Afundado
+Веди по ряду — листать; касание — клавиша; удержание — держать клавишу.	Deslize ao longo da fileira — rolar; toque — tecla; segurar — segurar a tecla.
+Вернуть игру в общую память (Download)	Devolver o jogo para o armazenamento compartilhado (Download)
+Вернуть оригинальные текстуры будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	As texturas originais não poderão ser recuperadas. A única volta é recomeçar do zero: desinstalar o app (e apagar a pasta do jogo), instalar o FNative de novo e então baixar o jogo do site oficial factorio.com ou extraí-lo do arquivo.
+Вернуть стандартную раскладку геймпада (в стиле этого профиля)?	Restaurar o layout padrão do controle (no estilo deste perfil)?
+Вернуть четыре кнопки транспорта (вперёд, назад, влево, вправо)?	Restaurar os quatro botões de veículo (frente, ré, esquerda, direita)?
+Вертикально	Vertical
+Верхний ряд — клавиши 1…0, нижний — Ctrl + 1…0, как в игре.	Fileira de cima — teclas 1…0, de baixo — Ctrl + 1…0, como no jogo.
+Взять форму	Pegar a forma
+Вид	Aparência
+Вид («Слои»), размер и видимость — общие для всех выбранных; клавиши, надписи и значки у каждого свои. Касание по одному элементу — снова по одному.	A aparência («Camadas»), o tamanho e a visibilidade são comuns a todos os selecionados; teclas, rótulos e ícones continuam próprios de cada um. Tocar em um só elemento — de novo um por vez.
+Вид меню	Aparência do menu
+Видимость кнопок: 	Visibilidade dos botões: 
+Видимость, %	Visibilidade, %
+Видно клавиш	Teclas visíveis
+Влево	Esquerda
+Вложенные кнопки (вылетают из этой):	Botões aninhados (saem deste):
+Вниз	Baixo
+Внимание: это безвозвратно	Atenção: isto não pode ser desfeito
+Внутренняя память приложения (личная папка FNative, не сам APK):\n+ без прослойки FUSE — должна быть быстрее (на телефонах ещё не замерено);\n+ другие приложения её не видят;\n− удаляется вместе с приложением и при «Очистить данные» — вместе с сохранениями и модами!\n− файловый менеджер её не видит: моды и сохранения класть труднее;\n− FNative Lab (если установлена) перестанет находить игру: у каждого приложения своя внутренняя память.	Armazenamento interno do app (pasta privada do FNative, não o próprio APK):\n+ sem camada FUSE — deve ser mais rápido (ainda não medido em celulares);\n+ outros apps não o veem;\n− é apagado com o app e com «Limpar dados» — junto com os saves e os mods!\n− gerenciadores de arquivos não o veem: adicionar mods e saves é mais difícil;\n− o FNative Lab (se instalado) deixará de encontrar o jogo: cada app tem seu próprio armazenamento interno.
+Вперёд	Frente
+Вперёд некуда	Nada para refazer
+Вправо	Direita
+Время перехода, мс	Tempo de transição, ms
+Вставить код	Colar código
+Второй цвет градиента	Segunda cor do gradiente
+Выберите управление	Escolha o controle
+Выбор драйвера не записан: 	Escolha do driver não salva: 
+Выбрано: 	Selecionado: 
+Выбрать	Selecionar
+Выбрать несколько (держать)	Selecionar vários (segurar)
+Высота зоны, % экрана	Altura da zona, % da tela
+Высота, dp	Altura, dp
+Вышло обновление 	Atualização disponível 
+Горячая клавиша	Atalho
+Горячие клавиши (нажимаются вместе)	Atalhos (pressionados juntos)
+Готовое	Prontos
+Градиент	Gradiente
+График времени кадра — под полосой, по центру, её ширины	Gráfico do tempo de quadro — sob a barra, centralizado, da largura dela
+Графика	Gráficos
+Две кнопки	Dois botões
+Движение мыши	Movimento do mouse
+Действует до 	Válido até 
+Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Vale após reiniciar o jogo («Gráficos» → «Reiniciar o jogo»). Desative se o jogo fechar sozinho ou ficar sem memória.
+Держать и вести	Segurar e arrastar
+Держи ☑ и касайся других элементов	Segure ☑ e toque em outros elementos
+До нажатия	Antes de pressionar
+Добавить клавишу	Adicionar tecla
+Добавлен профиль 	Perfil adicionado 
+Драйвер Vulkan (Adreno)	Driver Vulkan (Adreno)
+Драйвер «	Driver «
+Драйвер: 	Driver: 
+Езда за пальцем	Dirigir seguindo o dedo
+Езда стиком	Dirigir com o stick
+Если гость не может подключиться, он покажет ответный QR — отсканируй его:	Se um convidado não conseguir conectar, ele vai mostrar um QR de resposta — escaneie-o:
+Ещё не соединён.	Ainda não conectado.
+Жду закрытия игры…	Aguardando o jogo fechar…
+Заблокировать	Bloquear
+Закрывать после нажатия	Fechar após pressionar
+Закрыть камеру	Fechar câmera
+Заливка	Preenchimento
+Залипание (касание — нажать, ещё касание — отпустить)	Travar (toque — pressionar, outro toque — soltar)
+Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Desacelera o próprio jogo: a 30 UPS a fábrica funciona na metade da velocidade, mas o celular gasta menos energia. Não ative em jogo em rede: o jogo vai ficar atrás do servidor.
+Запустить игру	Iniciar o jogo
+Защита:	Proteção:
+Знак 	Sinal 
+Значков нет: игра не найдена	Sem ícones: jogo não encontrado
+Значок	Ícone
+Значок привязан к кнопке (вращается вместе с ней)	Ícone preso ao botão (gira junto)
+Значок ✓	Ícone ✓
+Зона стика	Zona do stick
+Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n	O jogo vai fechar (salve antes), os arquivos serão movidos e então o jogo inicia do novo local.\n\n
+Игра и сеть не остановлены. Звук выключен. Нажми, чтобы вернуться.	O jogo e a rede não param. O som está desligado. Toque para voltar.
+Игра не зависла — пожалуйста, не закрывайте приложение.	O jogo não travou — por favor, não feche o app.
+Игра не найдена: 	Jogo não encontrado: 
+Игра обновилась — перезапускаю	O jogo foi atualizado — reiniciando
+Игра перенесена: 	Jogo movido: 
+Игра рисует 	O jogo desenha 
+Игроки: 	Jogadores: 
+Игроков не больше (0 — без лимита)	Jogadores no máximo (0 — sem limite)
+Из фото	Da foto
+Импорт	Importar
+Импорт .zip из Download	Importar .zip de Download
+Импорт драйвера	Importar driver
+Импорт профиля	Importar perfil
+Имя для хоста:	Nome para o anfitrião:
+Имя профиля	Nome do perfil
+Ищу файлы .fnp в Download и Download/FNative-profiles, новые сверху.	Procurando arquivos .fnp em Download e Download/FNative-profiles, os mais novos primeiro.
+К меню	Para o menu
+К родительской кнопке	Para o botão pai
+Камера	Câmera
+Канал к хосту	Ligação com o anfitrião
+Капсула	Cápsula
+Касание	Toque
+Касание в зоне ставит стик под палец, им и управляешь.	Um toque na zona põe o stick sob o dedo, e você dirige com ele.
+Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	Um toque na zona põe o stick sob o dedo, e você dirige com ele; um toque curto — um clique nesse ponto.
+Касание или удержание	Toque ou segurar
+Кастомное управление	Controle personalizado
+Квадрат	Quadrado
+Клавиатура	Teclado
+Клавиша корня	Tecla da raiz
+Клавиши	Teclas
+Кнопка	Tecla
+Кнопка «Транспорта»: в игре видна только в машине, танке и поезде.	Um botão de «Veículo»: no jogo aparece só em carro, tanque ou trem.
+Кнопка меню	Botão de menu
+Кнопки	Botões
+Кнопки геймпада (нажимаются вместе)	Botões do controle (pressionados juntos)
+Кнопки меню (вылетают из корня):	Botões do menu (saem da raiz):
+Кнопки транспорта	Botões de veículo
+Кнопки у мини-карты	Botões junto ao minimapa
+Кнопку меню можно двигать пальцем прямо на экране.	O botão de menu pode ser movido com o dedo direto na tela.
+Кнопок	Botões
+Код	Código
+Код скопирован	Código copiado
+Колесо прокрутки	Roda do mouse
+Консоль (print, ошибки)	Console (print, erros)
+Контур	Contorno
+Копировать	Copiar
+Копировать код	Copiar código
+Копия	Copiar
+Корень — тоже кнопка (касание — клавиша, удержание — меню)	A raiz também é um botão (toque — tecla, segurar — menu)
+Край	Borda
+Край экрана	Borda da tela
+Край, % (сплошной от края внутрь)	Borda, % (sólido da borda para dentro)
+Крестовина	Direcional
+Круг	Círculo
+Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Círculo — este elemento: toque dentro dele e puxe para fora — o carro segue o dedo, para a frente ou de ré. O tamanho do círculo — abaixo.
+Круговой	Radial
+Кэш атласов игры — быстрая загрузка со второго запуска	Cache de atlas do jogo — carregamento rápido a partir do segundo início
+Кэш атласов удалён	Cache de atlas apagado
+Кэша атласов нет.	Não há cache de atlas.
+Лента	Faixa
+Лента (вести)	Faixa (arrastar)
+Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Faixa: deslize o dedo. Uma faixa alta rola para cima e para baixo, uma larga para os lados (aba «Camadas»).
+Локальная сеть (одна Wi-Fi)	Rede local (um mesmo Wi-Fi)
+Лёгкое ×2\nпочти без потери качества	Leve ×2\nquase sem perda de qualidade
+Машина и танк	Carro e tanque
+Машина и танк: коснись середины экрана и тяни — едет за пальцем, вперёд или задом.	Carro e tanque: toque no meio da tela e puxe — ele segue o dedo, para a frente ou de ré.
+Машина и танк: стик слева, машина едет туда, куда стик.	Carro e tanque: um stick à esquerda, o carro vai para onde o stick aponta.
+Меню из нескольких частей (из Factory): число кнопок меняется только там.	Um menu de várias partes (do Factory): o número de botões só muda lá.
+Меню: «Управление» (Тач / Курсор, размер курсора, темы кнопок, это обучение), «Производительность» (HUD), «Сеть» (игра по сети).	Menu: «Controle» (Toque / Cursor, tamanho do cursor, temas dos botões, este tutorial), «Desempenho» (HUD), «Rede» (jogo em rede).
+Минимальное управление	Controle mínimo
+На фото не найден QR-код	Nenhum código QR encontrado na foto
+Надпись	Rótulo
+Надпись (пусто — по клавишам)	Rótulo (vazio — pelas teclas)
+Нажми клавишу	Pressione uma tecla
+Назад некуда	Nada para desfazer
+Название ГП — слева от полосы, она остаётся по центру своих пунктов	Nome da GPU — à esquerda da barra, que continua centralizada nos seus itens
+Настройки сети	Configurações de rede
+Насыщенность	Saturação
+Не закрывайте приложение. Если перенос прервётся, он продолжится при следующем запуске.	Não feche o app. Se a transferência for interrompida, ela continua no próximo início.
+Не записано: 	Não salvo: 
+Не короче 8 знаков; длиннее — надёжнее. QR сменится, игроки в игре останутся.	No mínimo 8 caracteres; mais longo é mais seguro. O QR muda, os jogadores no jogo ficam.
+Не получилось: 	Falhou: 
+Не профиль FNative: 	Não é um perfil do FNative: 
+Не сохранено: 	Não salvo: 
+Не сохранять	Não salvar
+Не удалось проверить обновления: нет связи с GitHub	Não foi possível verificar atualizações: sem conexão com o GitHub
+Не удалось сохранить: 	Não foi possível salvar: 
+Не удалён	Não apagado
+Неверный пароль (или код повреждён)	Senha incorreta (ou código danificado)
+Неон	Neon
+Неон и эффект	Neon e efeito
+Нет	Não
+Нет браузера: 	Sem navegador: 
+Нет клавиш: кнопка ничего не нажимает.	Sem teclas: o botão não pressiona nada.
+Нет папки 	Pasta inexistente 
+Нет файлов .fnp: положи профиль в Download или Download/FNative-profiles	Sem arquivos .fnp: coloque um perfil em Download ou Download/FNative-profiles
+Новая кнопка	Nova tecla
+Новое приглашение (старое перестанет пускать)	Novo convite (o antigo deixa de deixar entrar)
+Новый игрок	Novo jogador
+Новый профиль	Novo perfil
+Новый элемент	Novo elemento
+Обновление игры	Atualização do jogo
+Обновление установлено — перезапускаю игру…	Atualização instalada — reiniciando o jogo…
+Обучение	Tutorial
+Обучение показывает минимальное управление: выбери «Минимальное управление»	O tutorial mostra o controle mínimo: escolha «Controle mínimo»
+Общая	Geral
+Общая видимость, %	Visibilidade geral, %
+Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Armazenamento compartilhado (Download/factorio):\n+ visível nos gerenciadores de arquivos e pelo computador via USB: mods, saves, troca do jogo;\n+ continua ao desinstalar o app; uma pasta para o FNative e o FNative Lab (se instalado);\n− mais lento: carregamento, saves e instalação de atualizações passam pela camada do Android (FUSE).
+Общий размер, %	Tamanho geral, %
+Обычные сектора (без своего вида кнопок)	Setores simples (sem aparência própria de botão)
+Ограничение UPS: 	Limite de UPS: 
+Одноразовое приглашение (одно на игрока)	Convite de uso único (um por jogador)
+Около 7 секунд на пакет, потом игра перезапустится сама.	Cerca de 7 segundos por pacote, depois o jogo reinicia sozinho.
+Окружность	Anel
+Описание (развернуть)	Descrição (expandir)
+Описание (свернуть)	Descrição (recolher)
+Оранжевый	Laranja
+Остановить сеть	Parar a rede
+Ответный код FNative (⚙ → Сеть → Вставить код):\n	Código de resposta do FNative (⚙ → Rede → Colar código):\n
+Ответный код не принят: 	Código de resposta não aceito: 
+Ответный код принят: стучусь к гостю	Código de resposta aceito: batendo no convidado
+Отказать	Recusar
+Отклонён	Recusado
+Отключить	Desconectar
+Открытие	Abertura
+Открыть	Abrir
+Отладка	Depuração
+Отмена	Cancelar
+Отсканируй QR-приглашение хоста камерой, выбери фото/скриншот с QR или вставь присланный код. Настраивать ничего не нужно: настройки сети придут из QR хоста.	Escaneie com a câmera o convite QR do anfitrião, escolha uma foto/captura com o QR ou cole o código recebido. Nada para configurar: as configurações de rede vêm no QR do anfitrião.
+Отступ, %	Margem, %
+Очистить	Limpar
+Ошибка в коде кнопки 	Erro no código da tecla 
+Панель	Painel
+Папка вернётся в Download/factorio (или factorio-2, если та занята).	A pasta volta para Download/factorio (ou factorio-2, se aquela estiver ocupada).
+Параметры кнопки: 	Configurações da tecla: 
+Пароль QR — скажи его игрокам отдельно от QR (голосом, сообщением). Без пароля QR не прочитать.	Senha do QR — diga aos jogadores separadamente do QR (de viva voz, por mensagem). Sem ela o QR não pode ser lido.
+Пароль приглашения	Senha do convite
+Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз).	O primeiro início demora mais: os atlas são recodificados (uma vez, com o cache de atlas).
+Перезапустить	Reiniciar
+Перезапустить игру	Reiniciar o jogo
+Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт.	Reiniciar o jogo? O jogo não é salvo: o progresso não salvo será perdido.
+Перенести	Mover
+Перенести игру во внутреннюю память	Mover o jogo para o armazenamento interno
+Перенос игры	Movendo o jogo
+Перенос не начат: 	Transferência não iniciada: 
+Перенос прервался: 	Transferência interrompida: 
+Перетащи кнопку — сдвинуть, уголок — размер	Arraste um botão — movê-lo, o canto — o tamanho
+Перетащи кнопку — сдвинуть; уголок — размер; «Код» — что она делает	Arraste uma tecla para movê-la; o canto muda o tamanho; «Código» é o que ela faz
+Пикселизация, % (0 — нет)	Pixelização, % (0 — nenhuma)
+Пинг и поддержка связи, с	Ping e manutenção da conexão, s
+Плотность сетки	Densidade da grade
+Поверх	Por cima
+Поворот значка, ° (минус — против часовой)	Rotação do ícone, ° (menos — anti-horário)
+Поворот, °	Rotação, °
+Поворот, ° (минус — против часовой)	Rotação, ° (menos — anti-horário)
+Повторить	Tentar de novo
+Под фигурой	Sob a forma
+Поделиться	Compartilhar
+Подключение	Conexão
+Подключиться	Conectar
+Подтверждать каждого нового игрока	Aprovar cada novo jogador
+Поезд — всегда кнопками (их видно в редакторе при «Кнопки»). Части транспорта видны в игре только в транспорте.	Trem — sempre com botões (visíveis no editor com «Botões»). As partes do veículo só aparecem no jogo dentro de um veículo.
+Позже	Depois
+Пока держишь — палец двигает мышь	Enquanto segura — o dedo move o mouse
+Пока никого. Покажи QR-приглашение.	Ninguém ainda. Mostre o convite QR.
+Показать сетку	Mostrar a grade
+Показывать	Mostrar
+Показывать стик	Mostrar o stick
+Показывать стик (в покое — в середине зоны)	Mostrar o stick (parado — no meio da zona)
+Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. Полоса шириной по своим пунктам.	Barra superior: FPS · UPS · watts · CPU · GPU · RAM · ping — o que estiver ativado abaixo, nesta ordem. A barra tem a largura dos seus itens.
+Поменять можно в любой момент: шестерёнка → «Управление».	Você pode mudar a qualquer momento: engrenagem → «Controle».
+Помни: при удалении приложения или «Очистить данные» игра с сохранениями удалится.	Lembre-se: desinstalar o app ou «Limpar dados» apaga o jogo com seus saves.
+Понимаю, дальше	Entendi, próximo
+Порт для игры у гостя	Porta do jogo no convidado
+Порт сервера игры у хоста	Porta do servidor do jogo no anfitrião
+Порты и время:	Portas e tempos:
+Последнее предупреждение	Último aviso
+Правка	Editar
+Пресет (применяется при создании сети):	Predefinição (usada ao criar a rede):
+При касании	Ao tocar
+При нажатии	Ao pressionar
+Приглашение	Convite
+Приглашение в сеть FNative (⚙ → Сеть → Подключиться → Вставить код):\n	Convite para uma rede FNative (⚙ → Rede → Conectar → Colar código):\n
+Приглашение, похоже, устарело — пробую всё равно	O convite parece expirado — tentando mesmo assim
+Применить	Aplicar
+Проба	Testar
+Пробивка NAT длится, с	Duração da perfuração de NAT, s
+Пробивка NAT через STUN	Perfuração de NAT via STUN
+Проброс порта на роутере (UPnP)	Redirecionamento de porta no roteador (UPnP)
+Проверить	Verificar
+Проверять обновления при запуске	Verificar atualizações ao iniciar
+Прозрачность … видимость	Transparência … visibilidade
+Прозрачные кнопки	Botões transparentes
+Пропустить	Pular
+Профили	Perfis
+Профиль	Perfil
+Профиль «Factorio»: кнопки, ярлыки игры, шторка быстрой панели, радиальное меню. Всё двигается и настраивается карандашом.	O perfil «Factorio»: botões, atalhos do jogo, a gaveta da barra rápida, um menu radial. Tudo se move e se ajusta com o lápis.
+Профиль геймпада	Perfil do controle
+Профиль ▾	Perfil ▾
+Профиль: 	Perfil: 
+Прямоугольник	Retângulo
+Пузыри	Bolhas
+Пустить	Deixar entrar
+Пути подключения:	Caminhos de conexão:
+Работа в фоне	Trabalho em segundo plano
+Работать в фоне	Rodar em segundo plano
+Радиальное меню	Menu radial
+Размер значка, %	Tamanho do ícone, %
+Размер и видимость	Tamanho e visibilidade
+Размер кнопки	Tamanho do botão
+Размер, %	Tamanho, %
+Рамка	Moldura
+Рамка как у кнопок игры: светлый верх, тень по краям и снизу; вдавленная — как нажатая кнопка.	Uma moldura como a dos botões do jogo: topo claro, sombra nas bordas e embaixo; afundada — como um botão pressionado.
+Раскладка	Layout
+Расположение игры	Local do jogo
+Расположение кнопок транспорта	Layout dos botões de veículo
+Редактировать	Editar
+Редактор геймпада	Editor do controle
+Редактор профилей	Editor de perfis
+Редактор с помощью кода	Editor com código
+Режим следования (центр тянется за пальцем)	Modo seguir (o centro segue o dedo)
+Рендер	Renderizador
+Ручка	Botão giratório
+Ручка (крутить)	Botão giratório (girar)
+Ручка вдоль края, % (0 — середина)	Alça ao longo da borda, % (0 — meio)
+Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	A alça na borda abre e fecha a gaveta. Mova a gaveta ao longo da borda.
+Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	A alça pode ser movida quando a gaveta é mais longa que a alça ao longo da borda: em cima e embaixo — como linha, na lateral — como coluna (ou uma grade mais larga).
+Ряд клавиш	Fileira de teclas
+С движением мыши: палец водит курсор, короткое касание — клик.	Com movimento do mouse: o dedo conduz o cursor, um toque curto — um clique.
+Сбросить	Redefinir
+Сбросить к «Стандарту»	Voltar ao «Padrão»
+Сбросить кэш атласов	Redefinir o cache de atlas
+Сбросить кэш атласов (%d МБ)? Игра соберёт его заново при следующем запуске (дольше обычного).	Redefinir o cache de atlas (%d MB)? O jogo o cria de novo no próximo início (mais devagar que o normal).
+Свернуть или развернуть	Recolher ou expandir
+Сверху	Em cima
+Свободно (без сетки)	Livre (sem grade)
+Свободно: без сетки	Livre: sem grade
+Свой пароль	Senha própria
+Своё меню	Menu próprio
+Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.	O jogo minimizado não para: a fábrica, a rede e o chat continuam, sem som. Uma notificação fica na barra. Gasta bateria.
+Сейчас работает: OpenGL ES — Vulkan не запустился (	Rodando agora: OpenGL ES — o Vulkan não iniciou (
+Сейчас работает: OpenGL ES.	Rodando agora: OpenGL ES.
+Сейчас работает: Vulkan, 	Rodando agora: Vulkan, 
+Сейчас эта часть прозрачная — её не видно. Задай «Заливку» или включи «Контур» в разделе «Цвет» ниже,	Esta parte está transparente agora — não dá para ver. Defina um «Preenchimento» ou ative o «Contorno» na seção «Cor» abaixo,
+Сейчас: внутренняя память приложения	Agora: armazenamento interno do app
+Сейчас: общая память (Download)	Agora: armazenamento compartilhado (Download)
+Сейчас: оригинальные текстуры	Agora: texturas originais
+Сейчас: текстуры сжаты ×2 (лёгкое)	Agora: texturas reduzidas ×2 (leve)
+Сейчас: текстуры сжаты ×5 (сильное)	Agora: texturas reduzidas ×5 (forte)
+Сектора	Setores
+Сетка	Grade
+Сеть	Rede
+Сеть не запустилась: 	A rede não iniciou: 
+Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти	Compressão ASTC de atlas — de 3 a 4 vezes menos memória de vídeo
+Сжатие закончилось с ошибками	Compressão concluída com erros
+Сжатие текстур (	Compressão de texturas (
+Сжатие текстур игры	Compressão de texturas do jogo
+Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска (кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt	Reduzidos %d de %d PNG, %d MB → %d MB. O jogo os mostra após reiniciar (o cache de atlas é criado de novo, o primeiro carregamento demora mais).\nRelatório: Download/FactorioNative/compression-report.txt
+Сжать навсегда	Reduzir para sempre
+Сжимаю текстуры: 	Reduzindo texturas: 
+Сжимаю текстуры: 0%	Reduzindo texturas: 0%
+Сила неона, %	Intensidade do neon, %
+Сила фильтра, % (0 — оригинал, 100 — цвет надписи)	Intensidade do filtro, % (0 — original, 100 — cor do rótulo)
+Сила эффекта, %	Intensidade do efeito, %
+Сильное ×5\nкачество заметно хуже	Forte ×5\nqualidade visivelmente menor
+Символы	Símbolos
+Системный	Sistema
+Скачать	Baixar
+Скопировано	Copiado
+Скопировано: 	Copiado: 
+Скопировать в «До нажатия»	Copiar para «Antes de pressionar»
+Скопировать в «При нажатии»	Copiar para «Ao pressionar»
+Скругление, % (100 — круг)	Arredondamento, % (100 — círculo)
+Слева	Esquerda
+Слишком короткий пароль: нужно не меньше 8 знаков	Curta demais: pelo menos 8 caracteres
+Слои	Camadas
+Слои: кнопки	Camadas: botões
+Слои: центр	Camadas: centro
+Сначала выбери кнопку: коснись её	Primeiro escolha uma tecla: toque nela
+Сначала выбери элемент	Primeiro selecione um elemento
+Снизу	Embaixo
+Собираю адреса… (до 6 с)	Coletando endereços… (até 6 s)
+Создать	Criar
+Создать сеть	Criar rede
+Сохранено в Галерею: Pictures/FNative	Salvo na Galeria: Pictures/FNative
+Сохранено: 	Salvo: 
+Сохранить	Salvar
+Сохранить изменения управления?	Salvar as mudanças do controle?
+Список изменений — на странице релиза.	A lista de mudanças — na página da versão.
+Сплюснуть ↔ растянуть	Achatar ↔ esticar
+Справа	Direita
+Справка	Ajuda
+Справка скопирована	Ajuda copiada
+Спрашивает GitHub о новом релизе FNative; если он есть — окно со списком изменений. Установлено: 	Pergunta ao GitHub sobre uma nova versão do FNative; se houver — uma janela com a lista de mudanças. Instalada: 
+Срок приглашения, минут (0 — без срока)	Validade do convite, minutos (0 — sem prazo)
+Стекло	Vidro
+Стик	Stick
+Стик «Транспорта»: в игре виден только в машине и танке, машина едет туда, куда стик.	Um stick de «Veículo»: no jogo aparece só em carro e tanque, o carro vai para onde o stick aponta.
+Стик транспорта — отдельный элемент на экране (выбери его): машина едет туда, куда стик. Настраивается как стик.	O stick de veículo é um elemento separado na tela (selecione-o): o carro vai para onde o stick aponta. Ajusta-se como um stick.
+Стиль	Estilo
+Стиль всех элементов (цвета, контуры, эффекты; формы и места остаются)	Estilo de todos os elementos (cores, contornos, efeitos; formas e lugares continuam)
+Столбец	Coluna
+Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу после выбора — короткое обучение.	Uma coluna de Q, E, botão direito, R, Alt, Shift, Ctrl e um stick à esquerda. Logo após a escolha, um tutorial curto.
+Столбцов	Colunas
+Стрелки	Setas
+Строка	Linha
+Такой ID уже есть	Este ID já está em uso
+Текстуры сжаты	Texturas reduzidas
+Темы кнопок	Temas dos botões
+Тест	Teste
+Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Só com o renderizador OpenGL ES («Gráficos» → «Renderizador»): com o Vulkan nativo o jogo para em segundo plano.
+Только элементы одного вида: 	Só elementos de um tipo: 
+Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	Reduzir mesmo as texturas para sempre? A única volta é desinstalar o app e instalar o jogo de novo do zero (baixar do factorio.com ou extrair o arquivo).\n\nLeva alguns minutos. O jogo mostra as texturas reduzidas após reiniciar.
+Транспорт	Veículo
+Трекпад	Trackpad
+Удалить	Apagar
+Удалить драйвер	Apagar driver
+Удалить драйвер «	Apagar driver «
+Удалить драйвер…	Apagar driver…
+Удалить кнопку	Apagar botão
+Удалить кнопку 	Apagar a tecla 
+Удалить профиль «	Apagar perfil «
+Удалить свои кнопки и вернуть обычные стандартные?	Apagar os seus botões e voltar aos botões padrão de sempre?
+Уменьшает файлы текстур игры на диске: меньше места, качество картинки ниже. Видеопамять и FPS не меняются (игра сама пережимает текстуры для видеокарты). Меню, интерфейс и иконки не трогаются. Навсегда: вернуть нельзя.	Reduz os arquivos de texturas do jogo no disco: menos espaço, qualidade de imagem menor. A memória de vídeo e os FPS continuam iguais (o próprio jogo recomprime as texturas para a GPU). Menus, interface e ícones não são tocados. Para sempre: não pode ser desfeito.
+Управление сохранено	Controle salvo
+Устанавливается обновление игры	Instalando a atualização do jogo
+Установлена 	Instalada 
+Установлена последняя версия: 	A última versão está instalada: 
+Фиксировать ориентацию экрана	Fixar a orientação da tela
+Фильтр значка (в цвет надписи)	Filtro do ícone (para a cor do rótulo)
+Фон	Fundo
+Фон формы	Fundo da forma
+Форма	Forma
+Фото с QR-кодом	Foto com código QR
+Функции	Funções
+Хост видит 6 цифр у себя на экране. Спроси их у него.	O anfitrião vê 6 dígitos na tela dele. Peça a ele.
+Хост видит пароль у себя под QR. Спроси его у него.	O anfitrião vê a senha sob o QR dele. Peça a ele.
+Хост не отвечает напрямую. Покажи ему этот ответный QR (или отправь фото): он отсканирует его в своей вкладке «Сеть», и телефоны пробьются друг к другу.	O anfitrião não responde diretamente. Mostre a ele este QR de resposta (ou envie uma foto): ele o escaneia na aba «Rede» dele, e os celulares abrem caminho um até o outro.
+Хост: «нет связи» после тишины, с	Anfitrião: «sem conexão» após silêncio, s
+Хост: ждать вернувшегося игрока, мин	Anfitrião: esperar um jogador que volta, min
+Цвет	Cor
+Цвет заливки	Cor do preenchimento
+Цвет контура	Cor do contorno
+Цвет надписи и значка	Cor do rótulo e do ícone
+Цвет неона	Cor do neon
+Цвет свечения	Cor do brilho
+Центр	Centro
+Центр, % (сплошной от центра наружу)	Centro, % (sólido do centro para fora)
+Цифры справа (Num)	Números à direita (Num)
+Четыре кнопки транспорта — отдельные элементы на экране (▲▼◀▶): выбери кнопку — вид, размер, клавиши как у кнопки.	Os quatro botões de veículo são elementos separados na tela (▲▼◀▶): escolha um botão — aparência, tamanho, teclas como num botão.
+Число	Número
+Чёрный фон	Fundo preto
+Шаг	Passo
+Шаг   ЦП потока симуляции %.2f мс, ЦП всей игры %.2f мс на шаг (%d шагов)\n\n	Tick  CPU da thread de atualização %.2f ms, CPU de todo o jogo %.2f ms por tick (%d ticks)\n\n
+Шаг вверх	Passo acima
+Шаг вниз	Passo abaixo
+Шаг вперёд	Refazer
+Шаг назад	Desfazer
+Шаг не восстановлен: 	Passo não restaurado: 
+Ширина зоны, % экрана	Largura da zona, % da tela
+Ширина рамки, %	Largura da moldura, %
+Ширина, dp	Largura, dp
+Шифрование: AES-256-GCM, ключи на каждого игрока. Выключить нельзя.	Criptografia: AES-256-GCM, chaves para cada jogador. Não pode ser desativada.
+Шторка у края	Gaveta na borda
+Экранный геймпад: игра включает своё управление для геймпада.	Controle na tela: o jogo ativa o seu controle de gamepad.
+Экспорт	Exportar
+Экспорт в Download/FNative-profiles	Exportar para Download/FNative-profiles
+Элемент	Elemento
+Это не код FNative	Isto não é um código do FNative
+Это ответный код гостя: его сканирует хост.	Este é o código de resposta de um convidado: quem o escaneia é o anfitrião.
+Это приглашение, а сеть создал ты сам. Чтобы подключиться к другому хосту, останови свою сеть.	Isto é um convite, mas a rede foi criada por você. Para se conectar a outro anfitrião, pare a sua rede.
+Эффект	Efeito
+Яркость: тёмный … светлый	Brilho: escuro … claro
+Ярлыки	Atalhos
+архив повреждён	arquivo danificado
+в meta.json нет файла драйвера (libraryName)	meta.json não tem arquivo do driver (libraryName)
+в архиве нет драйвера (.so)	não há driver no arquivo (.so)
+в игре	no jogo
+в сетевой игре: LAN, серверы factorio.com, наша сеть	no jogo em rede: LAN, servidores do factorio.com, a nossa rede
+внутренняя память	armazenamento interno
+выбрано: 	selecionado: 
+ждёт подтверждения	aguardando aprovação
+кадры в секунду	quadros por segundo
+коснись элемента, чтобы выбрать; веди, чтобы двигать	toque em um elemento para selecioná-lo; arraste para movê-lo
+курс 	rumo 
+лёгкое ×2	leve ×2
+мышь	mouse
+нагрузка видеочипа	carga da GPU
+нагрузка процессора	carga da CPU
+не хватает памяти для распаковки	memória insuficiente para extrair
+общая память (Download)	armazenamento compartilhado (Download)
+обычная	comum
+ошибка в коде	erro no código
+ошибка распаковки, код 	erro de extração, código 
+пакет 	pacote 
+память игры, как её считает Android (с видеопамятью), раз в 5 с	memória do jogo como o Android a conta (com a memória de vídeo), a cada 5 s
+параметры сжатия не поддерживаются	parâmetros de compressão não suportados
+пинг 	ping 
+пинг –	ping –
+распаковке нужно больше памяти, чем разрешено	a extração precisa de mais memória do que o permitido
+расход батареи (на зарядке — «зарядка»)	consumo de bateria (carregando — «carregando»)
+сильное ×5	forte ×5
+системный	sistema
+скорость игры, обновления в секунду	velocidade do jogo, atualizações por segundo
+стрелки	setas
+считаю…	calculando…
+тогда станет видно и форму.	então a forma também ficará visível.
+только прозрачные спрайты	só sprites transparentes
+хочет подключиться к твоей сети.	quer se conectar à sua rede.
+это не архив .xz	não é um arquivo .xz
+— без значка —	— sem ícone —
+— нет —	— nenhum —
+✓ работает	✓ funciona
+🎒 — слот быстрой панели игры (на кнопке его предмет, серый, если его нет в инвентаре) или ярлык игры.	🎒 — um espaço da barra rápida do jogo (o item dele no botão, cinza se não estiver no inventário) ou um atalho do jogo.
+Знаки	Sinais
+Интерфейс	Interface
+Сигналы	Sinais de circuito
+Бой	Combate
+Предметы	Itens
+Ещё предметы	Mais itens
+Жидкости, боеприпасы	Fluidos, munição
+Интерфейс игры	Interface do jogo
+Тревоги	Alertas
+Технологии	Tecnologias
+Враги, природа	Inimigos, natureza
+Буквы	Letras
+Ватты	Watts
+ЦП, %	CPU, %
+ГП, %	GPU, %
+Пинг	Ping
+Стандарт	Padrão
+Дом (одна Wi-Fi)	Casa (um Wi-Fi)
+Мобильный интернет	Internet móvel
+Без сторонних серверов	Sem servidores de terceiros
+Строгая защита	Proteção rígida
+Вручную	Manual
+Все пути: локальная сеть, IPv6, роутер (UPnP), пробивка NAT через STUN. Хост подтверждает новых игроков. Приглашение действует 30 минут.	Todos os caminhos: rede local, IPv6, roteador (UPnP), perfuração de NAT via STUN. O anfitrião aprova novos jogadores. O convite vale 30 minutos.
+Только локальная сеть: телефоны в одной Wi-Fi. Никаких запросов в интернет. Игроки входят без подтверждения.	Só rede local: celulares no mesmo Wi-Fi. Nenhum acesso à internet. Os jogadores entram sem aprovação.
+Для сотовой сети: IPv6 и пробивка NAT, долгая пробивка (5 минут). Чаще всего понадобится ответный QR гостя.	Para rede celular: IPv6 e perfuração de NAT, perfuração longa (5 minutos). Quase sempre será preciso o QR de resposta do convidado.
+Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Rede local, IPv6 e roteador, sem consultar servidores STUN de terceiros. Atrás do CGNAT da operadora não conecta.
+Как «Стандарт», плюс PIN (сообщи его голосом), приглашение на 10 минут и на одного игрока.	Como o «Padrão», mais PIN (diga em voz), convite de 10 minutos e para um jogador.
+Свои настройки ниже.	Configurações próprias abaixo.
+Factorio	Factorio
+HUD	HUD
+Агро наука	Ciência agr.
+Аквило	Aquilo
+Аккумулятор	Acumulador
+Алерт	Alerta
+Аммиак	Amônia
+Артиллерия	Artilharia
+Астероид	Asteroide
+Белый	Branco
+Бетон	Concreto
+Бирюза	Turquesa
+Болото	Pântano
+Бронза	Bronze
+Броня	Armadura
+Буровая	Broca
+Вейпор	Vapor
+Вода	Água
+Воен. наука	Ciência mil.
+Вольфрам	Tungstênio
+Вулканус	Vulcanus
+Глеба	Gleba
+Глубина	Águas profundas
+Голмий	Hólmio
+Голограмма	Holograma
+Голубой	Azul-celeste
+Двигатель	Motor
+Дерево	Madeira
+Дымка	Névoa
+Ж/д	Trilho
+Железо	Ferro
+Жёлт. наука	Ciência amarela
+Жёлтая лента	Esteira amarela
+Жёлтый	Amarelo
+Завод	Fábrica
+Запрос	Requisitante
+Зел. наука	Ciência verde
+Зелёный провод	Fio verde
+Значки светлые	Ícones claros
+Золото	Ouro
+Индастр. круг	Industr. redondo
+Индастр. оранж	Industr. laranja
+Индастриал	Industrial
+Индиго	Índigo
+Камень	Pedra
+Камуфляж	Camuflagem
+Карбон	Carbono
+Киберпанк	Cyberpunk
+Кислота	Ácido
+Комбинатор	Combinador
+Конвейер	Esteira
+Косм. наука	Ciência espacial
+Космос	Espaço
+Кр. наука	Ciência vermelha
+Красная лента	Esteira vermelha
+Красный	Vermelho
+Красный провод	Fio vermelho
+Крио наука	Ciência crio
+Круг неон	Redondo neon
+Круг оранж.	Redondo laranja
+Круг светлый	Redondo claro
+Кусаки	Mordedores
+Лаборатория	Laboratório
+Лава	Lava
+Лаванда	Lavanda
+Лазер	Laser
+Лайм	Lima
+Лампа	Lâmpada
+Латунь	Latão
+Лес	Floresta
+Литий	Lítio
+Лёгк. нефть	Óleo leve
+Манипулятор	Insersor
+Матрица	Matriz
+Медь	Cobre
+Металлург.	Metalúrgico
+Мина	Mina
+Молния	Raio
+Монитор	Monitor
+Мох	Musgo
+Мята	Menta
+Нефть	Petróleo bruto
+Нуар	Noir
+Нувис	Nauvis
+Огнемёт	Lança-chamas
+Океан	Oceano
+Орбита	Órbita
+Осень	Outono
+Пар	Vapor
+Пепел	Cinza
+Песок	Areia
+Петрогаз	Gás de petróleo
+Печь	Fornalha
+Пещера	Caverna
+Пиксель	Pixel
+Пилюля	Pílula
+Плазма	Plasma
+Пластик	Plástico
+Платформа	Plataforma
+Подстанция	Subestação
+Поезд	Trem
+Провод	Cabo de cobre
+Прометий	Promécio
+Пульт жёлтый	Console amarelo
+Пульт зелёный	Console verde
+Пульт матовый	Console fosco
+Пульт оранж.	Console laranja
+Пульт ретро	Console retrô
+Пульт светлый	Console claro
+Пульт синий	Console azul
+Пульт стекло	Console vidro
+Пульт тёмный	Console escuro
+Пурпур	Púrpura
+Пустыня	Deserto
+Радар	Radar
+Ракета	Foguete
+Ракетная шахта	Silo de foguete
+Рассвет	Amanhecer
+Реактор	Reator
+Ретро	Retrô
+Ржавчина	Ferrugem
+Робот	Robô
+Розовый	Rosa
+Руины	Ruínas
+Сакура	Sakura
+Сборщик	Montadora
+Серебро	Prata
+Сигнал	Sinal
+Син. наука	Ciência azul
+Синий	Azul
+Синтвейв	Synthwave
+Синяя лента	Esteira azul
+Скала	Rocha
+Смазка	Lubrificante
+Снег	Neve
+Солн. панель	Painel solar
+Сталь	Aço
+Стальной круг	Aço redondo
+Стена	Muro
+Строитель	Construtor
+Сумерки	Anoitecer
+Сундук	Baú
+Танк	Tanque
+Тень	Sombra
+Терминал	Terminal
+Титан	Titânio
+Только значки	Só ícones
+Трава	Grama
+Трубы	Canos
+Турбо лента	Esteira turbo
+Турель	Torreta
+Тяж. нефть	Óleo pesado
+Уголь	Carvão
+Уран	Urânio
+Ф: Вкладка	F: Aba
+Ф: Достижение	F: Conquista
+Ф: Зелёная	F: Verde
+Ф: Карта	F: Mapa
+Ф: Красная	F: Vermelha
+Ф: Ночь	F: Noite
+Ф: Окно	F: Janela
+Ф: Опасность	F: Perigo
+Ф: Подсказка	F: Dica
+Ф: Слот	F: Espaço
+Ф: Тревога	F: Alarme
+Ф: Чертёж	F: Planta
+Фиол. наука	Ciência prod.
+Фторкетон	Fluorocetona
+Фулгора	Fulgora
+Хайтек	Alta tecnologia
+Хаки	Cáqui
+Хотбар	Barra rápida
+Хром	Cromo
+Цистерна	Vagão-tanque
+Чёрный	Preto
+Шоколад	Chocolate
+Электромаг.	Eletromagn.
+Эскиз	Esboço
+OpenGL ES	OpenGL ES
+Клавиша (держать)	Tecla (segurar)
+Касание / удержание	Toque / segurar
+Залипание	Travar
+Сочетание	Combinação
+Кнопка мыши	Botão do mouse
+Макрос	Macro
+Свой код	Código próprio

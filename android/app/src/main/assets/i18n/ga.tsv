@@ -229,3 +229,754 @@ factorio.com не сообщил размер	níor thug factorio.com an méid
 RAM в HUD: память игры, как её считает Android (вместе с видеопамятью), раз в 5 с	RAM sa HUD: cuimhne an chluiche mar a chomhaireann Android í (cuimhne físe san áireamh), gach 5 s
 Клавиатура в стиле игры	Méarchlár i stíl an chluiche
 Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.	Méarchlár ar an scáileán déanta de chnaipí an chluiche in ionad mhéarchlár an chórais: leagan amach theanga an fhóin agus Béarla, siombailí. Ní thaispeántar é nuair atá méarchlár ceangailte.
+\n\nКартинка станет хуже, место на диске освободится. Скорость игры и видеопамять не изменятся.\n\n	\n\nBeidh an pictiúr níos measa, saorfar spás diosca. Ní athraíonn luas an chluiche ná an chuimhne fhíse.\n\n
+\n\nПеренос идёт по файлу: если он прервётся, то продолжится при следующем запуске.	\n\nBogtar comhad ar chomhad: má bhristear é, leanann sé ar aghaidh ag an gcéad tosú eile.
+\nPIN скажу отдельно.	\nInseoidh mé an PIN duit ar leith.
+\nОн продолжится при следующем запуске приложения (или нажми «Повторить»).	\nLeanfaidh sé ar aghaidh ag an gcéad tosú eile den aip (nó tapáil «Triail arís»).
+\nРазмер: считаю…	\nMéid: á ríomh…
+ · вход с твоего подтверждения	 · isteach le do cheadú
+ · на одного игрока	 · d’imreoir amháin
+ — в игре не найдены	 — gan aimsiú sa chluiche
+ — подробности в редакторе	 — sonraí san eagarthóir
+ — развернуть	 — oscail
+ — свернуть	 — fill
+ → апскейл до 	 → méadaithe go 
+%d %% · %.2f из %.2f ГБ · %.0f МБ/с	%d %% · %.2f as %.2f GB · %.0f MB/s
+(копия)	(cóip)
+(пусто)	(folamh)
+) навсегда изменит файлы игры в её папке:\n	) athróidh sé comhaid an chluiche ina fhillteán go deo:\n
+, новая — 	, nua — 
+, рендер 	, rindreálaí 
+. Интерфейс игры при апскейле крупнее.	. Le méadú, bíonn comhéadan an chluiche níos mó.
+. Свой драйвер не загрузился — взят системный	. Níor lódáladh an tiománaí féin — úsáidtear tiománaí an chórais
+; драйвер: 	; tiománaí: 
+ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (an córas, OpenGL ES thar Vulkan)
+FNative работает в фоне	Tá FNative ag rith sa chúlra
+FNative: ответный код	FNative: cód freagra
+FNative: приглашение в сеть	FNative: cuireadh chuig an líonra
+HUD сверху	HUD ag an mbarr
+ID: латиница, цифры и _, не с цифры	ID: litreacha Laidineacha, digití agus _, gan tosú le digit
+IPv6 напрямую	IPv6 go díreach
+OpenGL ES — нативный на 97 %	OpenGL ES — 97 % dúchasach
+PIN из 6 цифр (не в QR, сообщи его отдельно)	PIN 6 dhigit (ní sa QR, inis é ar leith)
+PIN хоста	PIN an óstaigh
+STUN-серверы (через пробел):	Freastalaithe STUN (scartha le spásanna):
+UDP-порт туннеля (0 — случайный)	Port UDP an tolláin (0 — randamach)
+Vulkan — нативный на 100 %	Vulkan — 100 % dúchasach
+Vulkan-рендер не подходит к этой версии игры	Ní oireann rindreálaí Vulkan don leagan seo den chluiche
+«При нажатии» — вид панели, пока держишь кнопку шторки.	«Nuair a bhrúitear» — cuma an phainéil fad a choinníonn tú cnaipe an tarraiceáin.
+» выбран — нужен перезапуск игры	» roghnaithe — atosaigh an cluiche
+Архив драйвера	Cartlann an tiománaí
+Без камеры: выбери фото с QR или вставь код	Gan ceamara: roghnaigh grianghraf leis an QR nó greamaigh an cód
+Без касания	Gan tadhall
+Без срока	Gan teorainn ama
+Библиотека	Leabharlann
+Библиотека скопирована	Cóipeáladh an leabharlann
+Блум	Breo
+Быстрая панель и ярлыки	Barra tapa agus aicearraí
+В игре: Мультиплеер → Создать игру. Если игра требует учётную запись factorio.com, отключи в настройках сервера проверку пользователей (Verify user identity).	Sa chluiche: Ilimreoirí → Óstáil cluiche. Má iarrann an cluiche cuntas factorio.com, múch fíorú úsáideoirí i socruithe an fhreastalaí (Verify user identity).
+В машине, танке и поезде включает езду, как «Кнопки транспорта» у минимального управления; стики профиля на это время прячутся. В игре сам элемент не виден.	I gcarr, i dtanc agus i dtraein, cuireann sé an tiomáint ar siúl mar «Cnaipí feithicle» an rialaithe íosta; folaítear maidí an phróifíle idir an dá linn. Níl an eilimint féin le feiceáil sa chluiche.
+В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. Паукотрон — стиком.	I gcarr, i dtanc agus i dtraein: ar chlé chun tosaigh agus siar, ar dheis ar chlé agus ar dheis; folaítear an maide idir an dá linn. Spidertron — leis an maide.
+В папке Download нет .zip. Положи туда архив драйвера (Turnip и т. п., как для Winlator) и нажми снова.	Níl aon .zip in Download. Cuir cartlann tiománaí ann (Turnip agus a leithéid, mar a úsáidtear do Winlator) agus tapáil arís.
+В центре	Sa lár
+Вверх	Suas
+Вдавленная	Brúite isteach
+Веди по ряду — листать; касание — клавиша; удержание — держать клавишу.	Sleamhnaigh feadh an ró — scrollú; tapáil — eochair; coinnigh — coinnigh an eochair.
+Вернуть игру в общую память (Download)	Bog an cluiche ar ais go dtí an stóras comhroinnte (Download)
+Вернуть оригинальные текстуры будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	Ní féidir na huigeachtaí bunaidh a fháil ar ais. An t-aon bhealach ar ais ná tosú as an nua: an aip a dhíshuiteáil (agus fillteán an chluiche a scriosadh), FNative a shuiteáil arís, ansin an cluiche a íoslódáil ón suíomh oifigiúil factorio.com nó é a dhíphacáil ón gcartlann.
+Вернуть стандартную раскладку геймпада (в стиле этого профиля)?	Leagan amach caighdeánach an rialtáin a athbhunú (i stíl an phróifíle seo)?
+Вернуть четыре кнопки транспорта (вперёд, назад, влево, вправо)?	Na ceithre chnaipe feithicle a athbhunú (chun tosaigh, siar, ar chlé, ar dheis)?
+Вертикально	Ingearach
+Верхний ряд — клавиши 1…0, нижний — Ctrl + 1…0, как в игре.	An ró uachtair — eochracha 1…0, an ró íochtair — Ctrl + 1…0, mar atá sa chluiche.
+Взять форму	Glac an cruth
+Вид	Cuma
+Вид («Слои»), размер и видимость — общие для всех выбранных; клавиши, надписи и значки у каждого свои. Касание по одному элементу — снова по одному.	Tá an chuma («Sraitheanna»), an méid agus an infheictheacht comhroinnte idir gach a roghnaíodh; fanann eochracha, lipéid agus deilbhíní ag gach ceann. Tadhall le heilimint amháin — ceann ar cheann arís.
+Вид меню	Cuma an roghchláir
+Видимость кнопок: 	Infheictheacht na gcnaipí: 
+Видимость, %	Infheictheacht, %
+Видно клавиш	Eochracha le feiceáil
+Влево	Ar chlé
+Вложенные кнопки (вылетают из этой):	Cnaipí neadaithe (eitlíonn siad as an gceann seo):
+Вниз	Síos
+Внимание: это безвозвратно	Aire: ní féidir é seo a chealú
+Внутренняя память приложения (личная папка FNative, не сам APK):\n+ без прослойки FUSE — должна быть быстрее (на телефонах ещё не замерено);\n+ другие приложения её не видят;\n− удаляется вместе с приложением и при «Очистить данные» — вместе с сохранениями и модами!\n− файловый менеджер её не видит: моды и сохранения класть труднее;\n− FNative Lab (если установлена) перестанет находить игру: у каждого приложения своя внутренняя память.	Stóras inmheánach na haipe (fillteán príobháideach FNative, ní an APK féin):\n+ gan sraith FUSE — ba chóir go mbeadh sé níos tapúla (gan tomhas ar ghutháin go fóill);\n+ ní fheiceann aipeanna eile é;\n− scriostar é leis an aip agus le «Glan sonraí» — mar aon le sábhálacha agus modanna!\n− ní fheiceann bainisteoirí comhad é: is deacra modanna agus sábhálacha a chur leis;\n− ní aimseoidh FNative Lab (má tá sé suiteáilte) an cluiche a thuilleadh: tá a stóras inmheánach féin ag gach aip.
+Вперёд	Chun tosaigh
+Вперёд некуда	Faic le hathdhéanamh
+Вправо	Ar dheis
+Время перехода, мс	Am aistrithe, ms
+Вставить код	Greamaigh cód
+Второй цвет градиента	An dara dath grádáin
+Выберите управление	Roghnaigh an rialú
+Выбор драйвера не записан: 	Níor sábháladh rogha an tiománaí: 
+Выбрано: 	Roghnaithe: 
+Выбрать	Roghnaigh
+Выбрать несколько (держать)	Roghnaigh roinnt (coinnigh)
+Высота зоны, % экрана	Airde an chrios, % den scáileán
+Высота, dp	Airde, dp
+Вышло обновление 	Nuashonrú ar fáil 
+Горячая клавиша	Aicearra
+Горячие клавиши (нажимаются вместе)	Aicearraí (brúite le chéile)
+Готовое	Réamhdhéanta
+Градиент	Grádán
+График времени кадра — под полосой, по центру, её ширины	Graf ama fráma — faoin mbarra, sa lár, chomh leathan leis
+Графика	Grafaic
+Две кнопки	Dhá chnaipe
+Движение мыши	Gluaiseacht na luiche
+Действует до 	Bailí go dtí 
+Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Tagann i bhfeidhm tar éis an cluiche a atosú («Grafaic» → «Atosaigh an cluiche»). Múch é má thuairteann an cluiche nó má ritheann sé as cuimhne.
+Держать и вести	Coinnigh agus sleamhnaigh
+Держи ☑ и касайся других элементов	Coinnigh ☑ agus tadhaill le heilimintí eile
+До нажатия	Roimh bhrú
+Добавить клавишу	Cuir eochair leis
+Добавлен профиль 	Cuireadh próifíl leis 
+Драйвер Vulkan (Adreno)	Tiománaí Vulkan (Adreno)
+Драйвер «	Tiománaí «
+Драйвер: 	Tiománaí: 
+Езда за пальцем	Tiomáin i ndiaidh na méire
+Езда стиком	Tiomáin leis an maide
+Если гость не может подключиться, он покажет ответный QR — отсканируй его:	Mura féidir le haoi ceangal, taispeánfaidh sé QR freagra — scan é:
+Ещё не соединён.	Gan cheangal fós.
+Жду закрытия игры…	Ag fanacht go ndúnfar an cluiche…
+Заблокировать	Cuir bac air
+Закрывать после нажатия	Dún tar éis brú
+Закрыть камеру	Dún an ceamara
+Заливка	Líonadh
+Залипание (касание — нажать, ещё касание — отпустить)	Greamaitheach (tapáil — brúigh, tapáil arís — scaoil)
+Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Moillíonn sé an cluiche féin: ag 30 UPS ritheann an mhonarcha ag leathluas, ach úsáideann an fón níos lú fuinnimh. Ná húsáid i gcluiche líonra: rachaidh an cluiche ar gcúl ar an bhfreastalaí.
+Запустить игру	Tosaigh an cluiche
+Защита:	Cosaint:
+Знак 	Comhartha 
+Значков нет: игра не найдена	Gan deilbhíní: níor aimsíodh an cluiche
+Значок	Deilbhín
+Значок привязан к кнопке (вращается вместе с ней)	Deilbhín ceangailte leis an gcnaipe (casann sé leis)
+Значок ✓	Deilbhín ✓
+Зона стика	Crios an mhaide
+Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n	Dúnfaidh an cluiche (sábháil ar dtús), bogfar na comhaid, ansin tosóidh an cluiche ón áit nua.\n\n
+Игра и сеть не остановлены. Звук выключен. Нажми, чтобы вернуться.	Ní stopann an cluiche ná an líonra. Tá an fhuaim múchta. Tapáil chun filleadh.
+Игра не зависла — пожалуйста, не закрывайте приложение.	Níl an cluiche reoite — ná dún an aip, le do thoil.
+Игра не найдена: 	Níor aimsíodh an cluiche: 
+Игра обновилась — перезапускаю	Nuashonraíodh an cluiche — á atosú
+Игра перенесена: 	Bogadh an cluiche: 
+Игра рисует 	Tarraingíonn an cluiche 
+Игроки: 	Imreoirí: 
+Игроков не больше (0 — без лимита)	Imreoirí ar a mhéad (0 — gan teorainn)
+Из фото	Ó ghrianghraf
+Импорт	Iompórtáil
+Импорт .zip из Download	Iompórtáil .zip ó Download
+Импорт драйвера	Iompórtáil tiománaí
+Импорт профиля	Iompórtáil próifíl
+Имя для хоста:	Ainm don óstach:
+Имя профиля	Ainm na próifíle
+Ищу файлы .fnp в Download и Download/FNative-profiles, новые сверху.	Ag lorg comhad .fnp in Download agus in Download/FNative-profiles, na cinn is nuaí ar dtús.
+К меню	Chuig an roghchlár
+К родительской кнопке	Chuig an gcnaipe tuismitheora
+Камера	Ceamara
+Канал к хосту	Nasc leis an óstach
+Капсула	Capsúl
+Касание	Tadhall
+Касание в зоне ставит стик под палец, им и управляешь.	Cuireann tadhall sa chrios an maide faoin méar, agus stiúrann tú leis.
+Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	Cuireann tadhall sa chrios an maide faoin méar, agus stiúrann tú leis; tadhall gearr — cliceáil san áit sin.
+Касание или удержание	Tapáil nó coinnigh
+Кастомное управление	Rialú saincheaptha
+Квадрат	Cearnóg
+Клавиатура	Méarchlár
+Клавиша корня	Eochair na fréimhe
+Клавиши	Eochracha
+Кнопка	Eochair
+Кнопка «Транспорта»: в игре видна только в машине, танке и поезде.	Cnaipe «Feithicle»: le feiceáil sa chluiche i gcarr, i dtanc nó i dtraein amháin.
+Кнопка меню	Cnaipe roghchláir
+Кнопки	Cnaipí
+Кнопки геймпада (нажимаются вместе)	Cnaipí rialtáin (brúite le chéile)
+Кнопки меню (вылетают из корня):	Cnaipí roghchláir (eitlíonn siad as an bhfréamh):
+Кнопки транспорта	Cnaipí feithicle
+Кнопки у мини-карты	Cnaipí in aice leis an mionléarscáil
+Кнопку меню можно двигать пальцем прямо на экране.	Is féidir cnaipe an roghchláir a bhogadh le méar díreach ar an scáileán.
+Кнопок	Cnaipí
+Код	Cód
+Код скопирован	Cóipeáladh an cód
+Колесо прокрутки	Roth scrollaithe
+Консоль (print, ошибки)	Consól (print, earráidí)
+Контур	Imlíne
+Копировать	Cóipeáil
+Копировать код	Cóipeáil an cód
+Копия	Cóipeáil
+Корень — тоже кнопка (касание — клавиша, удержание — меню)	Is cnaipe í an fhréamh freisin (tapáil — eochair, coinnigh — roghchlár)
+Край	Imeall
+Край экрана	Imeall an scáileáin
+Край, % (сплошной от края внутрь)	Imeall, % (soladach ón imeall isteach)
+Крестовина	Ceap treo
+Круг	Ciorcal
+Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Ciorcal — an eilimint seo: tadhaill istigh ann agus tarraing amach — leanann an carr an mhéar, chun tosaigh nó ar gcúl. Méid an chiorcail — thíos.
+Круговой	Gathach
+Кэш атласов игры — быстрая загрузка со второго запуска	Taisce atlas an chluiche — lódáil thapa ón dara tosú
+Кэш атласов удалён	Scriosadh taisce na n-atlas
+Кэша атласов нет.	Níl aon taisce atlas ann.
+Лента	Stiall
+Лента (вести)	Stiall (sleamhnaigh)
+Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Stiall: sleamhnaigh do mhéar. Scrollaíonn stiall ard suas agus síos, ceann leathan ar chlé agus ar dheis (cluaisín «Sraitheanna»).
+Локальная сеть (одна Wi-Fi)	Líonra áitiúil (Wi-Fi amháin)
+Лёгкое ×2\nпочти без потери качества	Éadrom ×2\nbeagnach gan chailliúint cáilíochta
+Машина и танк	Carr agus tanc
+Машина и танк: коснись середины экрана и тяни — едет за пальцем, вперёд или задом.	Carr agus tanc: tadhaill lár an scáileáin agus tarraing — leanann sé an mhéar, chun tosaigh nó ar gcúl.
+Машина и танк: стик слева, машина едет туда, куда стик.	Carr agus tanc: maide ar chlé, téann an carr an treo a dtaispeánann an maide.
+Меню из нескольких частей (из Factory): число кнопок меняется только там.	Roghchlár de roinnt codanna (ó Factory): ní athraítear líon na gcnaipí ach ansin.
+Меню: «Управление» (Тач / Курсор, размер курсора, темы кнопок, это обучение), «Производительность» (HUD), «Сеть» (игра по сети).	Roghchlár: «Rialú» (Tadhall / Cúrsóir, méid an chúrsóra, téamaí cnaipí, an treoir seo), «Feidhmíocht» (HUD), «Líonra» (cluiche líonra).
+Минимальное управление	Rialú íosta
+На фото не найден QR-код	Níor aimsíodh cód QR sa ghrianghraf
+Надпись	Lipéad
+Надпись (пусто — по клавишам)	Lipéad (folamh — de réir na n-eochracha)
+Нажми клавишу	Brúigh eochair
+Назад некуда	Faic le cealú
+Название ГП — слева от полосы, она остаётся по центру своих пунктов	Ainm an GPU — ar chlé den bharra, a fhanann sa lár ar a mhíreanna
+Настройки сети	Socruithe líonra
+Насыщенность	Sáithiúchán
+Не закрывайте приложение. Если перенос прервётся, он продолжится при следующем запуске.	Ná dún an aip. Má bhristear an bogadh, leanfaidh sé ar aghaidh ag an gcéad tosú eile.
+Не записано: 	Gan sábháil: 
+Не короче 8 знаков; длиннее — надёжнее. QR сменится, игроки в игре останутся.	8 gcarachtar ar a laghad; is sábháilte níos faide. Athraíonn an QR, fanann na himreoirí sa chluiche.
+Не получилось: 	Theip: 
+Не профиль FNative: 	Ní próifíl FNative í: 
+Не сохранено: 	Gan sábháil: 
+Не сохранять	Ná sábháil
+Не удалось проверить обновления: нет связи с GitHub	Níorbh fhéidir nuashonruithe a sheiceáil: gan cheangal le GitHub
+Не удалось сохранить: 	Níorbh fhéidir sábháil: 
+Не удалён	Gan scriosadh
+Неверный пароль (или код повреждён)	Pasfhocal mícheart (nó cód damáistithe)
+Неон	Neon
+Неон и эффект	Neon agus éifeacht
+Нет	Níl
+Нет браузера: 	Gan brabhsálaí: 
+Нет клавиш: кнопка ничего не нажимает.	Gan eochracha: ní bhrúnn an cnaipe faic.
+Нет папки 	Níl fillteán 
+Нет файлов .fnp: положи профиль в Download или Download/FNative-profiles	Gan comhaid .fnp: cuir próifíl in Download nó in Download/FNative-profiles
+Новая кнопка	Eochair nua
+Новое приглашение (старое перестанет пускать)	Cuireadh nua (ní ligfidh an seancheann isteach a thuilleadh)
+Новый игрок	Imreoir nua
+Новый профиль	Próifíl nua
+Новый элемент	Eilimint nua
+Обновление игры	Nuashonrú cluiche
+Обновление установлено — перезапускаю игру…	Suiteáladh an nuashonrú — an cluiche á atosú…
+Обучение	Treoir
+Обучение показывает минимальное управление: выбери «Минимальное управление»	Taispeánann an treoir an rialú íosta: roghnaigh «Rialú íosta»
+Общая	Coitianta
+Общая видимость, %	Infheictheacht iomlán, %
+Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Stóras comhroinnte (Download/factorio):\n+ le feiceáil i mbainisteoirí comhad agus ó ríomhaire thar USB: modanna, sábhálacha, an cluiche a athsholáthar;\n+ fanann sé nuair a dhíshuiteáiltear an aip; fillteán amháin do FNative agus FNative Lab (má tá sé suiteáilte);\n− níos moille: téann lódáil, sábháil agus suiteáil nuashonruithe trí shraith Android (FUSE).
+Общий размер, %	Méid iomlán, %
+Обычные сектора (без своего вида кнопок)	Earnálacha simplí (gan cuma chnaipe dá gcuid féin)
+Ограничение UPS: 	Teorainn UPS: 
+Одноразовое приглашение (одно на игрока)	Cuireadh aonuaire (ceann in aghaidh an imreora)
+Около 7 секунд на пакет, потом игра перезапустится сама.	Thart ar 7 soicind in aghaidh an phacáiste, ansin atosaíonn an cluiche leis féin.
+Окружность	Fáinne
+Описание (развернуть)	Cur síos (leathnaigh)
+Описание (свернуть)	Cur síos (laghdaigh)
+Оранжевый	Oráiste
+Остановить сеть	Stop an líonra
+Ответный код FNative (⚙ → Сеть → Вставить код):\n	Cód freagra FNative (⚙ → Líonra → Greamaigh cód):\n
+Ответный код не принят: 	Níor glacadh leis an gcód freagra: 
+Ответный код принят: стучусь к гостю	Glacadh leis an gcód freagra: ag cnagadh ar an aoi
+Отказать	Diúltaigh
+Отклонён	Diúltaithe
+Отключить	Dícheangail
+Открытие	Oscailt
+Открыть	Oscail
+Отладка	Dífhabhtú
+Отмена	Cealaigh
+Отсканируй QR-приглашение хоста камерой, выбери фото/скриншот с QR или вставь присланный код. Настраивать ничего не нужно: настройки сети придут из QR хоста.	Scan cuireadh QR an óstaigh leis an gceamara, roghnaigh grianghraf/gabháil scáileáin leis an QR nó greamaigh an cód a fuair tú. Faic le socrú: tagann socruithe an líonra ó QR an óstaigh.
+Отступ, %	Imeall, %
+Очистить	Glan
+Ошибка в коде кнопки 	Earráid i gcód na heochrach 
+Панель	Painéal
+Папка вернётся в Download/factorio (или factorio-2, если та занята).	Fillfidh an fillteán ar Download/factorio (nó factorio-2 má tá sé sin tógtha).
+Параметры кнопки: 	Socruithe na heochrach: 
+Пароль QR — скажи его игрокам отдельно от QR (голосом, сообщением). Без пароля QR не прочитать.	Pasfhocal an QR — inis do na himreoirí é ar leith ón QR (ó bhéal, i dteachtaireacht). Gan é ní féidir an QR a léamh.
+Пароль приглашения	Pasfhocal an chuiridh
+Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз).	Tógann an chéad tosú níos faide: athchódaítear na hatlais (uair amháin, le taisce na n-atlas).
+Перезапустить	Atosaigh
+Перезапустить игру	Atosaigh an cluiche
+Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт.	An cluiche a atosú? Ní shábháiltear an cluiche: caillfear dul chun cinn nach bhfuil sábháilte.
+Перенести	Bog
+Перенести игру во внутреннюю память	Bog an cluiche go dtí an stóras inmheánach
+Перенос игры	An cluiche á bhogadh
+Перенос не начат: 	Níor tosaíodh an bogadh: 
+Перенос прервался: 	Briseadh an bogadh: 
+Перетащи кнопку — сдвинуть, уголок — размер	Tarraing cnaipe — é a bhogadh, an cúinne — an méid
+Перетащи кнопку — сдвинуть; уголок — размер; «Код» — что она делает	Tarraing eochair chun í a bhogadh; athraíonn an cúinne a méid; is é «Cód» an rud a dhéanann sí
+Пикселизация, % (0 — нет)	Picteilíniú, % (0 — dada)
+Пинг и поддержка связи, с	Ping agus coinneáil beo, s
+Плотность сетки	Dlús na heangaí
+Поверх	Ar barr
+Поворот значка, ° (минус — против часовой)	Rothlú an deilbhín, ° (lúide — tuathal)
+Поворот, °	Rothlú, °
+Поворот, ° (минус — против часовой)	Rothlú, ° (lúide — tuathal)
+Повторить	Triail arís
+Под фигурой	Faoin gcruth
+Поделиться	Comhroinn
+Подключение	Ceangal
+Подключиться	Ceangail
+Подтверждать каждого нового игрока	Ceadaigh gach imreoir nua
+Поезд — всегда кнопками (их видно в редакторе при «Кнопки»). Части транспорта видны в игре только в транспорте.	Traein — le cnaipí i gcónaí (le feiceáil san eagarthóir le «Cnaipí»). Ní fheictear codanna feithicle sa chluiche ach i bhfeithicil.
+Позже	Níos déanaí
+Пока держишь — палец двигает мышь	Fad a choinnítear é — bogann an mhéar an luch
+Пока никого. Покажи QR-приглашение.	Duine ar bith fós. Taispeáin an cuireadh QR.
+Показать сетку	Taispeáin an eangach
+Показывать	Taispeáin
+Показывать стик	Taispeáin an maide
+Показывать стик (в покое — в середине зоны)	Taispeáin an maide (ar fos — i lár an chrios)
+Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. Полоса шириной по своим пунктам.	Barra ag an mbarr: FPS · UPS · vataí · CPU · GPU · RAM · ping — a bhfuil ar siúl thíos, san ord seo. Tá an barra chomh leathan lena mhíreanna.
+Поменять можно в любой момент: шестерёнка → «Управление».	Is féidir é a athrú am ar bith: roth fiaclach → «Rialú».
+Помни: при удалении приложения или «Очистить данные» игра с сохранениями удалится.	Cuimhnigh: scriosann díshuiteáil na haipe nó «Glan sonraí» an cluiche mar aon lena shábhálacha.
+Понимаю, дальше	Tuigim, ar aghaidh
+Порт для игры у гостя	Port an chluiche ag an aoi
+Порт сервера игры у хоста	Port fhreastalaí an chluiche ag an óstach
+Порты и время:	Poirt agus amanna:
+Последнее предупреждение	Rabhadh deireanach
+Правка	Cuir in eagar
+Пресет (применяется при создании сети):	Réamhshocrú (úsáidtear é nuair a chruthaítear líonra):
+При касании	Ar thadhall
+При нажатии	Nuair a bhrúitear
+Приглашение	Cuireadh
+Приглашение в сеть FNative (⚙ → Сеть → Подключиться → Вставить код):\n	Cuireadh chuig líonra FNative (⚙ → Líonra → Ceangail → Greamaigh cód):\n
+Приглашение, похоже, устарело — пробую всё равно	Is cosúil go bhfuil an cuireadh as dáta — ag triail mar sin féin
+Применить	Cuir i bhfeidhm
+Проба	Triail
+Пробивка NAT длится, с	Fad pollta NAT, s
+Пробивка NAT через STUN	Pollta NAT trí STUN
+Проброс порта на роутере (UPnP)	Atreorú poirt ar an ródaire (UPnP)
+Проверить	Seiceáil
+Проверять обновления при запуске	Seiceáil nuashonruithe ag an tosú
+Прозрачность … видимость	Trédhearcacht … infheictheacht
+Прозрачные кнопки	Cnaipí tréshoilseacha
+Пропустить	Scipeáil
+Профили	Próifílí
+Профиль	Próifíl
+Профиль «Factorio»: кнопки, ярлыки игры, шторка быстрой панели, радиальное меню. Всё двигается и настраивается карандашом.	An phróifíl «Factorio»: cnaipí, aicearraí an chluiche, tarraiceán an bharra thapa, roghchlár gathach. Bogtar agus socraítear gach rud leis an bpeann luaidhe.
+Профиль геймпада	Próifíl rialtáin
+Профиль ▾	Próifíl ▾
+Профиль: 	Próifíl: 
+Прямоугольник	Dronuilleog
+Пузыри	Bolgáin
+Пустить	Lig isteach
+Пути подключения:	Bealaí ceangail:
+Работа в фоне	Obair sa chúlra
+Работать в фоне	Rith sa chúlra
+Радиальное меню	Roghchlár gathach
+Размер значка, %	Méid an deilbhín, %
+Размер и видимость	Méid agus infheictheacht
+Размер кнопки	Méid an chnaipe
+Размер, %	Méid, %
+Рамка	Fráma
+Рамка как у кнопок игры: светлый верх, тень по краям и снизу; вдавленная — как нажатая кнопка.	Fráma cosúil le cnaipí an chluiche: barr geal, scáth feadh na n-imeall agus thíos; brúite isteach — cosúil le cnaipe brúite.
+Раскладка	Leagan amach
+Расположение игры	Suíomh an chluiche
+Расположение кнопок транспорта	Leagan amach na gcnaipí feithicle
+Редактировать	Cuir in eagar
+Редактор геймпада	Eagarthóir rialtáin
+Редактор профилей	Eagarthóir próifílí
+Редактор с помощью кода	Eagarthóir le cód
+Режим следования (центр тянется за пальцем)	Mód leanúna (leanann an lár an mhéar)
+Рендер	Rindreálaí
+Ручка	Cnapán
+Ручка (крутить)	Cnapán (cas)
+Ручка вдоль края, % (0 — середина)	Hanla feadh an imill, % (0 — lár)
+Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	Osclaíonn agus dúnann an hanla ag an imeall an tarraiceán. Bog an tarraiceán feadh an imill.
+Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	Is féidir an hanla a bhogadh nuair atá an tarraiceán níos faide ná an hanla feadh an imill: ag an mbarr agus ag an mbun — mar ró, ar an taobh — mar cholún (nó eangach níos leithne).
+Ряд клавиш	Ró eochracha
+С движением мыши: палец водит курсор, короткое касание — клик.	Le gluaiseacht luiche: stiúrann an mhéar an cúrsóir, tadhall gearr — cliceáil.
+Сбросить	Athshocraigh
+Сбросить к «Стандарту»	Athshocraigh go «Caighdeánach»
+Сбросить кэш атласов	Athshocraigh taisce na n-atlas
+Сбросить кэш атласов (%d МБ)? Игра соберёт его заново при следующем запуске (дольше обычного).	Taisce na n-atlas (%d MB) a athshocrú? Tógfaidh an cluiche arís í ag an gcéad tosú eile (níos moille ná mar is gnách).
+Свернуть или развернуть	Laghdaigh nó leathnaigh
+Сверху	Barr
+Свободно (без сетки)	Saor (gan eangach)
+Свободно: без сетки	Saor: gan eangach
+Свой пароль	Pasfhocal féin
+Своё меню	Roghchlár féin
+Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.	Ní stopann an cluiche íoslaghdaithe: leanann an mhonarcha, an líonra agus an comhrá ar aghaidh, gan fuaim. Fanann fógra sa scáth. Úsáideann sé ceallra.
+Сейчас работает: OpenGL ES — Vulkan не запустился (	Ag rith anois: OpenGL ES — níor thosaigh Vulkan (
+Сейчас работает: OpenGL ES.	Ag rith anois: OpenGL ES.
+Сейчас работает: Vulkan, 	Ag rith anois: Vulkan, 
+Сейчас эта часть прозрачная — её не видно. Задай «Заливку» или включи «Контур» в разделе «Цвет» ниже,	Tá an chuid seo trédhearcach anois — ní féidir í a fheiceáil. Socraigh «Líonadh» nó cuir «Imlíne» ar siúl sa roinn «Dath» thíos,
+Сейчас: внутренняя память приложения	Anois: stóras inmheánach na haipe
+Сейчас: общая память (Download)	Anois: stóras comhroinnte (Download)
+Сейчас: оригинальные текстуры	Anois: uigeachtaí bunaidh
+Сейчас: текстуры сжаты ×2 (лёгкое)	Anois: uigeachtaí laghdaithe ×2 (éadrom)
+Сейчас: текстуры сжаты ×5 (сильное)	Anois: uigeachtaí laghdaithe ×5 (láidir)
+Сектора	Earnálacha
+Сетка	Eangach
+Сеть	Líonra
+Сеть не запустилась: 	Níor thosaigh an líonra: 
+Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти	Comhbhrú atlas ASTC — 3–4 huaire níos lú cuimhne fhíse
+Сжатие закончилось с ошибками	Críochnaíodh an comhbhrú le hearráidí
+Сжатие текстур (	Comhbhrú uigeachtaí (
+Сжатие текстур игры	Comhbhrú uigeachtaí an chluiche
+Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска (кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt	Laghdaíodh %d as %d PNG, %d MB → %d MB. Taispeánfaidh an cluiche iad tar éis atosaithe (tógtar taisce na n-atlas arís, tógann an chéad lódáil níos faide).\nTuairisc: Download/FactorioNative/compression-report.txt
+Сжать навсегда	Laghdaigh go deo
+Сжимаю текстуры: 	Uigeachtaí á laghdú: 
+Сжимаю текстуры: 0%	Uigeachtaí á laghdú: 0%
+Сила неона, %	Neart an neoin, %
+Сила фильтра, % (0 — оригинал, 100 — цвет надписи)	Neart an scagaire, % (0 — bunaidh, 100 — dath an lipéid)
+Сила эффекта, %	Neart na héifeachta, %
+Сильное ×5\nкачество заметно хуже	Láidir ×5\ncáilíocht níos ísle go soiléir
+Символы	Siombailí
+Системный	Córas
+Скачать	Íoslódáil
+Скопировано	Cóipeáladh
+Скопировано: 	Cóipeáladh: 
+Скопировать в «До нажатия»	Cóipeáil go «Roimh bhrú»
+Скопировать в «При нажатии»	Cóipeáil go «Nuair a bhrúitear»
+Скругление, % (100 — круг)	Cruinniú, % (100 — ciorcal)
+Слева	Ar chlé
+Слишком короткий пароль: нужно не меньше 8 знаков	Ró-ghearr: 8 gcarachtar ar a laghad
+Слои	Sraitheanna
+Слои: кнопки	Sraitheanna: cnaipí
+Слои: центр	Sraitheanna: lár
+Сначала выбери кнопку: коснись её	Roghnaigh eochair ar dtús: tapáil í
+Сначала выбери элемент	Roghnaigh eilimint ar dtús
+Снизу	Bun
+Собираю адреса… (до 6 с)	Seoltaí á mbailiú… (suas le 6 s)
+Создать	Cruthaigh
+Создать сеть	Cruthaigh líonra
+Сохранено в Галерею: Pictures/FNative	Sábháilte sa Ghailearaí: Pictures/FNative
+Сохранено: 	Sábháilte: 
+Сохранить	Sábháil
+Сохранить изменения управления?	Na hathruithe ar an rialú a shábháil?
+Список изменений — на странице релиза.	Liosta na n-athruithe — ar leathanach an eisiúna.
+Сплюснуть ↔ растянуть	Brúigh ↔ sín
+Справа	Ar dheis
+Справка	Cabhair
+Справка скопирована	Cóipeáladh an chabhair
+Спрашивает GitHub о новом релизе FNative; если он есть — окно со списком изменений. Установлено: 	Fiafraíonn sé de GitHub faoi eisiúint nua de FNative; má tá ceann ann — fuinneog le liosta na n-athruithe. Suiteáilte: 
+Срок приглашения, минут (0 — без срока)	Saolré an chuiridh, nóiméid (0 — gan teorainn ama)
+Стекло	Gloine
+Стик	Maide
+Стик «Транспорта»: в игре виден только в машине и танке, машина едет туда, куда стик.	Maide «Feithicle»: le feiceáil sa chluiche i gcarr agus i dtanc amháin, téann an carr an treo a dtaispeánann an maide.
+Стик транспорта — отдельный элемент на экране (выбери его): машина едет туда, куда стик. Настраивается как стик.	Is eilimint ar leith ar an scáileán é maide na feithicle (roghnaigh é): téann an carr an treo a dtaispeánann an maide. Socraítear é mar mhaide.
+Стиль	Stíl
+Стиль всех элементов (цвета, контуры, эффекты; формы и места остаются)	Stíl gach eiliminte (dathanna, imlínte, éifeachtaí; fanann cruthanna agus áiteanna)
+Столбец	Colún
+Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу после выбора — короткое обучение.	Colún de Q, E, CDL, R, Alt, Shift, Ctrl agus maide ar chlé. Treoir ghearr díreach tar éis an rogha.
+Столбцов	Colúin
+Стрелки	Saighde
+Строка	Ró
+Такой ID уже есть	Tá an ID seo tógtha
+Текстуры сжаты	Uigeachtaí laghdaithe
+Темы кнопок	Téamaí cnaipí
+Тест	Tástáil
+Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Rindreálaí OpenGL ES amháin («Grafaic» → «Rindreálaí»): le Vulkan dúchasach stopann an cluiche sa chúlra.
+Только элементы одного вида: 	Eilimintí de chineál amháin amháin: 
+Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	An bhfuil tú cinnte na huigeachtaí a laghdú go deo? An t-aon bhealach ar ais ná an aip a dhíshuiteáil agus an cluiche a shuiteáil arís ón tús (é a íoslódáil ó factorio.com nó an chartlann a dhíphacáil).\n\nTógann sé cúpla nóiméad. Taispeánann an cluiche na huigeachtaí laghdaithe tar éis atosaithe.
+Транспорт	Feithicil
+Трекпад	Ceap tadhaill
+Удалить	Scrios
+Удалить драйвер	Scrios an tiománaí
+Удалить драйвер «	Scrios an tiománaí «
+Удалить драйвер…	Scrios an tiománaí…
+Удалить кнопку	Scrios an cnaipe
+Удалить кнопку 	Scrios an eochair 
+Удалить профиль «	Scrios an phróifíl «
+Удалить свои кнопки и вернуть обычные стандартные?	Do chnaipí a scriosadh agus na cnaipí caighdeánacha a thabhairt ar ais?
+Уменьшает файлы текстур игры на диске: меньше места, качество картинки ниже. Видеопамять и FPS не меняются (игра сама пережимает текстуры для видеокарты). Меню, интерфейс и иконки не трогаются. Навсегда: вернуть нельзя.	Laghdaíonn sé comhaid uigeachtaí an chluiche ar an diosca: níos lú spáis, cáilíocht pictiúir níos ísle. Fanann an chuimhne fhíse agus FPS mar an gcéanna (athchomhbhrúnn an cluiche féin na huigeachtaí don GPU). Ní bhaintear le roghchláir, comhéadan ná deilbhíní. Go deo: ní féidir é a chealú.
+Управление сохранено	Sábháladh an rialú
+Устанавливается обновление игры	Nuashonrú an chluiche á shuiteáil
+Установлена 	Suiteáilte 
+Установлена последняя версия: 	Tá an leagan is déanaí suiteáilte: 
+Фиксировать ориентацию экрана	Glasáil treoshuíomh an scáileáin
+Фильтр значка (в цвет надписи)	Scagaire deilbhín (go dath an lipéid)
+Фон	Cúlra
+Фон формы	Cúlra an chrutha
+Форма	Cruth
+Фото с QR-кодом	Grianghraf le cód QR
+Функции	Feidhmeanna
+Хост видит 6 цифр у себя на экране. Спроси их у него.	Feiceann an t-óstach 6 dhigit ar a scáileán. Fiafraigh de iad.
+Хост видит пароль у себя под QR. Спроси его у него.	Feiceann an t-óstach an pasfhocal faoina QR. Fiafraigh de é.
+Хост не отвечает напрямую. Покажи ему этот ответный QR (или отправь фото): он отсканирует его в своей вкладке «Сеть», и телефоны пробьются друг к другу.	Ní fhreagraíonn an t-óstach go díreach. Taispeáin an QR freagra seo dó (nó seol grianghraf): scanann sé é ina chluaisín «Líonra», agus aimseoidh na gutháin a mbealach chuig a chéile.
+Хост: «нет связи» после тишины, с	Óstach: «gan cheangal» tar éis ciúnais, s
+Хост: ждать вернувшегося игрока, мин	Óstach: fan le himreoir atá ag filleadh, nóim
+Цвет	Dath
+Цвет заливки	Dath an líonta
+Цвет контура	Dath na himlíne
+Цвет надписи и значка	Dath an lipéid agus an deilbhín
+Цвет неона	Dath an neoin
+Цвет свечения	Dath an bhreo
+Центр	Lár
+Центр, % (сплошной от центра наружу)	Lár, % (soladach ón lár amach)
+Цифры справа (Num)	Digití ar dheis (Num)
+Четыре кнопки транспорта — отдельные элементы на экране (▲▼◀▶): выбери кнопку — вид, размер, клавиши как у кнопки.	Is eilimintí ar leith ar an scáileán iad na ceithre chnaipe feithicle (▲▼◀▶): roghnaigh cnaipe — cuma, méid, eochracha mar a bheadh ag cnaipe.
+Число	Uimhir
+Чёрный фон	Cúlra dubh
+Шаг	Céim
+Шаг   ЦП потока симуляции %.2f мс, ЦП всей игры %.2f мс на шаг (%d шагов)\n\n	Tic  CPU snáithe an nuashonraithe %.2f ms, CPU an chluiche ar fad %.2f ms in aghaidh an tic (%d tic)\n\n
+Шаг вверх	Céim suas
+Шаг вниз	Céim síos
+Шаг вперёд	Athdhéan
+Шаг назад	Cealaigh
+Шаг не восстановлен: 	Níor athbhunaíodh an chéim: 
+Ширина зоны, % экрана	Leithead an chrios, % den scáileán
+Ширина рамки, %	Leithead an fhráma, %
+Ширина, dp	Leithead, dp
+Шифрование: AES-256-GCM, ключи на каждого игрока. Выключить нельзя.	Criptiú: AES-256-GCM, eochracha do gach imreoir. Ní féidir é a mhúchadh.
+Шторка у края	Tarraiceán ag an imeall
+Экранный геймпад: игра включает своё управление для геймпада.	Rialtán ar an scáileán: cuireann an cluiche a rialú rialtáin ar siúl.
+Экспорт	Easpórtáil
+Экспорт в Download/FNative-profiles	Easpórtáil go Download/FNative-profiles
+Элемент	Eilimint
+Это не код FNative	Ní cód FNative é seo
+Это ответный код гостя: его сканирует хост.	Seo cód freagra aoi: scanann an t-óstach é.
+Это приглашение, а сеть создал ты сам. Чтобы подключиться к другому хосту, останови свою сеть.	Is cuireadh é seo, ach chruthaigh tú féin an líonra. Chun ceangal le hóstach eile, stop do líonra.
+Эффект	Éifeacht
+Яркость: тёмный … светлый	Gile: dorcha … geal
+Ярлыки	Aicearraí
+архив повреждён	cartlann damáistithe
+в meta.json нет файла драйвера (libraryName)	níl comhad tiománaí i meta.json (libraryName)
+в архиве нет драйвера (.so)	níl tiománaí sa chartlann (.so)
+в игре	sa chluiche
+в сетевой игре: LAN, серверы factorio.com, наша сеть	i gcluiche líonra: LAN, freastalaithe factorio.com, ár líonra
+внутренняя память	stóras inmheánach
+выбрано: 	roghnaithe: 
+ждёт подтверждения	ag fanacht le cead
+кадры в секунду	frámaí sa soicind
+коснись элемента, чтобы выбрать; веди, чтобы двигать	tadhaill le heilimint chun í a roghnú; sleamhnaigh chun í a bhogadh
+курс 	cúrsa 
+лёгкое ×2	éadrom ×2
+мышь	luch
+нагрузка видеочипа	ualach an GPU
+нагрузка процессора	ualach an CPU
+не хватает памяти для распаковки	níl dóthain cuimhne chun díphacáil
+общая память (Download)	stóras comhroinnte (Download)
+обычная	simplí
+ошибка в коде	earráid sa chód
+ошибка распаковки, код 	earráid díphacála, cód 
+пакет 	pacáiste 
+память игры, как её считает Android (с видеопамятью), раз в 5 с	cuimhne an chluiche mar a chomhaireamh Android í (le cuimhne fhíse), gach 5 s
+параметры сжатия не поддерживаются	ní thacaítear le paraiméadair an chomhbhrúite
+пинг 	ping 
+пинг –	ping –
+распаковке нужно больше памяти, чем разрешено	teastaíonn níos mó cuimhne ón díphacáil ná mar a cheadaítear
+расход батареи (на зарядке — «зарядка»)	ídiú ceallra (ag luchtú — «ag luchtú»)
+сильное ×5	láidir ×5
+системный	córas
+скорость игры, обновления в секунду	luas an chluiche, nuashonruithe sa soicind
+стрелки	saighde
+считаю…	á ríomh…
+тогда станет видно и форму.	ansin beidh an cruth le feiceáil freisin.
+только прозрачные спрайты	spriteanna trédhearcacha amháin
+хочет подключиться к твоей сети.	ag iarraidh ceangal le do líonra.
+это не архив .xz	ní cartlann .xz í
+— без значка —	— gan deilbhín —
+— нет —	— dada —
+✓ работает	✓ oibríonn
+🎒 — слот быстрой панели игры (на кнопке его предмет, серый, если его нет в инвентаре) или ярлык игры.	🎒 — sliotán de bharra tapa an chluiche (a mhír ar an gcnaipe, liath mura bhfuil sé sa fhardal) nó aicearra cluiche.
+Знаки	Comharthaí
+Интерфейс	Comhéadan
+Сигналы	Comharthaí ciorcaid
+Бой	Comhrac
+Предметы	Míreanna
+Ещё предметы	Tuilleadh míreanna
+Жидкости, боеприпасы	Sreabhain, lón lámhaigh
+Интерфейс игры	Comhéadan an chluiche
+Тревоги	Foláirimh
+Технологии	Teicneolaíochtaí
+Враги, природа	Naimhde, dúlra
+Буквы	Litreacha
+Ватты	Vataí
+ЦП, %	CPU, %
+ГП, %	GPU, %
+Пинг	Ping
+Стандарт	Caighdeánach
+Дом (одна Wi-Fi)	Baile (Wi-Fi amháin)
+Мобильный интернет	Idirlíon soghluaiste
+Без сторонних серверов	Gan freastalaithe seachtracha
+Строгая защита	Cosaint dhian
+Вручную	De láimh
+Все пути: локальная сеть, IPv6, роутер (UPnP), пробивка NAT через STUN. Хост подтверждает новых игроков. Приглашение действует 30 минут.	Gach bealach: líonra áitiúil, IPv6, ródaire (UPnP), pollta NAT trí STUN. Ceadaíonn an t-óstach imreoirí nua. Maireann an cuireadh 30 nóiméad.
+Только локальная сеть: телефоны в одной Wi-Fi. Никаких запросов в интернет. Игроки входят без подтверждения.	Líonra áitiúil amháin: gutháin ar an Wi-Fi céanna. Gan iarratais chuig an idirlíon. Tagann imreoirí isteach gan cheadú.
+Для сотовой сети: IPv6 и пробивка NAT, долгая пробивка (5 минут). Чаще всего понадобится ответный QR гостя.	Do líonra soghluaiste: IPv6 agus pollta NAT, pollta fada (5 nóiméad). Is minic a bheidh QR freagra an aoi ag teastáil.
+Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Líonra áitiúil, IPv6 agus ródaire, gan freastalaithe STUN seachtracha. Taobh thiar de CGNAT an oibreora ní cheanglóidh sé.
+Как «Стандарт», плюс PIN (сообщи его голосом), приглашение на 10 минут и на одного игрока.	Mar «Caighdeánach», móide PIN (inis ó bhéal é), cuireadh 10 nóiméad agus d’imreoir amháin.
+Свои настройки ниже.	Do shocruithe féin thíos.
+Factorio	Factorio
+HUD	HUD
+Агро наука	Eolaíocht talmh.
+Аквило	Aquilo
+Аккумулятор	Taisc-cheallra
+Алерт	Foláireamh
+Аммиак	Amóinia
+Артиллерия	Airtléire
+Астероид	Astaróideach
+Белый	Bán
+Бетон	Coincréit
+Бирюза	Turcaidhe
+Болото	Seascann
+Бронза	Cré-umha
+Броня	Armúr
+Буровая	Druilire
+Вейпор	Gal
+Вода	Uisce
+Воен. наука	Eolaíocht mhíl.
+Вольфрам	Tungstan
+Вулканус	Vulcanus
+Глеба	Gleba
+Глубина	Uisce domhain
+Голмий	Hoilmiam
+Голограмма	Holagram
+Голубой	Gormspéire
+Двигатель	Inneall
+Дерево	Adhmad
+Дымка	Ceo
+Ж/д	Iarnród
+Железо	Iarann
+Жёлт. наука	Eolaíocht bhuí
+Жёлтая лента	Crios buí
+Жёлтый	Buí
+Завод	Monarcha
+Запрос	Iarrthóir
+Зел. наука	Eolaíocht ghlas
+Зелёный провод	Sreang ghlas
+Значки светлые	Deilbhíní geala
+Золото	Ór
+Индастр. круг	Tionscail cruinn
+Индастр. оранж	Tionscail oráiste
+Индастриал	Tionsclaíoch
+Индиго	Indeagó
+Камень	Cloch
+Камуфляж	Duaithníocht
+Карбон	Carbón
+Киберпанк	Cibearphunc
+Кислота	Aigéad
+Комбинатор	Comhcheangaltóir
+Конвейер	Crios iompair
+Косм. наука	Eolaíocht spáis
+Космос	Spás
+Кр. наука	Eolaíocht dhearg
+Красная лента	Crios dearg
+Красный	Dearg
+Красный провод	Sreang dhearg
+Крио наука	Eolaíocht chrió
+Круг неон	Cruinn neon
+Круг оранж.	Cruinn oráiste
+Круг светлый	Cruinn geal
+Кусаки	Greamadóirí
+Лаборатория	Saotharlann
+Лава	Laibhe
+Лаванда	Labhandar
+Лазер	Léasar
+Лайм	Líoma
+Лампа	Lampa
+Латунь	Prás
+Лес	Foraois
+Литий	Litiam
+Лёгк. нефть	Ola éadrom
+Манипулятор	Ionsáiteoir
+Матрица	Maitrís
+Медь	Copar
+Металлург.	Miotalóireach
+Мина	Mianach
+Молния	Tintreach
+Монитор	Monatóir
+Мох	Caonach
+Мята	Miontas
+Нефть	Amhola
+Нуар	Noir
+Нувис	Nauvis
+Огнемёт	Lasairtheilgeoir
+Океан	Aigéan
+Орбита	Fithis
+Осень	Fómhar
+Пар	Gal
+Пепел	Luaithreach
+Песок	Gaineamh
+Петрогаз	Gás peitriliam
+Печь	Foirnéis
+Пещера	Uaimh
+Пиксель	Picteilín
+Пилюля	Piolla
+Плазма	Plasma
+Пластик	Plaisteach
+Платформа	Ardán
+Подстанция	Fostáisiún
+Поезд	Traein
+Провод	Cábla copair
+Прометий	Proiméitiam
+Пульт жёлтый	Consól buí
+Пульт зелёный	Consól glas
+Пульт матовый	Consól neamhshnasta
+Пульт оранж.	Consól oráiste
+Пульт ретро	Consól retro
+Пульт светлый	Consól geal
+Пульт синий	Consól gorm
+Пульт стекло	Consól gloine
+Пульт тёмный	Consól dorcha
+Пурпур	Corcra
+Пустыня	Fásach
+Радар	Radar
+Ракета	Roicéad
+Ракетная шахта	Sadhlann roicéad
+Рассвет	Breacadh lae
+Реактор	Imoibreoir
+Ретро	Retro
+Ржавчина	Meirg
+Робот	Róbat
+Розовый	Bándearg
+Руины	Fothracha
+Сакура	Sakura
+Сборщик	Cóimeálaí
+Серебро	Airgead
+Сигнал	Comhartha
+Син. наука	Eolaíocht ghorm
+Синий	Gorm
+Синтвейв	Synthwave
+Синяя лента	Crios gorm
+Скала	Carraig
+Смазка	Bealadh
+Снег	Sneachta
+Солн. панель	Painéal gréine
+Сталь	Cruach
+Стальной круг	Cruach cruinn
+Стена	Balla
+Строитель	Tógálaí
+Сумерки	Clapsholas
+Сундук	Cófra
+Танк	Tanc
+Тень	Scáth
+Терминал	Teirminéal
+Титан	Tíotáiniam
+Только значки	Deilbhíní amháin
+Трава	Féar
+Трубы	Píopaí
+Турбо лента	Crios turbo
+Турель	Túirín
+Тяж. нефть	Ola throm
+Уголь	Gual
+Уран	Úráiniam
+Ф: Вкладка	F: Cluaisín
+Ф: Достижение	F: Gaisce
+Ф: Зелёная	F: Glas
+Ф: Карта	F: Léarscáil
+Ф: Красная	F: Dearg
+Ф: Ночь	F: Oíche
+Ф: Окно	F: Fuinneog
+Ф: Опасность	F: Guais
+Ф: Подсказка	F: Leid
+Ф: Слот	F: Sliotán
+Ф: Тревога	F: Aláram
+Ф: Чертёж	F: Treoirphlean
+Фиол. наука	Eolaíocht tháirg.
+Фторкетон	Fluaraicéatón
+Фулгора	Fulgora
+Хайтек	Ardteicneolaíocht
+Хаки	Cacaí
+Хотбар	Barra tapa
+Хром	Cróm
+Цистерна	Vagán umair
+Чёрный	Dubh
+Шоколад	Seacláid
+Электромаг.	Leictreamaighn.
+Эскиз	Sceitse
+OpenGL ES	OpenGL ES
+Клавиша (держать)	Eochair (coinnigh)
+Касание / удержание	Tapáil / coinnigh
+Залипание	Greamaitheach
+Сочетание	Comhcheangal
+Кнопка мыши	Cnaipe luiche
+Макрос	Macra
+Свой код	Cód féin

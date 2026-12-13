@@ -229,3 +229,754 @@ factorio.com не сообщил размер	factorio.com neuvedl velikost
 RAM в HUD: память игры, как её считает Android (вместе с видеопамятью), раз в 5 с	RAM v HUD: paměť hry, jak ji počítá Android (včetně videopaměti), každých 5 s
 Клавиатура в стиле игры	Klávesnice ve stylu hry
 Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.	Klávesnice na obrazovce z tlačítek hry místo systémové: rozložení jazyka telefonu a anglické, symboly. S připojenou klávesnicí se nezobrazí.
+\n\nКартинка станет хуже, место на диске освободится. Скорость игры и видеопамять не изменятся.\n\n	\n\nObraz bude horší, uvolní se místo na disku. Rychlost hry a videopaměť se nezmění.\n\n
+\n\nПеренос идёт по файлу: если он прервётся, то продолжится при следующем запуске.	\n\nPřesun probíhá soubor po souboru: pokud se přeruší, pokračuje při dalším spuštění.
+\nPIN скажу отдельно.	\nPIN ti řeknu zvlášť.
+\nОн продолжится при следующем запуске приложения (или нажми «Повторить»).	\nPokračuje při dalším spuštění aplikace (nebo klepni na «Zkusit znovu»).
+\nРазмер: считаю…	\nVelikost: počítám…
+ · вход с твоего подтверждения	 · vstup s tvým souhlasem
+ · на одного игрока	 · pro jednoho hráče
+ — в игре не найдены	 — ve hře nenalezeno
+ — подробности в редакторе	 — podrobnosti v editoru
+ — развернуть	 — otevřít
+ — свернуть	 — sbalit
+ → апскейл до 	 → zvětšeno na 
+%d %% · %.2f из %.2f ГБ · %.0f МБ/с	%d %% · %.2f z %.2f GB · %.0f MB/s
+(копия)	(kopie)
+(пусто)	(prázdné)
+) навсегда изменит файлы игры в её папке:\n	) navždy změní soubory hry v její složce:\n
+, новая — 	, nová — 
+, рендер 	, renderer 
+. Интерфейс игры при апскейле крупнее.	. Při zvětšení je rozhraní hry větší.
+. Свой драйвер не загрузился — взят системный	. Vlastní ovladač se nenačetl — použit systémový
+; драйвер: 	; ovladač: 
+ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (systémový, OpenGL ES přes Vulkan)
+FNative работает в фоне	FNative běží na pozadí
+FNative: ответный код	FNative: kód odpovědi
+FNative: приглашение в сеть	FNative: pozvánka do sítě
+HUD сверху	HUD nahoře
+ID: латиница, цифры и _, не с цифры	ID: latinská písmena, číslice a _, nezačíná číslicí
+IPv6 напрямую	IPv6 přímo
+OpenGL ES — нативный на 97 %	OpenGL ES — nativní z 97 %
+PIN из 6 цифр (не в QR, сообщи его отдельно)	6místný PIN (není v QR, sděl ho zvlášť)
+PIN хоста	PIN hostitele
+STUN-серверы (через пробел):	Servery STUN (oddělené mezerou):
+UDP-порт туннеля (0 — случайный)	UDP port tunelu (0 — náhodný)
+Vulkan — нативный на 100 %	Vulkan — nativní ze 100 %
+Vulkan-рендер не подходит к этой версии игры	Renderer Vulkan neodpovídá této verzi hry
+«При нажатии» — вид панели, пока держишь кнопку шторки.	«Při stisku» — vzhled panelu, dokud držíš tlačítko šuplíku.
+» выбран — нужен перезапуск игры	» zvolen — restartuj hru
+Архив драйвера	Archiv ovladače
+Без камеры: выбери фото с QR или вставь код	Bez kamery: vyber fotku s QR nebo vlož kód
+Без касания	Bez dotyku
+Без срока	Bez lhůty
+Библиотека	Knihovna
+Библиотека скопирована	Knihovna zkopírována
+Блум	Záře
+Быстрая панель и ярлыки	Rychlý panel a zkratky
+В игре: Мультиплеер → Создать игру. Если игра требует учётную запись factorio.com, отключи в настройках сервера проверку пользователей (Verify user identity).	Ve hře: Hra více hráčů → Hostovat hru. Pokud hra vyžaduje účet factorio.com, vypni v nastavení serveru ověřování uživatelů (Verify user identity).
+В машине, танке и поезде включает езду, как «Кнопки транспорта» у минимального управления; стики профиля на это время прячутся. В игре сам элемент не виден.	V autě, tanku a vlaku zapíná jízdu jako «Tlačítka vozidla» minimálního ovládání; páčky profilu se mezitím skryjí. Samotný prvek ve hře není vidět.
+В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. Паукотрон — стиком.	V autě, tanku a vlaku: vlevo dopředu a dozadu, vpravo doleva a doprava; páčka se mezitím skryje. Pavoukotron — páčkou.
+В папке Download нет .zip. Положи туда архив драйвера (Turnip и т. п., как для Winlator) и нажми снова.	V Download není žádný .zip. Vlož tam archiv ovladače (Turnip a podobné, jako pro Winlator) a klepni znovu.
+В центре	Uprostřed
+Вверх	Nahoru
+Вдавленная	Vmáčknutá
+Веди по ряду — листать; касание — клавиша; удержание — держать клавишу.	Táhni podél řady — listování; klepnutí — klávesa; podržení — držet klávesu.
+Вернуть игру в общую память (Download)	Vrátit hru do sdíleného úložiště (Download)
+Вернуть оригинальные текстуры будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	Původní textury nepůjde vrátit. Jediná cesta zpět je začít znovu: odinstalovat aplikaci (a smazat složku hry), znovu nainstalovat FNative a pak stáhnout hru z oficiálního webu factorio.com nebo ji rozbalit z archivu.
+Вернуть стандартную раскладку геймпада (в стиле этого профиля)?	Obnovit standardní rozložení gamepadu (ve stylu tohoto profilu)?
+Вернуть четыре кнопки транспорта (вперёд, назад, влево, вправо)?	Obnovit čtyři tlačítka vozidla (dopředu, dozadu, doleva, doprava)?
+Вертикально	Svisle
+Верхний ряд — клавиши 1…0, нижний — Ctrl + 1…0, как в игре.	Horní řada — klávesy 1…0, dolní — Ctrl + 1…0, jako ve hře.
+Взять форму	Převzít tvar
+Вид	Vzhled
+Вид («Слои»), размер и видимость — общие для всех выбранных; клавиши, надписи и значки у каждого свои. Касание по одному элементу — снова по одному.	Vzhled («Vrstvy»), velikost a viditelnost jsou společné všem vybraným; klávesy, popisky a ikony zůstávají každému vlastní. Klepnutí na jeden prvek — zase po jednom.
+Вид меню	Vzhled nabídky
+Видимость кнопок: 	Viditelnost tlačítek: 
+Видимость, %	Viditelnost, %
+Видно клавиш	Viditelných kláves
+Влево	Doleva
+Вложенные кнопки (вылетают из этой):	Vnořená tlačítka (vylétají z tohoto):
+Вниз	Dolů
+Внимание: это безвозвратно	Pozor: tohle nejde vrátit
+Внутренняя память приложения (личная папка FNative, не сам APK):\n+ без прослойки FUSE — должна быть быстрее (на телефонах ещё не замерено);\n+ другие приложения её не видят;\n− удаляется вместе с приложением и при «Очистить данные» — вместе с сохранениями и модами!\n− файловый менеджер её не видит: моды и сохранения класть труднее;\n− FNative Lab (если установлена) перестанет находить игру: у каждого приложения своя внутренняя память.	Interní úložiště aplikace (soukromá složka FNative, ne samotné APK):\n+ bez vrstvy FUSE — mělo by být rychlejší (na telefonech zatím neměřeno);\n+ ostatní aplikace ho nevidí;\n− maže se s aplikací a při «Vymazat data» — i s uloženými hrami a mody!\n− správci souborů ho nevidí: přidávat mody a uložené hry je těžší;\n− FNative Lab (pokud je nainstalován) hru přestane nacházet: každá aplikace má vlastní interní úložiště.
+Вперёд	Dopředu
+Вперёд некуда	Není co opakovat
+Вправо	Doprava
+Время перехода, мс	Doba přechodu, ms
+Вставить код	Vložit kód
+Второй цвет градиента	Druhá barva přechodu
+Выберите управление	Vyberte ovládání
+Выбор драйвера не записан: 	Volba ovladače neuložena: 
+Выбрано: 	Vybráno: 
+Выбрать	Vybrat
+Выбрать несколько (держать)	Vybrat více (podržet)
+Высота зоны, % экрана	Výška zóny, % obrazovky
+Высота, dp	Výška, dp
+Вышло обновление 	K dispozici je aktualizace 
+Горячая клавиша	Klávesová zkratka
+Горячие клавиши (нажимаются вместе)	Klávesové zkratky (stisknuté naráz)
+Готовое	Hotové
+Градиент	Přechod
+График времени кадра — под полосой, по центру, её ширины	Graf času snímku — pod pruhem, uprostřed, stejně široký
+Графика	Grafika
+Две кнопки	Dvě tlačítka
+Движение мыши	Pohyb myši
+Действует до 	Platí do 
+Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Projeví se po restartu hry („Grafika“ → „Restartovat hru“). Vypni ho, pokud hra padá nebo jí dochází paměť.
+Держать и вести	Podržet a táhnout
+Держи ☑ и касайся других элементов	Drž ☑ a klepej na další prvky
+До нажатия	Před stiskem
+Добавить клавишу	Přidat klávesu
+Добавлен профиль 	Profil přidán 
+Драйвер Vulkan (Adreno)	Ovladač Vulkan (Adreno)
+Драйвер «	Ovladač «
+Драйвер: 	Ovladač: 
+Езда за пальцем	Jízda za prstem
+Езда стиком	Jízda páčkou
+Если гость не может подключиться, он покажет ответный QR — отсканируй его:	Pokud se host nemůže připojit, ukáže QR odpovědi — naskenuj ho:
+Ещё не соединён.	Zatím nepřipojeno.
+Жду закрытия игры…	Čekám na zavření hry…
+Заблокировать	Zablokovat
+Закрывать после нажатия	Zavřít po stisku
+Закрыть камеру	Zavřít kameru
+Заливка	Výplň
+Залипание (касание — нажать, ещё касание — отпустить)	Přidržení (klepnutí — stisknout, další klepnutí — pustit)
+Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Zpomaluje samotnou hru: při 30 UPS běží továrna polovičním tempem, ale telefon spotřebuje méně energie. V síťové hře nezapínej: hra by se opožďovala za serverem.
+Запустить игру	Spustit hru
+Защита:	Ochrana:
+Знак 	Znak 
+Значков нет: игра не найдена	Žádné ikony: hra nenalezena
+Значок	Ikona
+Значок привязан к кнопке (вращается вместе с ней)	Ikona svázaná s tlačítkem (otáčí se s ním)
+Значок ✓	Ikona ✓
+Зона стика	Zóna páčky
+Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n	Hra se zavře (předtím ulož), soubory se přesunou a hra se pak spustí z nového místa.\n\n
+Игра и сеть не остановлены. Звук выключен. Нажми, чтобы вернуться.	Hra a síť se nezastaví. Zvuk je vypnutý. Klepni pro návrat.
+Игра не зависла — пожалуйста, не закрывайте приложение.	Hra nezamrzla — prosím, nezavírejte aplikaci.
+Игра не найдена: 	Hra nenalezena: 
+Игра обновилась — перезапускаю	Hra se aktualizovala — restartuji
+Игра перенесена: 	Hra přesunuta: 
+Игра рисует 	Hra vykresluje 
+Игроки: 	Hráči: 
+Игроков не больше (0 — без лимита)	Nejvýše hráčů (0 — bez limitu)
+Из фото	Z fotky
+Импорт	Import
+Импорт .zip из Download	Importovat .zip z Download
+Импорт драйвера	Importovat ovladač
+Импорт профиля	Importovat profil
+Имя для хоста:	Jméno pro hostitele:
+Имя профиля	Název profilu
+Ищу файлы .fnp в Download и Download/FNative-profiles, новые сверху.	Hledám soubory .fnp v Download a Download/FNative-profiles, nejnovější nahoře.
+К меню	K nabídce
+К родительской кнопке	K nadřazenému tlačítku
+Камера	Kamera
+Канал к хосту	Spojení s hostitelem
+Капсула	Kapsle
+Касание	Dotyk
+Касание в зоне ставит стик под палец, им и управляешь.	Dotyk v zóně postaví páčku pod prst, a tou řídíš.
+Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	Dotyk v zóně postaví páčku pod prst, a tou řídíš; krátký dotyk — kliknutí na tom místě.
+Касание или удержание	Klepnutí nebo podržení
+Кастомное управление	Vlastní ovládání
+Квадрат	Čtverec
+Клавиатура	Klávesnice
+Клавиша корня	Klávesa kořene
+Клавиши	Klávesy
+Кнопка	Klávesa
+Кнопка «Транспорта»: в игре видна только в машине, танке и поезде.	Tlačítko «Vozidla»: ve hře viditelné jen v autě, tanku a vlaku.
+Кнопка меню	Tlačítko nabídky
+Кнопки	Tlačítka
+Кнопки геймпада (нажимаются вместе)	Tlačítka gamepadu (stisknutá naráz)
+Кнопки меню (вылетают из корня):	Tlačítka nabídky (vylétají z kořene):
+Кнопки транспорта	Tlačítka vozidla
+Кнопки у мини-карты	Tlačítka u minimapy
+Кнопку меню можно двигать пальцем прямо на экране.	Tlačítko nabídky lze posunout prstem přímo na obrazovce.
+Кнопок	Tlačítek
+Код	Kód
+Код скопирован	Kód zkopírován
+Колесо прокрутки	Kolečko
+Консоль (print, ошибки)	Konzole (print, chyby)
+Контур	Obrys
+Копировать	Kopírovat
+Копировать код	Kopírovat kód
+Копия	Kopírovat
+Корень — тоже кнопка (касание — клавиша, удержание — меню)	Kořen je také tlačítko (klepnutí — klávesa, podržení — nabídka)
+Край	Okraj
+Край экрана	Okraj obrazovky
+Край, % (сплошной от края внутрь)	Okraj, % (plný od okraje dovnitř)
+Крестовина	Křížový ovladač
+Круг	Kruh
+Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Kruh — tento prvek: klepni dovnitř a táhni ven — auto jede za prstem, dopředu nebo couvá. Velikost kruhu — níže.
+Круговой	Kruhový
+Кэш атласов игры — быстрая загрузка со второго запуска	Mezipaměť atlasů hry — rychlé načítání od druhého spuštění
+Кэш атласов удалён	Mezipaměť atlasů smazána
+Кэша атласов нет.	Mezipaměť atlasů neexistuje.
+Лента	Pás
+Лента (вести)	Pás (táhnout)
+Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Pás: táhni prstem. Vysoký pás roluje nahoru a dolů, široký doleva a doprava (karta «Vrstvy»).
+Локальная сеть (одна Wi-Fi)	Místní síť (jedna Wi-Fi)
+Лёгкое ×2\nпочти без потери качества	Lehká ×2\ntéměř beze ztráty kvality
+Машина и танк	Auto a tank
+Машина и танк: коснись середины экрана и тяни — едет за пальцем, вперёд или задом.	Auto a tank: klepni doprostřed obrazovky a táhni — jede za prstem, dopředu nebo couvá.
+Машина и танк: стик слева, машина едет туда, куда стик.	Auto a tank: páčka vlevo, auto jede tam, kam páčka ukazuje.
+Меню из нескольких частей (из Factory): число кнопок меняется только там.	Nabídka z několika částí (z Factory): počet tlačítek se mění jen tam.
+Меню: «Управление» (Тач / Курсор, размер курсора, темы кнопок, это обучение), «Производительность» (HUD), «Сеть» (игра по сети).	Nabídka: «Ovládání» (Dotyk / Kurzor, velikost kurzoru, motivy tlačítek, tento návod), «Výkon» (HUD), «Síť» (hra po síti).
+Минимальное управление	Minimální ovládání
+На фото не найден QR-код	Na fotce nebyl nalezen žádný QR kód
+Надпись	Popisek
+Надпись (пусто — по клавишам)	Popisek (prázdný — podle kláves)
+Нажми клавишу	Stiskni klávesu
+Назад некуда	Není co vrátit
+Название ГП — слева от полосы, она остаётся по центру своих пунктов	Název GPU — vlevo od pruhu, který zůstává uprostřed svých položek
+Настройки сети	Nastavení sítě
+Насыщенность	Sytost
+Не закрывайте приложение. Если перенос прервётся, он продолжится при следующем запуске.	Nezavírejte aplikaci. Pokud se přesun přeruší, pokračuje při dalším spuštění.
+Не записано: 	Neuloženo: 
+Не короче 8 знаков; длиннее — надёжнее. QR сменится, игроки в игре останутся.	Nejméně 8 znaků; delší je bezpečnější. QR se změní, hráči ve hře zůstanou.
+Не получилось: 	Nepodařilo se: 
+Не профиль FNative: 	Není to profil FNative: 
+Не сохранено: 	Neuloženo: 
+Не сохранять	Neukládat
+Не удалось проверить обновления: нет связи с GitHub	Aktualizace nelze zkontrolovat: žádné spojení s GitHubem
+Не удалось сохранить: 	Nepodařilo se uložit: 
+Не удалён	Nesmazáno
+Неверный пароль (или код повреждён)	Špatné heslo (nebo poškozený kód)
+Неон	Neon
+Неон и эффект	Neon a efekt
+Нет	Ne
+Нет браузера: 	Žádný prohlížeč: 
+Нет клавиш: кнопка ничего не нажимает.	Žádné klávesy: tlačítko nic nestiskne.
+Нет папки 	Žádná složka 
+Нет файлов .fnp: положи профиль в Download или Download/FNative-profiles	Žádné soubory .fnp: vlož profil do Download nebo Download/FNative-profiles
+Новая кнопка	Nová klávesa
+Новое приглашение (старое перестанет пускать)	Nová pozvánka (stará přestane pouštět dovnitř)
+Новый игрок	Nový hráč
+Новый профиль	Nový profil
+Новый элемент	Nový prvek
+Обновление игры	Aktualizace hry
+Обновление установлено — перезапускаю игру…	Aktualizace nainstalována — restartuji hru…
+Обучение	Návod
+Обучение показывает минимальное управление: выбери «Минимальное управление»	Návod ukazuje minimální ovládání: vyber «Minimální ovládání»
+Общая	Společná
+Общая видимость, %	Celková viditelnost, %
+Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Sdílené úložiště (Download/factorio):\n+ viditelné ve správcích souborů a z počítače přes USB: mody, uložené hry, výměna hry;\n+ zůstává po odinstalaci aplikace; jedna složka pro FNative i FNative Lab (pokud je nainstalován);\n− pomalejší: načítání, ukládání a instalace aktualizací jdou přes vrstvu Androidu (FUSE).
+Общий размер, %	Celková velikost, %
+Обычные сектора (без своего вида кнопок)	Obyčejné výseče (bez vlastního vzhledu tlačítek)
+Ограничение UPS: 	Limit UPS: 
+Одноразовое приглашение (одно на игрока)	Jednorázová pozvánka (jedna na hráče)
+Около 7 секунд на пакет, потом игра перезапустится сама.	Asi 7 sekund na balíček, pak se hra sama restartuje.
+Окружность	Prstenec
+Описание (развернуть)	Popis (rozbalit)
+Описание (свернуть)	Popis (sbalit)
+Оранжевый	Oranžová
+Остановить сеть	Zastavit síť
+Ответный код FNative (⚙ → Сеть → Вставить код):\n	Kód odpovědi FNative (⚙ → Síť → Vložit kód):\n
+Ответный код не принят: 	Kód odpovědi nepřijat: 
+Ответный код принят: стучусь к гостю	Kód odpovědi přijat: klepu na hosta
+Отказать	Odmítnout
+Отклонён	Odmítnuto
+Отключить	Odpojit
+Открытие	Otevírání
+Открыть	Otevřít
+Отладка	Ladění
+Отмена	Zrušit
+Отсканируй QR-приглашение хоста камерой, выбери фото/скриншот с QR или вставь присланный код. Настраивать ничего не нужно: настройки сети придут из QR хоста.	Naskenuj kamerou QR pozvánku hostitele, vyber fotku/snímek obrazovky s QR nebo vlož obdržený kód. Nic nastavovat netřeba: nastavení sítě přijdou z QR hostitele.
+Отступ, %	Okraj, %
+Очистить	Vymazat
+Ошибка в коде кнопки 	Chyba v kódu klávesy 
+Панель	Panel
+Папка вернётся в Download/factorio (или factorio-2, если та занята).	Složka se vrátí do Download/factorio (nebo factorio-2, pokud je ta obsazená).
+Параметры кнопки: 	Nastavení klávesy: 
+Пароль QR — скажи его игрокам отдельно от QR (голосом, сообщением). Без пароля QR не прочитать.	Heslo QR — řekni ho hráčům odděleně od QR (hlasem, zprávou). Bez hesla QR nepřečtou.
+Пароль приглашения	Heslo pozvánky
+Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз).	První spuštění trvá déle: atlasy se znovu kódují (jednou, s mezipamětí atlasů).
+Перезапустить	Restartovat
+Перезапустить игру	Restartovat hru
+Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт.	Restartovat hru? Hra se neuloží: neuložený postup se ztratí.
+Перенести	Přesunout
+Перенести игру во внутреннюю память	Přesunout hru do interního úložiště
+Перенос игры	Přesun hry
+Перенос не начат: 	Přesun nezačal: 
+Перенос прервался: 	Přesun přerušen: 
+Перетащи кнопку — сдвинуть, уголок — размер	Přetáhni tlačítko — posunout, roh — velikost
+Перетащи кнопку — сдвинуть; уголок — размер; «Код» — что она делает	Přetáhni klávesu, abys ji posunul; roh mění velikost; „Kód“ je to, co dělá
+Пикселизация, % (0 — нет)	Pixelizace, % (0 — žádná)
+Пинг и поддержка связи, с	Ping a udržování spojení, s
+Плотность сетки	Hustota mřížky
+Поверх	Navrchu
+Поворот значка, ° (минус — против часовой)	Otočení ikony, ° (mínus — proti směru hodinových ručiček)
+Поворот, °	Otočení, °
+Поворот, ° (минус — против часовой)	Otočení, ° (mínus — proti směru hodinových ručiček)
+Повторить	Zkusit znovu
+Под фигурой	Pod tvarem
+Поделиться	Sdílet
+Подключение	Připojení
+Подключиться	Připojit
+Подтверждать каждого нового игрока	Schvalovat každého nového hráče
+Поезд — всегда кнопками (их видно в редакторе при «Кнопки»). Части транспорта видны в игре только в транспорте.	Vlak — vždy tlačítky (v editoru vidět při «Tlačítka»). Části vozidla jsou ve hře vidět jen ve vozidle.
+Позже	Později
+Пока держишь — палец двигает мышь	Dokud držíš — prst hýbe myší
+Пока никого. Покажи QR-приглашение.	Zatím nikdo. Ukaž QR pozvánku.
+Показать сетку	Zobrazit mřížku
+Показывать	Zobrazit
+Показывать стик	Zobrazit páčku
+Показывать стик (в покое — в середине зоны)	Zobrazit páčku (v klidu — uprostřed zóny)
+Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. Полоса шириной по своим пунктам.	Pruh nahoře: FPS · UPS · watty · CPU · GPU · RAM · ping — co je níže zapnuto, v tomto pořadí. Pruh je široký podle svých položek.
+Поменять можно в любой момент: шестерёнка → «Управление».	Změnit to můžeš kdykoli: ozubené kolo → „Ovládání“.
+Помни: при удалении приложения или «Очистить данные» игра с сохранениями удалится.	Pamatuj: odinstalováním aplikace nebo «Vymazat data» se hra smaže i s uloženými hrami.
+Понимаю, дальше	Rozumím, dál
+Порт для игры у гостя	Port hry u hosta
+Порт сервера игры у хоста	Port herního serveru u hostitele
+Порты и время:	Porty a časy:
+Последнее предупреждение	Poslední varování
+Правка	Upravit
+Пресет (применяется при создании сети):	Předvolba (použije se při vytvoření sítě):
+При касании	Při dotyku
+При нажатии	Při stisku
+Приглашение	Pozvánka
+Приглашение в сеть FNative (⚙ → Сеть → Подключиться → Вставить код):\n	Pozvánka do sítě FNative (⚙ → Síť → Připojit → Vložit kód):\n
+Приглашение, похоже, устарело — пробую всё равно	Pozvánka asi vypršela — zkouším to přesto
+Применить	Použít
+Проба	Vyzkoušet
+Пробивка NAT длится, с	Doba prorážení NAT, s
+Пробивка NAT через STUN	Prorážení NAT přes STUN
+Проброс порта на роутере (UPnP)	Přesměrování portu na routeru (UPnP)
+Проверить	Zkontrolovat
+Проверять обновления при запуске	Kontrolovat aktualizace při spuštění
+Прозрачность … видимость	Průhlednost … viditelnost
+Прозрачные кнопки	Průhledná tlačítka
+Пропустить	Přeskočit
+Профили	Profily
+Профиль	Profil
+Профиль «Factorio»: кнопки, ярлыки игры, шторка быстрой панели, радиальное меню. Всё двигается и настраивается карандашом.	Profil «Factorio»: tlačítka, zkratky hry, šuplík rychlého panelu, kruhová nabídka. Vše se posouvá a nastavuje tužkou.
+Профиль геймпада	Profil gamepadu
+Профиль ▾	Profil ▾
+Профиль: 	Profil: 
+Прямоугольник	Obdélník
+Пузыри	Bubliny
+Пустить	Pustit dovnitř
+Пути подключения:	Cesty připojení:
+Работа в фоне	Práce na pozadí
+Работать в фоне	Běžet na pozadí
+Радиальное меню	Kruhová nabídka
+Размер значка, %	Velikost ikony, %
+Размер и видимость	Velikost a viditelnost
+Размер кнопки	Velikost tlačítka
+Размер, %	Velikost, %
+Рамка	Rámeček
+Рамка как у кнопок игры: светлый верх, тень по краям и снизу; вдавленная — как нажатая кнопка.	Rámeček jako u tlačítek hry: světlý vršek, stín na okrajích a dole; vmáčknutý — jako stisknuté tlačítko.
+Раскладка	Rozložení
+Расположение игры	Umístění hry
+Расположение кнопок транспорта	Rozložení tlačítek vozidla
+Редактировать	Upravit
+Редактор геймпада	Editor gamepadu
+Редактор профилей	Editor profilů
+Редактор с помощью кода	Editor s kódem
+Режим следования (центр тянется за пальцем)	Režim sledování (střed jde za prstem)
+Рендер	Renderer
+Ручка	Otočný knoflík
+Ручка (крутить)	Otočný knoflík (otáčet)
+Ручка вдоль края, % (0 — середина)	Úchyt podél okraje, % (0 — střed)
+Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	Úchyt u okraje otevírá a zavírá šuplík. Posouvej šuplík podél okraje.
+Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	Úchyt lze posunout, když je šuplík podél okraje delší než úchyt: nahoře a dole — jako řádek, na boku — jako sloupec (nebo širší mřížka).
+Ряд клавиш	Řada kláves
+С движением мыши: палец водит курсор, короткое касание — клик.	S pohybem myši: prst vede kurzor, krátký dotyk — kliknutí.
+Сбросить	Obnovit
+Сбросить к «Стандарту»	Obnovit na «Standard»
+Сбросить кэш атласов	Vymazat mezipaměť atlasů
+Сбросить кэш атласов (%d МБ)? Игра соберёт его заново при следующем запуске (дольше обычного).	Vymazat mezipaměť atlasů (%d MB)? Hra ji při dalším spuštění vytvoří znovu (pomaleji než obvykle).
+Свернуть или развернуть	Sbalit nebo rozbalit
+Сверху	Nahoře
+Свободно (без сетки)	Volně (bez mřížky)
+Свободно: без сетки	Volně: bez mřížky
+Свой пароль	Vlastní heslo
+Своё меню	Vlastní nabídka
+Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.	Minimalizovaná hra se nezastaví: továrna, síť a chat běží dál, bez zvuku. V liště zůstane oznámení. Spotřebovává baterii.
+Сейчас работает: OpenGL ES — Vulkan не запустился (	Nyní běží: OpenGL ES — Vulkan se nespustil (
+Сейчас работает: OpenGL ES.	Nyní běží: OpenGL ES.
+Сейчас работает: Vulkan, 	Nyní běží: Vulkan, 
+Сейчас эта часть прозрачная — её не видно. Задай «Заливку» или включи «Контур» в разделе «Цвет» ниже,	Tato část je teď průhledná — není ji vidět. Nastav «Výplň» nebo zapni «Obrys» v sekci «Barva» níže,
+Сейчас: внутренняя память приложения	Nyní: interní úložiště aplikace
+Сейчас: общая память (Download)	Nyní: sdílené úložiště (Download)
+Сейчас: оригинальные текстуры	Nyní: původní textury
+Сейчас: текстуры сжаты ×2 (лёгкое)	Nyní: textury zmenšené ×2 (lehce)
+Сейчас: текстуры сжаты ×5 (сильное)	Nyní: textury zmenšené ×5 (silně)
+Сектора	Výseče
+Сетка	Mřížka
+Сеть	Síť
+Сеть не запустилась: 	Síť se nespustila: 
+Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти	Komprese atlasů ASTC — 3–4krát méně videopaměti
+Сжатие закончилось с ошибками	Komprese skončila s chybami
+Сжатие текстур (	Komprese textur (
+Сжатие текстур игры	Komprese textur hry
+Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска (кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt	Zmenšeno %d z %d PNG, %d MB → %d MB. Hra je ukáže po restartu (mezipaměť atlasů se vytvoří znovu, první načítání trvá déle).\nZpráva: Download/FactorioNative/compression-report.txt
+Сжать навсегда	Zmenšit navždy
+Сжимаю текстуры: 	Zmenšuji textury: 
+Сжимаю текстуры: 0%	Zmenšuji textury: 0%
+Сила неона, %	Síla neonu, %
+Сила фильтра, % (0 — оригинал, 100 — цвет надписи)	Síla filtru, % (0 — originál, 100 — barva popisku)
+Сила эффекта, %	Síla efektu, %
+Сильное ×5\nкачество заметно хуже	Silná ×5\nviditelně nižší kvalita
+Символы	Symboly
+Системный	Systémový
+Скачать	Stáhnout
+Скопировано	Zkopírováno
+Скопировано: 	Zkopírováno: 
+Скопировать в «До нажатия»	Kopírovat do «Před stiskem»
+Скопировать в «При нажатии»	Kopírovat do «Při stisku»
+Скругление, % (100 — круг)	Zaoblení, % (100 — kruh)
+Слева	Vlevo
+Слишком короткий пароль: нужно не меньше 8 знаков	Příliš krátké: nejméně 8 znaků
+Слои	Vrstvy
+Слои: кнопки	Vrstvy: tlačítka
+Слои: центр	Vrstvy: střed
+Сначала выбери кнопку: коснись её	Nejdřív vyber klávesu: klepni na ni
+Сначала выбери элемент	Nejdřív vyber prvek
+Снизу	Dole
+Собираю адреса… (до 6 с)	Sbírám adresy… (až 6 s)
+Создать	Vytvořit
+Создать сеть	Vytvořit síť
+Сохранено в Галерею: Pictures/FNative	Uloženo do Galerie: Pictures/FNative
+Сохранено: 	Uloženo: 
+Сохранить	Uložit
+Сохранить изменения управления?	Uložit změny ovládání?
+Список изменений — на странице релиза.	Seznam změn — na stránce vydání.
+Сплюснуть ↔ растянуть	Stlačit ↔ roztáhnout
+Справа	Vpravo
+Справка	Nápověda
+Справка скопирована	Nápověda zkopírována
+Спрашивает GitHub о новом релизе FNative; если он есть — окно со списком изменений. Установлено: 	Ptá se GitHubu na nové vydání FNative; pokud je — okno se seznamem změn. Nainstalováno: 
+Срок приглашения, минут (0 — без срока)	Platnost pozvánky, minuty (0 — bez lhůty)
+Стекло	Sklo
+Стик	Páčka
+Стик «Транспорта»: в игре виден только в машине и танке, машина едет туда, куда стик.	Páčka «Vozidla»: ve hře viditelná jen v autě a tanku, auto jede tam, kam páčka ukazuje.
+Стик транспорта — отдельный элемент на экране (выбери его): машина едет туда, куда стик. Настраивается как стик.	Páčka vozidla je samostatný prvek na obrazovce (vyber ho): auto jede tam, kam páčka ukazuje. Nastavuje se jako páčka.
+Стиль	Styl
+Стиль всех элементов (цвета, контуры, эффекты; формы и места остаются)	Styl všech prvků (barvy, obrysy, efekty; tvary a místa zůstávají)
+Столбец	Sloupec
+Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу после выбора — короткое обучение.	Sloupec Q, E, PTM, R, Alt, Shift, Ctrl a páčka vlevo. Hned po výběru krátký návod.
+Столбцов	Sloupců
+Стрелки	Šipky
+Строка	Řádek
+Такой ID уже есть	Toto ID je obsazené
+Текстуры сжаты	Textury zmenšeny
+Темы кнопок	Motivy tlačítek
+Тест	Test
+Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Jen s rendererem OpenGL ES („Grafika“ → „Renderer“): s nativním Vulkanem se hra na pozadí zastaví.
+Только элементы одного вида: 	Jen prvky jednoho druhu: 
+Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	Opravdu navždy zmenšit textury? Jediná cesta zpět je odinstalovat aplikaci a nainstalovat hru znovu od nuly (stáhnout z factorio.com nebo rozbalit archiv).\n\nTrvá to pár minut. Hra ukáže zmenšené textury po restartu.
+Транспорт	Vozidlo
+Трекпад	Touchpad
+Удалить	Smazat
+Удалить драйвер	Smazat ovladač
+Удалить драйвер «	Smazat ovladač «
+Удалить драйвер…	Smazat ovladač…
+Удалить кнопку	Smazat tlačítko
+Удалить кнопку 	Smazat klávesu 
+Удалить профиль «	Smazat profil «
+Удалить свои кнопки и вернуть обычные стандартные?	Smazat tvá tlačítka a vrátit obvyklá standardní?
+Уменьшает файлы текстур игры на диске: меньше места, качество картинки ниже. Видеопамять и FPS не меняются (игра сама пережимает текстуры для видеокарты). Меню, интерфейс и иконки не трогаются. Навсегда: вернуть нельзя.	Zmenší soubory textur hry na disku: méně místa, horší kvalita obrazu. Videopaměť a FPS zůstanou stejné (hra si textury pro GPU komprimuje znovu sama). Nabídky, rozhraní a ikony zůstanou nedotčené. Navždy: nejde to vrátit.
+Управление сохранено	Ovládání uloženo
+Устанавливается обновление игры	Instaluji aktualizaci hry
+Установлена 	Nainstalováno 
+Установлена последняя версия: 	Je nainstalována nejnovější verze: 
+Фиксировать ориентацию экрана	Zamknout orientaci obrazovky
+Фильтр значка (в цвет надписи)	Filtr ikony (do barvy popisku)
+Фон	Pozadí
+Фон формы	Pozadí tvaru
+Форма	Tvar
+Фото с QR-кодом	Fotka s QR kódem
+Функции	Funkce
+Хост видит 6 цифр у себя на экране. Спроси их у него.	Hostitel vidí na obrazovce 6 číslic. Zeptej se ho na ně.
+Хост видит пароль у себя под QR. Спроси его у него.	Hostitel vidí heslo pod svým QR. Zeptej se ho na něj.
+Хост не отвечает напрямую. Покажи ему этот ответный QR (или отправь фото): он отсканирует его в своей вкладке «Сеть», и телефоны пробьются друг к другу.	Hostitel neodpovídá přímo. Ukaž mu tento QR odpovědi (nebo pošli fotku): naskenuje ho ve své kartě «Síť» a telefony si k sobě prorazí cestu.
+Хост: «нет связи» после тишины, с	Hostitel: «bez spojení» po tichu, s
+Хост: ждать вернувшегося игрока, мин	Hostitel: čekat na vracejícího se hráče, min
+Цвет	Barva
+Цвет заливки	Barva výplně
+Цвет контура	Barva obrysu
+Цвет надписи и значка	Barva popisku a ikony
+Цвет неона	Barva neonu
+Цвет свечения	Barva záře
+Центр	Střed
+Центр, % (сплошной от центра наружу)	Střed, % (plný od středu ven)
+Цифры справа (Num)	Číslice vpravo (Num)
+Четыре кнопки транспорта — отдельные элементы на экране (▲▼◀▶): выбери кнопку — вид, размер, клавиши как у кнопки.	Čtyři tlačítka vozidla jsou samostatné prvky na obrazovce (▲▼◀▶): vyber tlačítko — vzhled, velikost, klávesy jako u tlačítka.
+Число	Číslo
+Чёрный фон	Černé pozadí
+Шаг	Krok
+Шаг   ЦП потока симуляции %.2f мс, ЦП всей игры %.2f мс на шаг (%d шагов)\n\n	Tick  CPU vlákna aktualizace %.2f ms, CPU celé hry %.2f ms na tick (%d ticků)\n\n
+Шаг вверх	Krok nahoru
+Шаг вниз	Krok dolů
+Шаг вперёд	Krok vpřed
+Шаг назад	Krok zpět
+Шаг не восстановлен: 	Krok neobnoven: 
+Ширина зоны, % экрана	Šířka zóny, % obrazovky
+Ширина рамки, %	Šířka rámečku, %
+Ширина, dp	Šířka, dp
+Шифрование: AES-256-GCM, ключи на каждого игрока. Выключить нельзя.	Šifrování: AES-256-GCM, klíče pro každého hráče. Nelze vypnout.
+Шторка у края	Šuplík u okraje
+Экранный геймпад: игра включает своё управление для геймпада.	Gamepad na obrazovce: hra zapne své ovládání gamepadem.
+Экспорт	Export
+Экспорт в Download/FNative-profiles	Export do Download/FNative-profiles
+Элемент	Prvek
+Это не код FNative	Toto není kód FNative
+Это ответный код гостя: его сканирует хост.	Toto je kód odpovědi hosta: skenuje ho hostitel.
+Это приглашение, а сеть создал ты сам. Чтобы подключиться к другому хосту, останови свою сеть.	Toto je pozvánka, ale síť jsi vytvořil sám. Pro připojení k jinému hostiteli zastav svou síť.
+Эффект	Efekt
+Яркость: тёмный … светлый	Jas: tmavý … světlý
+Ярлыки	Zkratky
+архив повреждён	archiv je poškozený
+в meta.json нет файла драйвера (libraryName)	meta.json neobsahuje soubor ovladače (libraryName)
+в архиве нет драйвера (.so)	v archivu není ovladač (.so)
+в игре	ve hře
+в сетевой игре: LAN, серверы factorio.com, наша сеть	v síťové hře: LAN, servery factorio.com, naše síť
+внутренняя память	interní úložiště
+выбрано: 	vybráno: 
+ждёт подтверждения	čeká na schválení
+кадры в секунду	snímky za sekundu
+коснись элемента, чтобы выбрать; веди, чтобы двигать	klepni na prvek pro výběr; táhni pro posun
+курс 	kurz 
+лёгкое ×2	lehká ×2
+мышь	myš
+нагрузка видеочипа	zátěž GPU
+нагрузка процессора	zátěž CPU
+не хватает памяти для распаковки	nedostatek paměti pro rozbalení
+общая память (Download)	sdílené úložiště (Download)
+обычная	obyčejná
+ошибка в коде	chyba v kódu
+ошибка распаковки, код 	chyba rozbalení, kód 
+пакет 	balíček 
+память игры, как её считает Android (с видеопамятью), раз в 5 с	paměť hry, jak ji počítá Android (s videopamětí), každých 5 s
+параметры сжатия не поддерживаются	parametry komprese nejsou podporovány
+пинг 	ping 
+пинг –	ping –
+распаковке нужно больше памяти, чем разрешено	rozbalení potřebuje více paměti, než je povoleno
+расход батареи (на зарядке — «зарядка»)	spotřeba baterie (při nabíjení — «nabíjení»)
+сильное ×5	silná ×5
+системный	systémový
+скорость игры, обновления в секунду	rychlost hry, aktualizace za sekundu
+стрелки	šipky
+считаю…	počítám…
+тогда станет видно и форму.	pak bude vidět i tvar.
+только прозрачные спрайты	jen průhledné sprity
+хочет подключиться к твоей сети.	se chce připojit k tvé síti.
+это не архив .xz	není archiv .xz
+— без значка —	— bez ikony —
+— нет —	— žádné —
+✓ работает	✓ funguje
+🎒 — слот быстрой панели игры (на кнопке его предмет, серый, если его нет в инвентаре) или ярлык игры.	🎒 — políčko rychlého panelu hry (jeho předmět na tlačítku, šedý, pokud není v inventáři) nebo zkratka hry.
+Знаки	Znaky
+Интерфейс	Rozhraní
+Сигналы	Signály
+Бой	Boj
+Предметы	Předměty
+Ещё предметы	Další předměty
+Жидкости, боеприпасы	Kapaliny, střelivo
+Интерфейс игры	Rozhraní hry
+Тревоги	Výstrahy
+Технологии	Technologie
+Враги, природа	Nepřátelé, příroda
+Буквы	Písmena
+Ватты	Watty
+ЦП, %	CPU, %
+ГП, %	GPU, %
+Пинг	Ping
+Стандарт	Standard
+Дом (одна Wi-Fi)	Doma (jedna Wi-Fi)
+Мобильный интернет	Mobilní internet
+Без сторонних серверов	Bez cizích serverů
+Строгая защита	Přísná ochrana
+Вручную	Ručně
+Все пути: локальная сеть, IPv6, роутер (UPnP), пробивка NAT через STUN. Хост подтверждает новых игроков. Приглашение действует 30 минут.	Všechny cesty: místní síť, IPv6, router (UPnP), prorážení NAT přes STUN. Hostitel schvaluje nové hráče. Pozvánka platí 30 minut.
+Только локальная сеть: телефоны в одной Wi-Fi. Никаких запросов в интернет. Игроки входят без подтверждения.	Jen místní síť: telefony v jedné Wi-Fi. Žádné dotazy do internetu. Hráči vstupují bez schválení.
+Для сотовой сети: IPv6 и пробивка NAT, долгая пробивка (5 минут). Чаще всего понадобится ответный QR гостя.	Pro mobilní síť: IPv6 a prorážení NAT, dlouhé prorážení (5 minut). Nejčastěji bude potřeba QR odpovědi hosta.
+Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Místní síť, IPv6 a router, bez dotazů na cizí servery STUN. Za CGNAT operátora se nepřipojí.
+Как «Стандарт», плюс PIN (сообщи его голосом), приглашение на 10 минут и на одного игрока.	Jako «Standard», plus PIN (sděl ho hlasem), pozvánka na 10 minut a pro jednoho hráče.
+Свои настройки ниже.	Vlastní nastavení níže.
+Factorio	Factorio
+HUD	HUD
+Агро наука	Zeměděl. věda
+Аквило	Aquilo
+Аккумулятор	Akumulátor
+Алерт	Výstraha
+Аммиак	Čpavek
+Артиллерия	Dělostřelectvo
+Астероид	Asteroid
+Белый	Bílá
+Бетон	Beton
+Бирюза	Tyrkysová
+Болото	Bažina
+Бронза	Bronz
+Броня	Zbroj
+Буровая	Vrták
+Вейпор	Pára
+Вода	Voda
+Воен. наука	Vojenská věda
+Вольфрам	Wolfram
+Вулканус	Vulcanus
+Глеба	Gleba
+Глубина	Hluboká voda
+Голмий	Holmium
+Голограмма	Hologram
+Голубой	Blankytná
+Двигатель	Motor
+Дерево	Dřevo
+Дымка	Opar
+Ж/д	Koleje
+Железо	Železo
+Жёлт. наука	Žlutá věda
+Жёлтая лента	Žlutý pás
+Жёлтый	Žlutá
+Завод	Továrna
+Запрос	Žadatel
+Зел. наука	Zelená věda
+Зелёный провод	Zelený drát
+Значки светлые	Ikony světlé
+Золото	Zlato
+Индастр. круг	Industr. kulatý
+Индастр. оранж	Industr. oranžový
+Индастриал	Industriální
+Индиго	Indigo
+Камень	Kámen
+Камуфляж	Maskování
+Карбон	Uhlík
+Киберпанк	Cyberpunk
+Кислота	Kyselina
+Комбинатор	Kombinátor
+Конвейер	Pás
+Косм. наука	Vesmírná věda
+Космос	Vesmír
+Кр. наука	Červená věda
+Красная лента	Červený pás
+Красный	Červená
+Красный провод	Červený drát
+Крио наука	Kryo věda
+Круг неон	Kulatý neon
+Круг оранж.	Kulatý oranžový
+Круг светлый	Kulatý světlý
+Кусаки	Kousači
+Лаборатория	Laboratoř
+Лава	Láva
+Лаванда	Levandule
+Лазер	Laser
+Лайм	Limetka
+Лампа	Lampa
+Латунь	Mosaz
+Лес	Les
+Литий	Lithium
+Лёгк. нефть	Lehký olej
+Манипулятор	Podavač
+Матрица	Matrix
+Медь	Měď
+Металлург.	Metalurgický
+Мина	Mina
+Молния	Blesk
+Монитор	Monitor
+Мох	Mech
+Мята	Máta
+Нефть	Ropa
+Нуар	Noir
+Нувис	Nauvis
+Огнемёт	Plamenomet
+Океан	Oceán
+Орбита	Oběžná dráha
+Осень	Podzim
+Пар	Pára
+Пепел	Popel
+Песок	Písek
+Петрогаз	Ropný plyn
+Печь	Pec
+Пещера	Jeskyně
+Пиксель	Pixel
+Пилюля	Pilulka
+Плазма	Plazma
+Пластик	Plast
+Платформа	Platforma
+Подстанция	Rozvodna
+Поезд	Vlak
+Провод	Měděný kabel
+Прометий	Promethium
+Пульт жёлтый	Pult žlutý
+Пульт зелёный	Pult zelený
+Пульт матовый	Pult matný
+Пульт оранж.	Pult oranžový
+Пульт ретро	Pult retro
+Пульт светлый	Pult světlý
+Пульт синий	Pult modrý
+Пульт стекло	Pult sklo
+Пульт тёмный	Pult tmavý
+Пурпур	Purpur
+Пустыня	Poušť
+Радар	Radar
+Ракета	Raketa
+Ракетная шахта	Raketové silo
+Рассвет	Úsvit
+Реактор	Reaktor
+Ретро	Retro
+Ржавчина	Rez
+Робот	Robot
+Розовый	Růžová
+Руины	Ruiny
+Сакура	Sakura
+Сборщик	Montovna
+Серебро	Stříbro
+Сигнал	Signál
+Син. наука	Modrá věda
+Синий	Modrá
+Синтвейв	Synthwave
+Синяя лента	Modrý pás
+Скала	Skála
+Смазка	Mazivo
+Снег	Sníh
+Солн. панель	Solární panel
+Сталь	Ocel
+Стальной круг	Ocel kulatá
+Стена	Zeď
+Строитель	Stavitel
+Сумерки	Soumrak
+Сундук	Truhla
+Танк	Tank
+Тень	Stín
+Терминал	Terminál
+Титан	Titan
+Только значки	Jen ikony
+Трава	Tráva
+Трубы	Potrubí
+Турбо лента	Turbo pás
+Турель	Věž
+Тяж. нефть	Těžký olej
+Уголь	Uhlí
+Уран	Uran
+Ф: Вкладка	F: Karta
+Ф: Достижение	F: Úspěch
+Ф: Зелёная	F: Zelená
+Ф: Карта	F: Mapa
+Ф: Красная	F: Červená
+Ф: Ночь	F: Noc
+Ф: Окно	F: Okno
+Ф: Опасность	F: Nebezpečí
+Ф: Подсказка	F: Nápověda
+Ф: Слот	F: Políčko
+Ф: Тревога	F: Poplach
+Ф: Чертёж	F: Plán
+Фиол. наука	Produkční věda
+Фторкетон	Fluoroketon
+Фулгора	Fulgora
+Хайтек	Hi-tech
+Хаки	Khaki
+Хотбар	Rychlý panel
+Хром	Chrom
+Цистерна	Cisterna
+Чёрный	Černá
+Шоколад	Čokoláda
+Электромаг.	Elektromag.
+Эскиз	Skica
+OpenGL ES	OpenGL ES
+Клавиша (держать)	Klávesa (držet)
+Касание / удержание	Klepnutí / podržení
+Залипание	Přidržení
+Сочетание	Kombinace
+Кнопка мыши	Tlačítko myši
+Макрос	Makro
+Свой код	Vlastní kód

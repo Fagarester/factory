@@ -47,5 +47,20 @@ for lang in sorted(glob.glob(d+'/*.tsv')):
     res[os.path.basename(lang)]=miss
     print(os.path.basename(lang),'entries',len(tr),'missing',len(miss),'unused',len(unused))
 print('keys',len(keys),'dynamic calls',dynamic)
+# texts translated through a variable (style names, templates, presets): literals of the code that en.tsv has
+en={}
+for line in open(d+'/en.tsv',encoding='utf8'):
+    p=line.rstrip('\n').split('\t',1)
+    if len(p)==2: en[p[0].replace('\\n','\n').replace('\\t','\t')]=p[1]
+code=''.join(open(f).read() for f in glob.glob(src+'/*.java'))
+ind=[k for k in en if k not in keys and ('"'+k.replace('\n','\\n')+'"') in code]
+for lang in sorted(glob.glob(d+'/*.tsv')):
+    tr=set()
+    for line in open(lang,encoding='utf8'):
+        p=line.rstrip('\n').split('\t',1)
+        if len(p)==2: tr.add(p[0].replace('\\n','\n').replace('\\t','\t'))
+    miss=[k for k in ind if k not in tr]
+    if miss: print(os.path.basename(lang),'indirect missing',len(miss),miss[:5])
+print('indirect texts',len(ind))
 out=os.environ.get('I18N_JSON')
 if out: json.dump({'keys':keys,'missing':res},open(out,'w'),ensure_ascii=False)
