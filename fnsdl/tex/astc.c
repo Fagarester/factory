@@ -133,6 +133,7 @@ typedef struct {
   GLenum bc;      // the game's format
   int w, h;       // level 0
   int pending;    // writes not uploaded yet
+  uint8_t *edge[16][2];  // a level's last block row [0] / column [1] when partial (edge_upload), GL thread
 } owned;
 static owned own[MAX_OWNED];
 static int nown;
@@ -272,6 +273,83 @@ static void start_workers(void) {
 
 static GLenum binding_of(GLenum target) { return target == GL_TEXTURE_2D ? GL_TEXTURE_BINDING_2D : 0; }
 
+// Adreno takes a partial block (a level not a multiple of 8) only in an upload that reaches the level's bottom-right
+// corner (x + w = width and y + h = height; tests on Adreno 830: 16x4 at the bottom edge is GL_INVALID_OPERATION,
+// the same row to the right edge is not). So a level's partial last block row and column are kept here as they were
+// written, and a write into them goes as a strip from it to the corner. Blocks not written yet: transparent.
+static const uint8_t VOID_BLOCK[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};  // void extent, (0,0,0,0)
+
+static uint8_t *edge_get(owned *o, int level, int col, int blocks) {
+  if (level < 0 || level >= 16) return NULL;
+  uint8_t **e = &o->edge[level][col];
+  if (!*e && (*e = malloc((size_t)blocks * 16)))
+    for (int i = 0; i < blocks; i++) memcpy(*e + i * 16, VOID_BLOCK, 16);
+  return *e;
+}
+
+static void edge_free(owned *o) {
+  for (int l = 0; l < 16; l++)
+    for (int c = 0; c < 2; c++) free(o->edge[l][c]), o->edge[l][c] = NULL;
+}
+
+// Blocks (x, y)..(x + w, y + h) of a level, bw blocks a row: the edge copies of the level take the ones on its
+// partial last row / column.
+static void edge_note(owned *o, int level, int lw, int lh, int x, int y, int w, int h, const uint8_t *blocks, int bw) {
+  int nbx = (lw + 7) / 8, nby = (lh + 7) / 8, bx = x / 8, by = y / 8, cw = (w + 7) / 8, ch = (h + 7) / 8;
+  if (lh % 8 && y + h == lh) {
+    uint8_t *row = edge_get(o, level, 0, nbx);
+    if (row) memcpy(row + bx * 16, blocks + (size_t)(ch - 1) * bw * 16, (size_t)cw * 16);
+  }
+  if (lw % 8 && x + w == lw) {
+    uint8_t *col = edge_get(o, level, 1, nby);
+    if (col)
+      for (int r = 0; r < ch; r++) memcpy(col + (by + r) * 16, blocks + ((size_t)r * bw + cw - 1) * 16, 16);
+  }
+}
+
+static GLenum edge_upload(owned *o, job *j) {
+  int lw = o->w >> j->level, lh = o->h >> j->level;
+  if (lw < 1) lw = 1;
+  if (lh < 1) lh = 1;
+  int bw = (j->ow + 7) / 8;
+  edge_note(o, j->level, lw, lh, j->x, j->y, j->ow, j->oh, j->out, bw);
+  int pw = j->ow % 8 != 0, ph = j->oh % 8 != 0;  // partial blocks: only at the level's edge (queue_write)
+  if ((!pw && !ph) || (j->x + j->ow == lw && j->y + j->oh == lh)) {
+    r_glCompressedTexSubImage2D(GL_TEXTURE_2D, j->level, j->x, j->y, j->ow, j->oh, ASTC_8X8, (GLsizei)j->out_size,
+                                j->out);
+    return r_glGetError();
+  }
+  GLenum err = 0, e;
+  int mw = pw ? j->ow & ~7 : j->ow, mh = ph ? j->oh & ~7 : j->oh;  // whole blocks
+  if (mw > 0 && mh > 0) {
+    uint8_t *m = j->out;
+    if (mw != j->ow) {  // rows of fewer blocks
+      m = malloc((size_t)(mw / 8) * (mh / 8) * 16);
+      if (m)
+        for (int r = 0; r < mh / 8; r++) memcpy(m + (size_t)r * (mw / 8) * 16, j->out + (size_t)r * bw * 16, (size_t)mw / 8 * 16);
+    }
+    if (m) {
+      r_glCompressedTexSubImage2D(GL_TEXTURE_2D, j->level, j->x, j->y, mw, mh, ASTC_8X8, (mw / 8) * (mh / 8) * 16, m);
+      if ((e = r_glGetError())) err = e;
+      if (m != j->out) free(m);
+    }
+  }
+  uint8_t *row = ph ? o->edge[j->level][0] : NULL, *col = pw ? o->edge[j->level][1] : NULL;
+  if (row) {  // the partial row from x to the corner
+    int x = j->x, y = j->y + mh;
+    r_glCompressedTexSubImage2D(GL_TEXTURE_2D, j->level, x, y, lw - x, lh - y, ASTC_8X8, (lw - x + 7) / 8 * 16,
+                                row + x / 8 * 16);
+    if ((e = r_glGetError())) err = e;
+  }
+  if (col) {  // the partial column from y to the corner
+    int x = j->x + mw, y = j->y;
+    r_glCompressedTexSubImage2D(GL_TEXTURE_2D, j->level, x, y, lw - x, lh - y, ASTC_8X8, (lh - y + 7) / 8 * 16,
+                                col + y / 8 * 16);
+    if ((e = r_glGetError())) err = e;
+  }
+  return err;
+}
+
 // Uploads the finished writes (GL thread). wait_tex: also waits for that texture's (UINT32_MAX: everything).
 static void drain(GLuint wait_tex) {
   for (;;) {
@@ -305,9 +383,7 @@ static void drain(GLuint wait_tex) {
       pthread_mutex_unlock(&lock);
       if (o && j->ok) {
         if (cur != j->tex) r_glBindTexture(GL_TEXTURE_2D, cur = j->tex);
-        r_glCompressedTexSubImage2D(GL_TEXTURE_2D, j->level, j->x, j->y, j->ow, j->oh, ASTC_8X8, (GLsizei)j->out_size,
-                                    j->out);
-        GLenum err = r_glGetError();
+        GLenum err = edge_upload(o, j);
         if (err && st_glerr++ < 10)
           FNLOG(FNLOG_TEX, "astc: upload into atlas %u level %d (%d,%d) %dx%d of %dx%d: GL error 0x%x", j->tex, j->level,
                 j->x, j->y, j->ow, j->oh, o->w >> j->level, o->h >> j->level, err);
@@ -372,6 +448,8 @@ static int take_level(GLenum target, GLint level, GLenum bc, GLsizei w, GLsizei 
   if (!o && level == 0 && wanted(bc) && from_atlas() && nown < MAX_OWNED) {
     o = &own[nown++];
     *o = (owned){name, bc, w, h, 0};
+  } else if (o && level == 0) {
+    edge_free(o);  // the texture made again: its old edges go
   }
   if (!o && is_bc(bc)) bc_add(name);
   pthread_mutex_unlock(&lock);
@@ -465,6 +543,7 @@ static int cached_level(owned *o, GLint level, const uint8_t *data, size_t size)
   r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
   if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
   r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, 0, 0, lw, lh, ASTC_8X8, (GLsizei)hd.size, data + sizeof hd);
+  edge_note(o, level, lw, lh, 0, 0, lw, lh, data + sizeof hd, (lw + 7) / 8);  // later writes into its edge keep it
   if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
   st_cached++;
   return 1;
@@ -580,7 +659,7 @@ static void a_glDeleteTextures(GLsizei n, const GLuint *names) {
     pthread_mutex_lock(&lock);
     for (GLsizei i = 0; i < n; i++)
       for (int k = 0; k < nown; k++)
-        if (own[k].name == names[i]) own[k--] = own[--nown];
+        if (own[k].name == names[i]) edge_free(&own[k]), own[k--] = own[--nown];
     for (GLsizei i = 0; i < n; i++)
       for (int k = 0; k < n_bc; k++)
         if (bc_names[k] == names[i]) bc_names[k--] = bc_names[--n_bc];

@@ -92,8 +92,12 @@ final class GameFilesSection {
         new Thread(() -> {
             TextureCompressor.Result r = TextureCompressor.compressInPlace(dir, level,
                     p -> a.runOnUiThread(() -> text.setText(Tr.t("Сжимаю текстуры: ") + p + "%")));
-            File atlas = new File(dir, "atlas-cache.dat");  // made from the old textures: the game builds it again
-            if (r.shrunk > 0 && atlas.isFile()) atlas.delete();
+            // made from the old textures: the game builds them again. The sprites' crop boxes too: with the old ones
+            // the first start packs the atlases otherwise and its atlas cache does not fit the next start.
+            for (String cache : new String[]{"atlas-cache.dat", "crop-cache.dat"}) {
+                File f = new File(dir, cache);
+                if (r.shrunk > 0 && f.isFile()) f.delete();
+            }
             File log = Dirs.work("compression-report.txt");
             try {
                 java.nio.file.Files.write(log.toPath(), r.report.getBytes(java.nio.charset.StandardCharsets.UTF_8));
