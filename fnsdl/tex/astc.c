@@ -15,6 +15,7 @@
 #include "astc.h"
 
 #include <GLES3/gl32.h>
+#include <errno.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -217,9 +218,26 @@ static void *worker(void *arg) {
   (void)arg;
   size_t cap = 0;
   uint8_t *rgba = NULL;
+  int released = 1;
   for (;;) {
     pthread_mutex_lock(&lock);
-    while (!todo_head) pthread_cond_wait(&work_cv, &lock);
+    while (!todo_head) {
+      // Idle 2 s (the game has loaded): the image buffer and the encoder contexts go back to the system. Kept, they
+      // were ~0.5 GB of the process (7 threads; a whole mip level is 64-256 MB of RGBA).
+      struct timespec until;
+      clock_gettime(CLOCK_REALTIME, &until);
+      until.tv_sec += 2;
+      if (pthread_cond_timedwait(&work_cv, &lock, &until) == ETIMEDOUT && !todo_head && (rgba || !released)) {
+        pthread_mutex_unlock(&lock);
+        free(rgba);
+        rgba = NULL;
+        cap = 0;
+        fn_astc_release();
+        released = 1;
+        pthread_mutex_lock(&lock);
+      }
+    }
+    released = 0;
     job *j = todo_head;
     todo_head = j->next;
     if (!todo_head) todo_tail = NULL;

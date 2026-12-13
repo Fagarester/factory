@@ -64,3 +64,9 @@ extern "C" int fn_astc_decode(const uint8_t *blocks, size_t size, int w, int h, 
   astcenc_decompress_reset(ctx);
   return e == ASTCENC_SUCCESS;
 }
+
+extern "C" void fn_astc_release(void) {
+  for (auto &c : contexts) astcenc_context_free(c.ctx);
+  contexts.clear();
+  contexts.shrink_to_fit();
+}
