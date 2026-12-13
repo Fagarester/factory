@@ -709,3 +709,310 @@ ID: латиница, цифры и _, не с цифры	ID: Latin letters, dig
 Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти	ASTC atlas compression — 3–4 times less video memory
 только прозрачные спрайты	transparent sprites only
 Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз).	The first start takes longer: the atlases are re-encoded (once, with the atlas cache).
+ — в игре не найдены	 — not found in the game
+(копия)	(copy)
+(пусто)	(empty)
+, новая — 	, new — 
+. Свой драйвер не загрузился — взят системный	. Own driver did not load — the system one is used
+; драйвер: 	; driver: 
+HUD сверху	HUD at the top
+Vulkan-рендер не подходит к этой версии игры	The Vulkan renderer does not fit this game version
+«При нажатии» — вид панели, пока держишь кнопку шторки.	«When pressed» — how the panel looks while you hold the drawer button.
+» выбран — нужен перезапуск игры	» selected — restart the game
+Архив драйвера	Driver archive
+Без касания	Without touch
+Блум	Bloom
+Быстрая панель и ярлыки	Quick bar and shortcuts
+В машине, танке и поезде включает езду, как «Кнопки транспорта» у минимального управления; стики профиля на это время прячутся. В игре сам элемент не виден.	In a car, tank or train turns on driving like the «Vehicle buttons» of the minimal controls; the profile's sticks hide meanwhile. The element itself is not visible in the game.
+В машине, танке и поезде: слева вперёд и назад, справа влево и вправо; стик на это время прячется. Паукотрон — стиком.	In a car, tank or train: forward and back on the left, left and right on the right; the stick hides meanwhile. Spidertron — with the stick.
+В папке Download нет .zip. Положи туда архив драйвера (Turnip и т. п., как для Winlator) и нажми снова.	No .zip in Download. Put a driver archive there (Turnip and the like, as for Winlator) and press again.
+В центре	In the centre
+Вверх	Up
+Вдавленная	Pressed in
+Веди по ряду — листать; касание — клавиша; удержание — держать клавишу.	Slide along the row — scroll; tap — key; hold — hold the key.
+Вернуть стандартную раскладку геймпада (в стиле этого профиля)?	Restore the standard gamepad layout (in this profile's style)?
+Вернуть четыре кнопки транспорта (вперёд, назад, влево, вправо)?	Restore the four vehicle buttons (forward, back, left, right)?
+Вертикально	Vertical
+Верхний ряд — клавиши 1…0, нижний — Ctrl + 1…0, как в игре.	Top row — keys 1…0, bottom — Ctrl + 1…0, as in the game.
+Взять форму	Take the shape
+Вид	Look
+Вид («Слои»), размер и видимость — общие для всех выбранных; клавиши, надписи и значки у каждого свои. Касание по одному элементу — снова по одному.	Look («Layers»), size and visibility are shared by all selected; keys, labels and icons stay each one's own. Touching one element — one at a time again.
+Вид меню	Menu look
+Видимость, %	Visibility, %
+Видно клавиш	Keys visible
+Влево	Left
+Вложенные кнопки (вылетают из этой):	Nested buttons (fly out of this one):
+Вниз	Down
+Вперёд	Forward
+Вперёд некуда	Nothing to redo
+Вправо	Right
+Время перехода, мс	Transition time, ms
+Второй цвет градиента	Second gradient colour
+Выбор драйвера не записан: 	Driver choice not saved: 
+Выбрано: 	Selected: 
+Выбрать	Select
+Выбрать несколько (держать)	Select several (hold)
+Высота зоны, % экрана	Zone height, % of the screen
+Вышло обновление 	Update available 
+Горячая клавиша	Hotkey
+Горячие клавиши (нажимаются вместе)	Hotkeys (pressed together)
+Готовое	Ready-made
+Градиент	Gradient
+График времени кадра — под полосой, по центру, её ширины	Frame time graph — under the bar, centred, as wide as it
+Две кнопки	Two buttons
+Движение мыши	Mouse movement
+Держать и вести	Hold and slide
+Держи ☑ и касайся других элементов	Hold ☑ and touch other elements
+До нажатия	Before pressing
+Добавить клавишу	Add a key
+Добавлен профиль 	Profile added 
+Драйвер Vulkan (Adreno)	Vulkan driver (Adreno)
+Драйвер «	Driver «
+Драйвер: 	Driver: 
+Езда за пальцем	Drive after the finger
+Езда стиком	Drive with the stick
+Закрывать после нажатия	Close after pressing
+Заливка	Fill
+Залипание (касание — нажать, ещё касание — отпустить)	Sticky (tap — press, tap again — release)
+Знак 	Sign 
+Значков нет: игра не найдена	No icons: the game was not found
+Значок	Icon
+Значок привязан к кнопке (вращается вместе с ней)	Icon tied to the button (turns with it)
+Значок ✓	Icon ✓
+Зона стика	Stick zone
+Импорт	Import
+Импорт .zip из Download	Import a .zip from Download
+Импорт драйвера	Import a driver
+Импорт профиля	Import a profile
+Имя профиля	Profile name
+Ищу файлы .fnp в Download и Download/FNative-profiles, новые сверху.	Looking for .fnp files in Download and Download/FNative-profiles, newest first.
+К меню	To the menu
+К родительской кнопке	To the parent button
+Капсула	Capsule
+Касание	Touch
+Касание в зоне ставит стик под палец, им и управляешь.	A touch in the zone puts the stick under the finger, and you steer with it.
+Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	A touch in the zone puts the stick under the finger, and you steer with it; a short touch — a click there.
+Касание или удержание	Touch or hold
+Кастомное управление	Custom controls
+Клавиатура	Keyboard
+Клавиша корня	Root key
+Клавиши	Keys
+Кнопка «Транспорта»: в игре видна только в машине, танке и поезде.	A «Vehicle» button: visible in the game only in a car, tank or train.
+Кнопка меню	Menu button
+Кнопки	Buttons
+Кнопки геймпада (нажимаются вместе)	Gamepad buttons (pressed together)
+Кнопки меню (вылетают из корня):	Menu buttons (fly out of the root):
+Кнопки транспорта	Vehicle buttons
+Кнопки у мини-карты	Buttons by the minimap
+Кнопку меню можно двигать пальцем прямо на экране.	The menu button can be moved with a finger right on the screen.
+Кнопок	Buttons
+Колесо прокрутки	Scroll wheel
+Корень — тоже кнопка (касание — клавиша, удержание — меню)	The root is a button too (tap — key, hold — menu)
+Край	Edge
+Край экрана	Screen edge
+Край, % (сплошной от края внутрь)	Edge, % (solid from the edge inwards)
+Крестовина	D-pad
+Круг	Circle
+Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Circle — this element: touch inside it and pull outwards — the car drives after the finger, forward or in reverse. The circle's size — below.
+Круговой	Radial
+Лента	Strip
+Лента (вести)	Strip (slide)
+Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Strip: slide your finger. A tall strip scrolls up and down, a wide one left and right («Layers» tab).
+Машина и танк	Car and tank
+Машина и танк: коснись середины экрана и тяни — едет за пальцем, вперёд или задом.	Car and tank: touch the middle of the screen and pull — it drives after the finger, forward or in reverse.
+Машина и танк: стик слева, машина едет туда, куда стик.	Car and tank: a stick on the left, the car drives where the stick points.
+Меню из нескольких частей (из Factory): число кнопок меняется только там.	A menu of several parts (from Factory): the number of buttons changes only there.
+Меню: «Управление» (Тач / Курсор, размер курсора, темы кнопок, это обучение), «Производительность» (HUD), «Сеть» (игра по сети).	Menu: «Controls» (Touch / Cursor, cursor size, button themes, this tutorial), «Performance» (HUD), «Network» (network play).
+Надпись (пусто — по клавишам)	Label (empty — from the keys)
+Нажми клавишу	Press a key
+Назад некуда	Nothing to undo
+Название ГП — слева от полосы, она остаётся по центру своих пунктов	GPU name — left of the bar, which stays centred on its items
+Насыщенность	Saturation
+Не записано: 	Not saved: 
+Не получилось: 	Failed: 
+Не профиль FNative: 	Not an FNative profile: 
+Не удалось проверить обновления: нет связи с GitHub	Could not check for updates: no connection to GitHub
+Не удалён	Not deleted
+Неон и эффект	Neon and effect
+Нет	No
+Нет браузера: 	No browser: 
+Нет клавиш: кнопка ничего не нажимает.	No keys: the button presses nothing.
+Нет папки 	No folder 
+Нет файлов .fnp: положи профиль в Download или Download/FNative-profiles	No .fnp files: put a profile in Download or Download/FNative-profiles
+Новый профиль	New profile
+Новый элемент	New element
+Обучение показывает минимальное управление: выбери «Минимальное управление»	The tutorial shows the minimal controls: choose «Minimal controls»
+Общая	Common
+Общая видимость, %	Overall visibility, %
+Общий размер, %	Overall size, %
+Обычные сектора (без своего вида кнопок)	Plain sectors (no button look of their own)
+Окружность	Ring
+Отклонён	Rejected
+Открытие	Opening
+Отступ, %	Margin, %
+Панель	Panel
+Перетащи кнопку — сдвинуть, уголок — размер	Drag a button — move it, the corner — size
+Пикселизация, % (0 — нет)	Pixelation, % (0 — none)
+Плотность сетки	Grid density
+Поверх	On top
+Поворот значка, ° (минус — против часовой)	Icon rotation, ° (minus — anticlockwise)
+Поворот, °	Rotation, °
+Поворот, ° (минус — против часовой)	Rotation, ° (minus — anticlockwise)
+Под фигурой	Under the shape
+Поезд — всегда кнопками (их видно в редакторе при «Кнопки»). Части транспорта видны в игре только в транспорте.	Train — always with buttons (seen in the editor with «Buttons»). Vehicle parts are visible in the game only in a vehicle.
+Позже	Later
+Пока держишь — палец двигает мышь	While held — the finger moves the mouse
+Показать сетку	Show the grid
+Показывать	Show
+Показывать стик	Show the stick
+Показывать стик (в покое — в середине зоны)	Show the stick (at rest — in the middle of the zone)
+Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. Полоса шириной по своим пунктам.	Top bar: FPS · UPS · watts · CPU · GPU · RAM · ping — what is on below, in this order. The bar is as wide as its items.
+При касании	On touch
+При нажатии	When pressed
+Проверить	Check
+Проверять обновления при запуске	Check for updates at start
+Прозрачность … видимость	Transparency … visibility
+Пропустить	Skip
+Профили	Profiles
+Профиль	Profile
+Профиль «Factorio»: кнопки, ярлыки игры, шторка быстрой панели, радиальное меню. Всё двигается и настраивается карандашом.	The «Factorio» profile: buttons, game shortcuts, the quick bar drawer, a radial menu. Everything moves and is set up with the pencil.
+Профиль геймпада	Gamepad profile
+Профиль ▾	Profile ▾
+Профиль: 	Profile: 
+Прямоугольник	Rectangle
+Пузыри	Bubbles
+Радиальное меню	Radial menu
+Размер значка, %	Icon size, %
+Размер и видимость	Size and visibility
+Размер кнопки	Button size
+Размер, %	Size, %
+Рамка	Frame
+Рамка как у кнопок игры: светлый верх, тень по краям и снизу; вдавленная — как нажатая кнопка.	A frame like the game's buttons: light top, shadow along the edges and below; pressed in — like a pressed button.
+Раскладка	Layout
+Расположение кнопок транспорта	Vehicle button layout
+Редактор геймпада	Gamepad editor
+Редактор профилей	Profile editor
+Редактор с помощью кода	Editor with code
+Режим следования (центр тянется за пальцем)	Follow mode (the centre follows the finger)
+Ручка	Knob
+Ручка (крутить)	Knob (turn)
+Ручка вдоль края, % (0 — середина)	Handle along the edge, % (0 — middle)
+Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	The handle at the edge opens and closes the drawer. Move the drawer along the edge.
+Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	The handle can be moved when the drawer is longer than the handle along the edge: at the top and bottom — as a row, at the side — as a column (or a wider grid).
+Ряд клавиш	Key row
+С движением мыши: палец водит курсор, короткое касание — клик.	With mouse movement: the finger moves the cursor, a short touch — a click.
+Свернуть или развернуть	Collapse or expand
+Сверху	Top
+Свободно (без сетки)	Free (no grid)
+Свободно: без сетки	Free: no grid
+Своё меню	Own menu
+Сейчас работает: OpenGL ES — Vulkan не запустился (	Running now: OpenGL ES — Vulkan did not start (
+Сейчас работает: OpenGL ES.	Running now: OpenGL ES.
+Сейчас работает: Vulkan, 	Running now: Vulkan, 
+Сейчас эта часть прозрачная — её не видно. Задай «Заливку» или включи «Контур» в разделе «Цвет» ниже,	This part is transparent now — it cannot be seen. Set a «Fill» or turn on «Outline» in the «Colour» section below,
+Сектора	Sectors
+Сетка	Grid
+Сила неона, %	Neon strength, %
+Сила фильтра, % (0 — оригинал, 100 — цвет надписи)	Filter strength, % (0 — original, 100 — label colour)
+Сила эффекта, %	Effect strength, %
+Символы	Symbols
+Системный	System
+Скачать	Download
+Скопировано: 	Copied: 
+Скопировать в «До нажатия»	Copy to «Before pressing»
+Скопировать в «При нажатии»	Copy to «When pressed»
+Скругление, % (100 — круг)	Rounding, % (100 — circle)
+Слева	Left
+Слои	Layers
+Слои: кнопки	Layers: buttons
+Слои: центр	Layers: centre
+Сначала выбери элемент	Select an element first
+Снизу	Bottom
+Сохранено: 	Saved: 
+Список изменений — на странице релиза.	The list of changes — on the release page.
+Сплюснуть ↔ растянуть	Squash ↔ stretch
+Справа	Right
+Спрашивает GitHub о новом релизе FNative; если он есть — окно со списком изменений. Установлено: 	Asks GitHub for a new FNative release; if there is one — a window with the list of changes. Installed: 
+Стик	Stick
+Стик «Транспорта»: в игре виден только в машине и танке, машина едет туда, куда стик.	A «Vehicle» stick: visible in the game only in a car or tank, the car drives where the stick points.
+Стик транспорта — отдельный элемент на экране (выбери его): машина едет туда, куда стик. Настраивается как стик.	The vehicle stick is a separate element on the screen (select it): the car drives where the stick points. Set up like a stick.
+Стиль	Style
+Стиль всех элементов (цвета, контуры, эффекты; формы и места остаются)	Style of all elements (colours, outlines, effects; shapes and places stay)
+Столбец	Column
+Столбец Q, E, ПКМ, R, Alt, Shift, Ctrl и стик слева. Сразу после выбора — короткое обучение.	A column of Q, E, RMB, R, Alt, Shift, Ctrl and a stick on the left. A short tutorial right after choosing.
+Столбцов	Columns
+Стрелки	Arrows
+Строка	Row
+Темы кнопок	Button themes
+Тест	Test
+Только элементы одного вида: 	Only elements of one kind: 
+Транспорт	Vehicle
+Трекпад	Trackpad
+Удалить драйвер	Delete driver
+Удалить драйвер «	Delete driver «
+Удалить драйвер…	Delete driver…
+Удалить кнопку	Delete button
+Удалить профиль «	Delete profile «
+Удалить свои кнопки и вернуть обычные стандартные?	Delete your buttons and bring back the usual standard ones?
+Установлена 	Installed 
+Установлена последняя версия: 	The latest version is installed: 
+Фиксировать ориентацию экрана	Lock screen orientation
+Фильтр значка (в цвет надписи)	Icon filter (to the label colour)
+Фон	Background
+Фон формы	Shape background
+Форма	Shape
+Цвет	Colour
+Цвет заливки	Fill colour
+Цвет контура	Outline colour
+Цвет надписи и значка	Label and icon colour
+Цвет неона	Neon colour
+Цвет свечения	Glow colour
+Центр	Centre
+Центр, % (сплошной от центра наружу)	Centre, % (solid from the centre outwards)
+Цифры справа (Num)	Digits on the right (Num)
+Четыре кнопки транспорта — отдельные элементы на экране (▲▼◀▶): выбери кнопку — вид, размер, клавиши как у кнопки.	Four vehicle buttons are separate elements on the screen (▲▼◀▶): select a button — look, size, keys as for a button.
+Число	Number
+Чёрный фон	Black background
+Шаг	Step
+Шаг вверх	Step up
+Шаг вниз	Step down
+Шаг вперёд	Redo
+Шаг назад	Undo
+Шаг не восстановлен: 	Step not restored: 
+Ширина зоны, % экрана	Zone width, % of the screen
+Ширина рамки, %	Frame width, %
+Шторка у края	Edge drawer
+Экранный геймпад: игра включает своё управление для геймпада.	On-screen gamepad: the game turns on its gamepad controls.
+Экспорт	Export
+Экспорт в Download/FNative-profiles	Export to Download/FNative-profiles
+Элемент	Element
+Эффект	Effect
+Яркость: тёмный … светлый	Brightness: dark … light
+Ярлыки	Shortcuts
+архив повреждён	archive damaged
+в meta.json нет файла драйвера (libraryName)	meta.json has no driver file (libraryName)
+в архиве нет драйвера (.so)	no driver in the archive (.so)
+в игре	in the game
+в сетевой игре: LAN, серверы factorio.com, наша сеть	in network play: LAN, factorio.com servers, our network
+выбрано: 	selected: 
+кадры в секунду	frames per second
+коснись элемента, чтобы выбрать; веди, чтобы двигать	touch an element to select it; slide to move it
+курс 	heading 
+мышь	mouse
+нагрузка видеочипа	GPU load
+нагрузка процессора	CPU load
+не хватает памяти для распаковки	not enough memory to unpack
+обычная	plain
+ошибка распаковки, код 	unpacking error, code 
+память игры, как её считает Android (с видеопамятью), раз в 5 с	game memory as Android counts it (with video memory), every 5 s
+параметры сжатия не поддерживаются	compression settings not supported
+распаковке нужно больше памяти, чем разрешено	unpacking needs more memory than allowed
+расход батареи (на зарядке — «зарядка»)	battery drain (on charge — «charging»)
+системный	system
+скорость игры, обновления в секунду	game speed, updates per second
+стрелки	arrows
+тогда станет видно и форму.	then the shape becomes visible too.
+это не архив .xz	not an .xz archive
+— без значка —	— no icon —
+— нет —	— none —
+🎒 — слот быстрой панели игры (на кнопке его предмет, серый, если его нет в инвентаре) или ярлык игры.	🎒 — a game quick bar slot (its item on the button, grey if it is not in the inventory) or a game shortcut.
