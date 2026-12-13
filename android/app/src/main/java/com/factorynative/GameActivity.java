@@ -541,7 +541,7 @@ public class GameActivity extends SDLActivity {
         }
         int now = playing ? 1 : 0;
         if (android.os.Build.VERSION.SDK_INT >= 33 && now != toldPlaying) {
-            android.app.GameManager gm = (android.app.GameManager) getSystemService(GAME_SERVICE);
+            android.app.GameManager gm = getSystemService(android.app.GameManager.class);
             if (gm != null) try {
                 gm.setGameState(new android.app.GameState(!playing,
                         playing ? android.app.GameState.MODE_GAMEPLAY_UNINTERRUPTIBLE : android.app.GameState.MODE_NONE));
@@ -1401,12 +1401,12 @@ public class GameActivity extends SDLActivity {
         if (icon != null && !icon.empty()) {
             icon.setBounds(0, 0, dp(s.iconDp), dp(s.iconDp));
             t.setCompoundDrawables(null, icon, null, null);
-            t.setText(s.noLabel ? "" : s.caps ? Tr.t(label).toUpperCase() : Tr.t(label));
+            t.setText(s.noLabel ? "" : s.caps ? Tr.t(label).toUpperCase(java.util.Locale.ROOT) : Tr.t(label));
             t.setTextSize(s.caps ? 8.5f : 9);
             t.setPadding(0, s.noLabel ? 0 : dp(2), 0, 0);
         } else {
             t.setCompoundDrawables(null, null, null, null);
-            t.setText(s.caps ? Tr.t(label).toUpperCase() : Tr.t(label));
+            t.setText(s.caps ? Tr.t(label).toUpperCase(java.util.Locale.ROOT) : Tr.t(label));
             t.setTextSize(label.length() > 4 ? 13 : 14);
             t.setPadding(0, 0, 0, 0);
         }

@@ -855,8 +855,20 @@ static void pass_note(unsigned bits) {
 
 static void (*r_glClear)(GLbitfield);
 static void g_glClear(GLbitfield m) {
+  int sc = r_glIsEnabled(GL_SCISSOR_TEST);
   pass_note((m & GL_COLOR_BUFFER_BIT ? PF_COLOR : 0) | (m & GL_DEPTH_BUFFER_BIT ? PF_DEPTH : 0) |
-            (m & GL_STENCIL_BUFFER_BIT ? PF_STENCIL : 0) | (r_glIsEnabled(GL_SCISSOR_TEST) ? PF_SCISSORED : 0));
+            (m & GL_STENCIL_BUFFER_BIT ? PF_STENCIL : 0) | (sc ? PF_SCISSORED : 0));
+  if (sc) {  // a scissored clear: is the box smaller than the viewport (a part cleared only)?
+    static int told;
+    GLint box[4], vp[4], fbo = 0;
+    r_glGetIntegerv(GL_SCISSOR_BOX, box);
+    r_glGetIntegerv(GL_VIEWPORT, vp);
+    r_glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+    int part = box[0] > vp[0] || box[1] > vp[1] || box[0] + box[2] < vp[0] + vp[2] || box[1] + box[3] < vp[1] + vp[3];
+    if (part && told++ < 20)
+      FNLOG(FNLOG_FRAME, "GPU passes: a clear (0x%x) of fbo %d limited by the scissor: box %d,%d %dx%d, viewport %d,%d %dx%d",
+            m, fbo, box[0], box[1], box[2], box[3], vp[0], vp[1], vp[2], vp[3]);
+  }
   r_glClear(m);
 }
 

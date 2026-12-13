@@ -855,7 +855,7 @@ int fnvk_read_window(int w, int h, void *rgba) {
   if (!src || (uint32_t)w > W || (uint32_t)h > H) return 0;
   if (rot) {  // the turned image: whole, then each GL pixel (x, y from the bottom) from where the turn put it
     uint32_t pw = src->w, ph = src->h;
-    uint32_t *all = malloc((size_t)pw * ph * 4), *o = rgba;
+    uint32_t *all = calloc((size_t)pw * ph, 4), *o = rgba;  // zeros where a read fails
     if (!all) return 0;
     read_rgba(src, 0, 0, 0, 0, (int)pw, (int)ph, all);
     for (int y = 0; y < h; y++)
