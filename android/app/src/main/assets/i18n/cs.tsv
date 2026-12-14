@@ -1051,3 +1051,17 @@ UPnP: роутер отказал в пробросе. 	UPnP: router přesměrov
 М↓	M↓
 М←	M←
 М→	M→
+\n\nЗвук станет проще, место на диске освободится. Скорость игры не изменится.\n\n	\n\nZvuk bude jednodušší, uvolní se místo na disku. Rychlost hry se nezmění.\n\n
+Вернуть оригинальный звук будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	Původní zvuk nepůjde vrátit. Jediná cesta zpět je začít znovu: odinstalovat aplikaci (i složku hry), znovu nainstalovat FNative a pak stáhnout hru z oficiálního webu factorio.com nebo ji rozbalit z archivu.
+Звук сжат	Zvuk zkomprimován
+Лёгкое ×2\nразница почти не слышна	Lehká ×2\nrozdíl téměř neslyšitelný
+Сейчас: звук сжат ×2 (лёгкое)	Nyní: zvuk zkomprimován ×2 (lehká)
+Сейчас: звук сжат ×5 (сильное)	Nyní: zvuk zkomprimován ×5 (silná)
+Сейчас: оригинальный звук	Nyní: původní zvuk
+Сжатие звука (	Komprese zvuku (
+Сжатие звука игры	Komprese zvuku hry
+Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	Zkomprimováno %d z %d OGG, %d MB → %d MB. Hra je použije po restartu.\nZpráva: Download/FactorioNative/sound-compression-report.txt
+Сжимаю звук: 	Komprimuji zvuk: 
+Сильное ×5\nзвук заметно глуше	Silná ×5\nzvuk znatelně tlumenější
+Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Opravdu zkomprimovat zvuk navždy? Zpět jen odinstalováním aplikace a novou instalací hry od nuly (stáhnout z factorio.com nebo rozbalit archiv).\n\nPotrvá to několik minut. Nový zvuk hra použije po restartu.
+Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Zmenšuje zvukové soubory hry na disku: méně místa, jednodušší zvuk. Navždy: nelze vrátit.

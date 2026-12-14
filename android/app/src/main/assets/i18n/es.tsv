@@ -1051,3 +1051,17 @@ UPnP: роутер отказал в пробросе. 	UPnP: el router rechazó
 М↓	R↓
 М←	R←
 М→	R→
+\n\nЗвук станет проще, место на диске освободится. Скорость игры не изменится.\n\n	\n\nEl sonido será más simple y se liberará espacio en disco. La velocidad del juego no cambia.\n\n
+Вернуть оригинальный звук будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	No se podrá recuperar el sonido original. La única vuelta atrás es empezar de cero: desinstalar la app (y la carpeta del juego), instalar FNative de nuevo y luego descargar el juego del sitio oficial factorio.com o descomprimirlo de un archivo.
+Звук сжат	Sonido comprimido
+Лёгкое ×2\nразница почти не слышна	Ligera ×2\ndiferencia apenas audible
+Сейчас: звук сжат ×2 (лёгкое)	Ahora: sonido comprimido ×2 (ligera)
+Сейчас: звук сжат ×5 (сильное)	Ahora: sonido comprimido ×5 (fuerte)
+Сейчас: оригинальный звук	Ahora: sonido original
+Сжатие звука (	La compresión del sonido (
+Сжатие звука игры	Compresión del sonido del juego
+Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	Comprimidos %d de %d OGG, %d MB → %d MB. El juego los usará tras reiniciar.\nInforme: Download/FactorioNative/sound-compression-report.txt
+Сжимаю звук: 	Comprimiendo sonido: 
+Сильное ×5\nзвук заметно глуше	Fuerte ×5\nsonido notablemente más apagado
+Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	¿Comprimir el sonido para siempre? Solo se vuelve atrás desinstalando la app e instalando el juego de cero (descargar de factorio.com o descomprimir un archivo).\n\nTardará unos minutos. El juego usará el nuevo sonido tras reiniciar.
+Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Reduce los archivos de sonido del juego en el disco: menos espacio, sonido más simple. Para siempre: no se puede deshacer.

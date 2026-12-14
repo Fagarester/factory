@@ -39,4 +39,5 @@ MIT (see `LICENSE`); third-party parts keep their own licenses: SDL3 (zlib), mim
 (0BSD / public domain), Snapdragon Game Super Resolution (BSD-3-Clause), ZXing core (Apache-2.0, QR codes),
 glslang (BSD-3-Clause and others, from the Android NDK; shaders of the Vulkan renderer), Lua 5.4 (MIT, the own controls' scripts),
 libadrenotools and linkernsbypass (BSD-2-Clause, a custom Vulkan driver such as Turnip on Adreno), volk (MIT, the Vulkan
-functions' loader).
+functions' loader), libopus, libogg and libvorbis (BSD-3-Clause, the walkie-talkie and the game sound compression),
+astcenc (Apache-2.0, ASTC atlases).

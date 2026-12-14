@@ -1051,3 +1051,17 @@ UPnP: роутер отказал в пробросе. 	UPnP: router odmówił p
 М↓	M↓
 М←	M←
 М→	M→
+\n\nЗвук станет проще, место на диске освободится. Скорость игры не изменится.\n\n	\n\nDźwięk będzie prostszy, zwolni się miejsce na dysku. Szybkość gry się nie zmieni.\n\n
+Вернуть оригинальный звук будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	Przywrócenie oryginalnego dźwięku będzie niemożliwe. Jedyna droga powrotu to zacząć od zera: odinstalować aplikację (i folder gry), zainstalować FNative ponownie, a potem pobrać grę z oficjalnej strony factorio.com lub rozpakować ją z archiwum.
+Звук сжат	Dźwięk skompresowany
+Лёгкое ×2\nразница почти не слышна	Lekka ×2\nróżnica prawie niesłyszalna
+Сейчас: звук сжат ×2 (лёгкое)	Teraz: dźwięk skompresowany ×2 (lekka)
+Сейчас: звук сжат ×5 (сильное)	Teraz: dźwięk skompresowany ×5 (mocna)
+Сейчас: оригинальный звук	Teraz: oryginalny dźwięk
+Сжатие звука (	Kompresja dźwięku (
+Сжатие звука игры	Kompresja dźwięku gry
+Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	Skompresowano %d z %d OGG, %d MB → %d MB. Gra użyje ich po ponownym uruchomieniu.\nRaport: Download/FactorioNative/sound-compression-report.txt
+Сжимаю звук: 	Kompresuję dźwięk: 
+Сильное ×5\nзвук заметно глуше	Mocna ×5\ndźwięk wyraźnie głuchszy
+Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Na pewno skompresować dźwięk na zawsze? Powrót tylko przez odinstalowanie aplikacji i nową instalację gry od zera (pobrać z factorio.com lub rozpakować archiwum).\n\nTo zajmie kilka minut. Nowego dźwięku gra użyje po ponownym uruchomieniu.
+Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Zmniejsza pliki dźwiękowe gry na dysku: mniej miejsca, prostszy dźwięk. Na zawsze: nie da się cofnąć.

@@ -1051,3 +1051,17 @@ UPnP: роутер отказал в пробросе. 	UPnP: de router weigerde
 М↓	M↓
 М←	M←
 М→	M→
+\n\nЗвук станет проще, место на диске освободится. Скорость игры не изменится.\n\n	\n\nHet geluid wordt eenvoudiger, er komt schijfruimte vrij. De snelheid van het spel verandert niet.\n\n
+Вернуть оригинальный звук будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	Het originele geluid is niet terug te halen. De enige weg terug is opnieuw beginnen: de app (en de spelmap) verwijderen, FNative opnieuw installeren en het spel downloaden van de officiële site factorio.com of uitpakken uit een archief.
+Звук сжат	Geluid gecomprimeerd
+Лёгкое ×2\nразница почти не слышна	Licht ×2\nverschil nauwelijks hoorbaar
+Сейчас: звук сжат ×2 (лёгкое)	Nu: geluid ×2 gecomprimeerd (licht)
+Сейчас: звук сжат ×5 (сильное)	Nu: geluid ×5 gecomprimeerd (sterk)
+Сейчас: оригинальный звук	Nu: origineel geluid
+Сжатие звука (	Geluidscompressie (
+Сжатие звука игры	Spelgeluid comprimeren
+Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	%d van %d OGG gecomprimeerd, %d MB → %d MB. Het spel gebruikt ze na een herstart.\nRapport: Download/FactorioNative/sound-compression-report.txt
+Сжимаю звук: 	Geluid comprimeren: 
+Сильное ×5\nзвук заметно глуше	Sterk ×5\ngeluid merkbaar doffer
+Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Het geluid echt voorgoed comprimeren? Terug kan alleen door de app te verwijderen en het spel opnieuw te installeren (downloaden van factorio.com of een archief uitpakken).\n\nDit duurt enkele minuten. Het spel gebruikt het nieuwe geluid na een herstart.
+Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Verkleint de geluidsbestanden van het spel op de schijf: minder ruimte, eenvoudiger geluid. Voorgoed: niet ongedaan te maken.

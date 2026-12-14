@@ -1051,3 +1051,17 @@ UPnP: роутер отказал в пробросе. 	UPnP : le routeur a refu
 М↓	S↓
 М←	S←
 М→	S→
+\n\nЗвук станет проще, место на диске освободится. Скорость игры не изменится.\n\n	\n\nLe son sera plus simple, de l’espace disque sera libéré. La vitesse du jeu ne change pas.\n\n
+Вернуть оригинальный звук будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	Le son d’origine ne pourra pas être rétabli. Le seul retour possible : tout recommencer — désinstaller l’application (et le dossier du jeu), réinstaller FNative, puis télécharger le jeu sur le site officiel factorio.com ou le décompresser depuis une archive.
+Звук сжат	Son compressé
+Лёгкое ×2\nразница почти не слышна	Légère ×2\ndifférence à peine audible
+Сейчас: звук сжат ×2 (лёгкое)	Actuellement : son compressé ×2 (légère)
+Сейчас: звук сжат ×5 (сильное)	Actuellement : son compressé ×5 (forte)
+Сейчас: оригинальный звук	Actuellement : son d’origine
+Сжатие звука (	La compression du son (
+Сжатие звука игры	Compression du son du jeu
+Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	%d OGG sur %d compressés, %d Mo → %d Mo. Le jeu les utilisera après un redémarrage.\nRapport : Download/FactorioNative/sound-compression-report.txt
+Сжимаю звук: 	Compression du son : 
+Сильное ×5\nзвук заметно глуше	Forte ×5\nson nettement plus sourd
+Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Compresser vraiment le son pour toujours ? Le seul retour : désinstaller l’application et réinstaller le jeu de zéro (télécharger sur factorio.com ou décompresser une archive).\n\nCela prend quelques minutes. Le jeu utilisera le nouveau son après un redémarrage.
+Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Réduit les fichiers son du jeu sur le disque : moins de place, son plus simple. Définitif : impossible à annuler.

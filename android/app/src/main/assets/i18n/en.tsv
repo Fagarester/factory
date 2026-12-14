@@ -1103,3 +1103,17 @@ UPnP: роутер отказал в пробросе. 	UPnP: the router refused
 М↓	M↓
 М←	M←
 М→	M→
+\n\nЗвук станет проще, место на диске освободится. Скорость игры не изменится.\n\n	\n\nThe sound gets simpler, disk space is freed. The game's speed does not change.\n\n
+Вернуть оригинальный звук будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	The original sound cannot be brought back. The only way back is to start from scratch: uninstall the app (and the game folder), install FNative again, then download the game from the official site factorio.com or unpack it from an archive.
+Звук сжат	Sound compressed
+Лёгкое ×2\nразница почти не слышна	Light ×2\nthe difference is barely audible
+Сейчас: звук сжат ×2 (лёгкое)	Now: sound compressed ×2 (light)
+Сейчас: звук сжат ×5 (сильное)	Now: sound compressed ×5 (strong)
+Сейчас: оригинальный звук	Now: original sound
+Сжатие звука (	Sound compression (
+Сжатие звука игры	Game sound compression
+Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	Compressed %d of %d OGG, %d MB → %d MB. The game uses them after a restart.\nReport: Download/FactorioNative/sound-compression-report.txt
+Сжимаю звук: 	Compressing sound: 
+Сильное ×5\nзвук заметно глуше	Strong ×5\nnoticeably duller sound
+Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Really compress the sound forever? The only way back is uninstalling the app and installing the game again from scratch (download from factorio.com or unpack an archive).\n\nThis takes a few minutes. The game uses the new sound after a restart.
+Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Makes the game's sound files smaller on disk: less space, simpler sound. Forever: cannot be undone.

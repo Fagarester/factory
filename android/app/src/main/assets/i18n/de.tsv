@@ -1051,3 +1051,17 @@ UPnP: роутер отказал в пробросе. 	UPnP: der Router hat die
 М↓	M↓
 М←	M←
 М→	M→
+\n\nЗвук станет проще, место на диске освободится. Скорость игры не изменится.\n\n	\n\nDer Klang wird einfacher, Speicherplatz wird frei. Die Spielgeschwindigkeit ändert sich nicht.\n\n
+Вернуть оригинальный звук будет нельзя. Единственный путь назад — начать всё с нуля: удалить приложение (и папку игры), установить FNative заново, затем скачать игру с официального сайта factorio.com или распаковать её из архива.	Der Originalton lässt sich nicht zurückholen. Der einzige Weg zurück ist ein Neuanfang: App (und Spielordner) löschen, FNative neu installieren, dann das Spiel von der offiziellen Seite factorio.com laden oder aus einem Archiv entpacken.
+Звук сжат	Ton komprimiert
+Лёгкое ×2\nразница почти не слышна	Leicht ×2\nkaum hörbarer Unterschied
+Сейчас: звук сжат ×2 (лёгкое)	Jetzt: Ton ×2 komprimiert (leicht)
+Сейчас: звук сжат ×5 (сильное)	Jetzt: Ton ×5 komprimiert (stark)
+Сейчас: оригинальный звук	Jetzt: Originalton
+Сжатие звука (	Tonkomprimierung (
+Сжатие звука игры	Spielton komprimieren
+Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	%d von %d OGG komprimiert, %d MB → %d MB. Das Spiel nutzt sie nach einem Neustart.\nBericht: Download/FactorioNative/sound-compression-report.txt
+Сжимаю звук: 	Komprimiere Ton: 
+Сильное ×5\nзвук заметно глуше	Stark ×5\nTon merklich dumpfer
+Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Den Ton wirklich für immer komprimieren? Zurück geht es nur durch Löschen der App und eine neue Installation des Spiels (von factorio.com laden oder Archiv entpacken).\n\nDas dauert einige Minuten. Den neuen Ton nutzt das Spiel nach einem Neustart.
+Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Verkleinert die Tondateien des Spiels auf dem Speicher: weniger Platz, einfacherer Klang. Für immer: nicht rückgängig zu machen.

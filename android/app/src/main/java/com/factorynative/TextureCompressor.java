@@ -71,6 +71,75 @@ final class TextureCompressor {
         return path.contains("/graphics/icons/") || path.contains("/graphics/technology/");
     }
 
+    /** Shrinks one file into tmp: OK (tmp is the new file), SKIP_* (kept), < 0 error. */
+    interface FileShrink {
+        int shrink(File src, File tmp);
+    }
+
+    /** Shrinks files where they are, the big ones first (no long one left at the end), each through a temporary file
+     * (a stop leaves whole files); fills r (shrunk, kept, errors, outBytes, ok); progress gets 0..100 by bytes. */
+    static void run(List<File> files, java.util.Map<File, Long> sizes, int threads, Result r, FileShrink job,
+                    IntConsumer progress) {
+        files.sort((x, y) -> Long.compare(sizes.get(y), sizes.get(x)));
+        long total = 0;
+        for (File f : files) total += sizes.get(f);
+        long all = Math.max(1, total);
+        AtomicLong done = new AtomicLong(), out = new AtomicLong();
+        AtomicInteger shrunk = new AtomicInteger(), errors = new AtomicInteger(), kept = new AtomicInteger(), last = new AtomicInteger(-1);
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        List<Future<?>> jobs = new ArrayList<>();
+        for (File file : files) {
+            jobs.add(pool.submit(() -> {
+                long size = sizes.get(file);
+                File tmp = new File(file.getPath() + ".shrinking");
+                int rc;
+                try {
+                    rc = job.shrink(file, tmp);
+                } catch (Throwable e) {
+                    rc = -1;
+                }
+                if (rc == OK && tmp.renameTo(file)) shrunk.incrementAndGet();
+                else {
+                    if (rc < 0) errors.incrementAndGet();
+                    else kept.incrementAndGet();
+                    tmp.delete();
+                }
+                out.addAndGet(file.length());
+                int p = (int) Math.min(100, done.addAndGet(size) * 100 / all);
+                if (p != last.getAndSet(p)) progress.accept(p);
+            }));
+        }
+        pool.shutdown();
+        boolean failed = false;
+        for (Future<?> j : jobs) {
+            try {
+                j.get();
+            } catch (Exception e) {
+                failed = true;
+            }
+        }
+        r.shrunk = shrunk.get();
+        r.errors = errors.get();
+        r.kept = kept.get();
+        r.outBytes = out.get();
+        r.ok = !failed && r.errors == 0;
+    }
+
+    /** Threads for compressing game files: all cores but one, as many as the free memory holds at perThreadMb each
+     * (MemAvailable of /proc/meminfo), at least 2. */
+    static int workerThreads(long perThreadMb) {
+        int cores = Math.max(2, Runtime.getRuntime().availableProcessors() - 1);
+        long freeMb = 0;
+        try {
+            for (String l : Files.readAllLines(new File("/proc/meminfo").toPath()))
+                if (l.startsWith("MemAvailable:")) freeMb = Long.parseLong(l.replaceAll("[^0-9]", "")) >> 10;
+        } catch (Exception ignored) {
+            // unknown: the old 3
+        }
+        long byMemory = freeMb > 0 ? (freeMb / 2) / perThreadMb : 3;  // half of what is free
+        return (int) Math.max(2, Math.min(cores, byMemory));
+    }
+
     static final class Result {
         boolean ok;
         int total, shrunk, kept, protectedCount, errors;
@@ -92,13 +161,16 @@ final class TextureCompressor {
     static Result compressInPlace(File gameDir, int level, IntConsumer progress) {
         Result r = new Result();
         List<File> all = new ArrayList<>(), pngs = new ArrayList<>();
+        java.util.Map<File, Long> sizes = new java.util.HashMap<>();
         collect(new File(gameDir, "data"), all);
         String root = gameDir.getPath();
         for (File f : all) {
             if (isProtected(f.getPath().substring(root.length()))) r.protectedCount++;
             else {
+                long size = f.length();
                 pngs.add(f);
-                r.inBytes += f.length();
+                sizes.put(f, size);
+                r.inBytes += size;
             }
         }
         r.total = all.size();
@@ -107,47 +179,9 @@ final class TextureCompressor {
             r.ok = false;
             return r;
         }
-        long total = Math.max(1, r.inBytes);
-        AtomicLong done = new AtomicLong(), out = new AtomicLong();
-        AtomicInteger shrunk = new AtomicInteger(), errors = new AtomicInteger(), kept = new AtomicInteger(), last = new AtomicInteger(-1);
-        int threads = Math.max(2, Math.min(3, Runtime.getRuntime().availableProcessors() / 2));  // shrinking needs memory
-        ExecutorService pool = Executors.newFixedThreadPool(threads);
-        List<Future<?>> jobs = new ArrayList<>();
-        for (File png : pngs) {
-            jobs.add(pool.submit(() -> {
-                long size = png.length();
-                File tmp = new File(png.getPath() + ".shrinking");
-                int rc;
-                try {
-                    rc = shrinkPng(png.getPath(), tmp.getPath(), ratio, minColors, kmeans, dither);
-                } catch (Throwable e) {
-                    rc = -1;
-                }
-                if (rc == OK && tmp.renameTo(png)) shrunk.incrementAndGet();
-                else {
-                    if (rc < 0) errors.incrementAndGet();
-                    else kept.incrementAndGet();
-                    tmp.delete();
-                }
-                out.addAndGet(png.length());
-                int p = (int) Math.min(100, done.addAndGet(size) * 100 / total);
-                if (p != last.getAndSet(p)) progress.accept(p);
-            }));
-        }
-        pool.shutdown();
-        boolean failed = false;
-        for (Future<?> j : jobs) {
-            try {
-                j.get();
-            } catch (Exception e) {
-                failed = true;
-            }
-        }
-        r.shrunk = shrunk.get();
-        r.errors = errors.get();
-        r.kept = kept.get();
-        r.outBytes = out.get();
-        r.ok = !failed && r.errors == 0;
+        int threads = workerThreads(250);  // a 20 Mpx PNG takes up to ~250 MB while shrunk
+        run(pngs, sizes, threads, r, (src, tmp) -> shrinkPng(src.getPath(), tmp.getPath(), ratio, minColors, kmeans, dither),
+                progress);
         String name = level == STRONG ? "strong x5" : "light x2";
         try {  // the level only goes up: strong after light stays strong
             if (r.shrunk > 0 || level(gameDir) < level)

@@ -2406,7 +2406,7 @@ public class GameActivity extends SDLActivity {
         ml.topMargin = dp(12);
         perf.addView(malloc, ml);
         perf.addView(menuNote(Tr.t("Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.")));
-        for (View section : new View[] {files.textureCompressionSection(), files.gameLocationSection()}) {
+        for (View section : new View[] {files.textureCompressionSection(), files.soundCompressionSection(), files.gameLocationSection()}) {
             LinearLayout box = kindBox();  // each in a framed box
             box.setBackground(PadLook.choiceBox(this, false));
             box.addView(section);
