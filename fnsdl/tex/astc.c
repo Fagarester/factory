@@ -16,6 +16,7 @@
 
 #include <GLES3/gl32.h>
 #include <errno.h>
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -214,6 +215,55 @@ static void decode(GLenum bc, const uint8_t *src, int bw, int bh, uint8_t *rgba,
   for (int y = h; y < H; y++) memcpy(rgba + (size_t)y * W * 4, rgba + (size_t)(h - 1) * W * 4, (size_t)W * 4);
 }
 
+// The game's YCoCg-DXT (BitmapFormat::CustomBC3_YCoCg_A, "high-quality" texture compression; shaders *-ycocg):
+// BC3 with Co, Cg in red and green, a chroma scale in blue (the same in both color endpoints of a block: one scale per
+// 4x4 block) and luma in alpha. Told from plain BC3 by that: 98 % of the blocks with two colors (357 of 400 BC3 writes
+// in that mode, none in "low-quality").
+static int is_ycocg(const uint8_t *bc3, size_t blocks) {
+  size_t two = 0, same = 0;
+  for (size_t b = 0; b < blocks; b++) {
+    const uint8_t *c = bc3 + b * 16 + 8;
+    uint16_t c0 = (uint16_t)(c[0] | c[1] << 8), c1 = (uint16_t)(c[2] | c[3] << 8);
+    if (c0 == c1) continue;
+    two++;
+    if ((c0 & 31) == (c1 & 31)) same++;
+  }
+  return two > 16 && same * 100 >= two * 98;
+}
+
+// YCoCg pixels: one chroma scale for each 8x8 ASTC block (the game's is per 4x4: four of them in one ASTC block),
+// the smallest that holds the block's chroma; Co, Cg scaled again. The shader's colors stay (to 8 bits).
+static void ycocg_even(uint8_t *rgba, int W, int H) {
+  for (int by = 0; by < H; by += 8)
+    for (int bx = 0; bx < W; bx += 8) {
+      float m = 0;
+      for (int y = by; y < by + 8; y++)
+        for (int x = bx; x < bx + 8; x++) {
+          const uint8_t *p = rgba + ((size_t)y * W + x) * 4;
+          float s = 1.f / (31.875f * (p[2] / 255.f) + 1.f);
+          float a = fabsf((p[0] / 255.f - 0.50196f) * s), b = fabsf((p[1] / 255.f - 0.50196f) * s);
+          if (a > m) m = a;
+          if (b > m) m = b;
+        }
+      float sp = m / 0.49f;
+      if (sp < 1.f / 32.875f) sp = 1.f / 32.875f;
+      if (sp > 1) sp = 1;
+      int z = (int)floorf((1.f / sp - 1.f) / 31.875f * 255.f);
+      z = z < 0 ? 0 : z > 255 ? 255 : z;
+      sp = 1.f / (31.875f * z / 255.f + 1.f);
+      for (int y = by; y < by + 8; y++)
+        for (int x = bx; x < bx + 8; x++) {
+          uint8_t *p = rgba + ((size_t)y * W + x) * 4;
+          float s = 1.f / (31.875f * (p[2] / 255.f) + 1.f);
+          for (int c = 0; c < 2; c++) {
+            int q = (int)lrintf(((p[c] / 255.f - 0.50196f) * s / sp + 0.50196f) * 255.f);
+            p[c] = (uint8_t)(q < 0 ? 0 : q > 255 ? 255 : q);
+          }
+          p[2] = (uint8_t)z;
+        }
+    }
+}
+
 static void *worker(void *arg) {
   (void)arg;
   size_t cap = 0;
@@ -256,7 +306,9 @@ static void *worker(void *arg) {
     j->out = rgba ? malloc(j->out_size) : NULL;
     if (j->out) {
       decode(j->bc, j->src, bw, bh, rgba, W, H);
-      j->ok = fn_astc_encode(rgba, W, H, 8, 8, 0, preset, j->out, j->out_size);
+      int yc = j->bc == BC3 && preset == -1 && is_ycocg(j->src, (size_t)bw * bh);
+      if (yc) ycocg_even(rgba, W, H);
+      j->ok = fn_astc_encode(rgba, W, H, 8, 8, 0, yc ? -2 : preset, j->out, j->out_size);
     }
     double dt = now_s() - t0;
     pthread_mutex_lock(&lock);

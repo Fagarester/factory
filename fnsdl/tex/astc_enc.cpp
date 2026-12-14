@@ -33,6 +33,10 @@ astcenc_context *context_for(int bx, int by, int srgb, int preset) {
     cfg.tune_candidate_limit = 1;
     cfg.tune_2plane_early_out_limit_correlation = 0.0f;
     cfg.tune_db_limit = 0.0f;
+    // -2: the same, but searching on until 30 dB. For the game's YCoCg-DXT atlases ("high-quality" texture
+    // compression): luma in alpha, chroma scaled by blue; the first block found left colored speckles there (24.8 dB,
+    // 6.7 % of pixels off by > 40/255 in the shader's RGB), this one 29.8 dB, 1.4 % at a third of the speed.
+    if (preset == -2) cfg.tune_db_limit = 30.0f;
   }
   astcenc_context *ctx = nullptr;
   if (astcenc_context_alloc(&cfg, 1, &ctx, nullptr) != ASTCENC_SUCCESS) return nullptr;
