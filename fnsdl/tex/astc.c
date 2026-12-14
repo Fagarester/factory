@@ -217,8 +217,9 @@ static void decode(GLenum bc, const uint8_t *src, int bw, int bh, uint8_t *rgba,
 
 // The game's YCoCg-DXT (BitmapFormat::CustomBC3_YCoCg_A, "high-quality" texture compression; shaders *-ycocg):
 // BC3 with Co, Cg in red and green, a chroma scale in blue (the same in both color endpoints of a block: one scale per
-// 4x4 block) and luma in alpha. Told from plain BC3 by that: 98 % of the blocks with two colors (357 of 400 BC3 writes
-// in that mode, none in "low-quality").
+// 4x4 block) and luma in alpha. Told from plain BC3 by that: in 98 % of the blocks with two colors both endpoints have
+// the same blue, and it is a scale the game writes (5 bits: 0, 1 or 3 for x1, x2, x4; plain sprites have all 32
+// values). 357 of 400 BC3 writes in that mode; none in "low-quality".
 static int is_ycocg(const uint8_t *bc3, size_t blocks) {
   size_t two = 0, same = 0;
   for (size_t b = 0; b < blocks; b++) {
@@ -226,7 +227,8 @@ static int is_ycocg(const uint8_t *bc3, size_t blocks) {
     uint16_t c0 = (uint16_t)(c[0] | c[1] << 8), c1 = (uint16_t)(c[2] | c[3] << 8);
     if (c0 == c1) continue;
     two++;
-    if ((c0 & 31) == (c1 & 31)) same++;
+    int blue = c0 & 31;
+    if (blue == (c1 & 31) && (blue == 0 || blue == 1 || blue == 3)) same++;
   }
   return two > 16 && same * 100 >= two * 98;
 }
