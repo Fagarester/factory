@@ -23,7 +23,8 @@ static int buf_reserve(Buf *b, size_t extra) {
 }
 static int buf_put(Buf *b, const void *p, size_t n) {
     if (buf_reserve(b, n)) return -1;
-    memcpy(b->d + b->n, p, n); b->n += n;
+    if (n) memcpy(b->d + b->n, p, n);  /* IEND: no data, p is NULL */
+    b->n += n;
     return 0;
 }
 static int buf_put32(Buf *b, uint32_t v) {
@@ -132,7 +133,7 @@ static uint8_t *decode_png(const uint8_t *file, size_t len, uint32_t *pw, uint32
     }
 
     if (!have_ihdr || w == 0 || h == 0 || depth != 8 || interlace != 0 || idat.n == 0) goto out;
-    if ((uint64_t)w * h > MAX_PIXELS) goto out;
+    if (!w || !h || (uint64_t)w * h > MAX_PIXELS) goto out;  /* a broken header: kept as it is */
     int bpp;
     switch (ctype) { case 0: bpp = 1; break; case 2: bpp = 3; break; case 3: bpp = 1; break; case 4: bpp = 2; break; case 6: bpp = 4; break; default: goto out; }
     if (ctype == 3 && nplte == 0) goto out;
