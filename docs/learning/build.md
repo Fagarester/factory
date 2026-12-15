@@ -56,3 +56,7 @@
   (смена уровня в старом кэше не перепроверяет HAVE_*), патч patches/sdl3-android-sem-monotonic.patch сохраняет
   монотонное ожидание. Проверка APK: в .so нет версий символов @LIBC_R и новее (llvm-readelf --dyn-syms). Запуск на
   Android 10 ещё не подтверждён.
+- 2026-12-15 свой драйвер Vulkan (Turnip) падал на Mi 10T Pro: SIGSEGV pc 0 в libhook_impl.so
+  (hook_android_load_sphal_library → android_create_namespace). После 87cb79c инициализация linkernsbypass ленивая,
+  а у libhook_impl.so своя копия кода, и её никто не вызывал. В hook_impl.cpp — конструктор с linkernsbypass_init().
+  build-apk.sh пересобирает хуки только без out/libmain_hook.so: после правок libadrenotools удалить его.

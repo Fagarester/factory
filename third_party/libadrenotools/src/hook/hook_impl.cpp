@@ -8,6 +8,12 @@
 #include <android_linker_ns.h>
 #include <android/dlext.h>
 #include <android/log.h>
+
+// The linker functions (android_create_namespace…) are found by linkernsbypass_init(), no longer at load time in every
+// library that has the code (libfnsdl calls it before a custom driver). This library is loaded only for a custom
+// driver: it finds them for its own copy as it loads — without this its namespace calls jumped to 0 (Turnip on a Mi
+// 10T Pro crashed, 2026-12-15).
+__attribute__((constructor)) static void hook_impl_linker_init() { linkernsbypass_init(); }
 #include "kgsl.h"
 #include "hook_impl_params.h"
 #include "hook_impl.h"
