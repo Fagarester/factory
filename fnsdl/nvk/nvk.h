@@ -142,6 +142,7 @@ typedef struct {
   void **orig;
 } nvk_patch;
 extern const nvk_patch nvk_res_patches[], nvk_draw_patches[];
+void nvk_res_astc(void);  // FN_ASTC: the sprite atlases as ASTC 8x8 (tex/astc.c)
 int nvk_draw_init(void);  // before the patches: pipeline cache, placeholder textures; 0 = not usable
 
 // game symbols (loader)
@@ -170,6 +171,8 @@ typedef struct nvk_tex {
   int fmt;          // BitmapFormat
   unsigned bc;      // GL BC format converted to ETC2/EAC (no BC in Vulkan), else 0
   VkImageViewType type;
+  uint32_t name;    // ours (nvk_main.c tables)
+  int astc;         // a sprite atlas held as ASTC 8x8 (tex/astc.c encodes the game's BC writes from their pixels)
 } nvk_tex;
 
 typedef struct nvk_sampler {

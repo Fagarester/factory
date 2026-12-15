@@ -43,6 +43,8 @@
 static int align = 4;
 static int mode;  // 0 off, 1 BC1 and BC3, 2 BC3 only
 static int src_on;  // the game's compressions keep their source pixels (tex/direct.c)
+// The Vulkan renderer (nvk) puts the blocks itself: the GL calls of this file are not made then
+static void (*vk_put)(unsigned name, int level, int x, int y, int w, int h, const uint8_t *blocks, size_t size);
 static int preset = -1;  // astcenc search (astc_enc.cpp): -1 the leanest (12 Mpx/s a core), 0 fastest (0.5)
 
 int tex_astc_align(void) { return align; }
@@ -605,6 +607,25 @@ static void drain(GLuint wait_tex) {
       if (!must_wait) return;
       continue;
     }
+    if (vk_put) {  // nvk: its own upload of the blocks
+      for (job *j = list, *next; j; j = next) {
+        next = j->next;
+        pthread_mutex_lock(&lock);
+        owned *o = find(j->tex);
+        if (o) o->pending--;
+        pthread_mutex_unlock(&lock);
+        if (o && j->ok) {
+          vk_put(j->tex, j->level, j->x, j->y, j->ow, j->oh, j->out, j->out_size);
+          st_astc_bytes += (int64_t)j->out_size;
+        } else if (o) {
+          st_failed++;
+        }
+        free(j->out);
+        free(j);
+        atomic_fetch_sub(&pending_all, 1);
+      }
+      continue;
+    }
     GLint bound = 0, pbo = 0;
     r_glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
     r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
@@ -735,6 +756,10 @@ static void a_glTexStorage2D(GLenum target, GLsizei levels, GLenum fmt, GLsizei 
 static uint8_t *copy_data(const void *data, size_t size) {
   uint8_t *c = malloc(size ? size : 1);
   if (!c) return NULL;
+  if (vk_put) {
+    memcpy(c, data, size);
+    return c;
+  }
   GLint pbo = 0;
   r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
   if (!pbo) {
@@ -774,6 +799,11 @@ static int cached_level(owned *o, GLint level, const uint8_t *data, size_t size)
     return 1;  // not BC either: dropped
   }
   drain(o->name);
+  if (vk_put) {
+    vk_put(o->name, level, 0, 0, lw, lh, data + sizeof hd, hd.size);
+    st_cached++;
+    return 1;
+  }
   GLint pbo = 0;
   r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
   if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
@@ -1107,4 +1137,61 @@ void *tex_astc_wrap(const char *name, void *next, void *(*drv)(const char *)) {
   W(glDrawElementsInstancedBaseVertex) W(glDrawRangeElements)
 #undef W
   return next;
+}
+
+// ---------------------------------------------------------------- the Vulkan renderer (nvk, nvk_res.c)
+void tex_astc_vk_init(void (*put)(unsigned, int, int, int, int, int, const uint8_t *, size_t)) {
+  tex_astc_init();
+  if (mode) vk_put = put;
+}
+
+int tex_astc_vk_atlas(int bc3) {
+  return mode && vk_put && wanted(bc3 ? BC3 : BC1_RGBA) && from_atlas();
+}
+
+void tex_astc_vk_new(unsigned name, int bc3, int w, int h) {
+  pthread_mutex_lock(&lock);
+  if (!find(name) && nown < MAX_OWNED) own[nown++] = (owned){name, bc3 ? BC3 : BC1_RGBA, w, h, 0};
+  pthread_mutex_unlock(&lock);
+  start_workers();
+}
+
+int tex_astc_vk_write(unsigned name, int level, int x, int y, int w, int h, const uint8_t *data, size_t size) {
+  pthread_mutex_lock(&lock);
+  owned *o = find(name);
+  GLenum f = o ? o->bc : 0;
+  pthread_mutex_unlock(&lock);
+  if (!o) return 0;
+  queue_write(o, GL_TEXTURE_2D, level, x, y, w, h, f, (GLsizei)size, data);
+  if (atomic_load(&pending_all)) drain(0);
+  return 1;
+}
+
+void tex_astc_finish(void) {
+  if (atomic_load(&pending_all)) drain(UINT32_MAX);
+}
+
+void tex_astc_vk_forget(unsigned name) {
+  drain(UINT32_MAX);
+  pthread_mutex_lock(&lock);
+  for (int k = 0; k < nown; k++)
+    if (own[k].name == name) edge_free(&own[k]), own[k--] = own[--nown];
+  pthread_mutex_unlock(&lock);
+}
+
+size_t tex_astc_vk_level_blocks(int w, int h) { return (size_t)((w + 7) / 8) * ((h + 7) / 8) * 16; }
+
+int tex_astc_vk_cache(int w, int h, const uint8_t *blocks, uint8_t *out, size_t size) {
+  size_t n = tex_astc_vk_level_blocks(w, h);
+  if (sizeof(cache_head) + n > size) return 0;
+  cache_head hd;
+  memcpy(hd.magic, MAGIC, 8);
+  hd.w = (uint32_t)w;
+  hd.h = (uint32_t)h;
+  hd.size = (uint32_t)n;
+  memset(out, 0, size);
+  memcpy(out, &hd, sizeof hd);
+  memcpy(out + sizeof hd, blocks, n);
+  st_saved++;
+  return 1;
 }

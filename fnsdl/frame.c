@@ -448,8 +448,8 @@ bool SDLCALL fn_GL_SwapWindow(SDL_Window *win) {
   if (!fnvk_active()) {  // FN_GPU_PASSES (fngl.c), FN_GL_MEM (fngl_mem.c)
     fngl_pass_frame_end();
     fngl_mem_frame();
-    tex_astc_report();
   }
+  tex_astc_report();  // ASTC atlases (GLES or nvk): the source pixels left over go, the tex log
   if (fngl_prof_enabled()) fngl_prof_swap_begin();
   bool r = true;
   if (vulkan) {

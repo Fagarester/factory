@@ -1,6 +1,7 @@
 // Vulkan device, memory, frames and transfers for the Vulkan renderer (see vk_internal.h).
 #include "vk_internal.h"
 #include "vk_debug.h"
+#include "../tex/astc.h"
 #include "../tex/direct.h"
 
 #include <stdarg.h>
@@ -569,10 +570,13 @@ static int core_init(void) {
     fnvk_log("neither BC nor ETC2 textures in Vulkan");
     return 0;
   }
+  tex_astc_init();  // FN_ASTC first: with ASTC atlases the game's compressor keeps its pixels, ETC2 inside it stays off
   if (!vk.has_bc && !tex_direct_enable()) fnvk_log("no BC textures in Vulkan: converted to ETC2/EAC");
   VkPhysicalDeviceFeatures feat = {0};
   feat.textureCompressionETC2 = have.textureCompressionETC2;
   feat.textureCompressionBC = have.textureCompressionBC;
+  feat.textureCompressionASTC_LDR = have.textureCompressionASTC_LDR;
+  vk.has_astc = have.textureCompressionASTC_LDR;
   feat.samplerAnisotropy = have.samplerAnisotropy;
   feat.independentBlend = have.independentBlend;
   VkPhysicalDeviceDynamicRenderingFeaturesKHR dr = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR};

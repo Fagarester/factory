@@ -23,3 +23,18 @@ typedef struct {
 void tex_astc_source_add(const tex_src_block *b, size_t n, int bytes);
 // CPU time of the game's compressions with their pixels kept (tex/direct.c), ns
 extern unsigned long long tex_src_compress_ns;
+
+// ---- the Vulkan renderer (nvk_res.c): ASTC atlases there, the blocks put by nvk
+// put(name, level, x, y, w, h, blocks, size): ASTC 8x8 blocks of that region (partial blocks only at the level's edge)
+void tex_astc_vk_init(void (*put)(unsigned, int, int, int, int, int, const uint8_t *, size_t));
+// 1: the BC1 / BC3 texture being made is an atlas to hold as ASTC (Atlas::createBitmap up the call chain)
+int tex_astc_vk_atlas(int bc3);
+void tex_astc_vk_new(unsigned name, int bc3, int w, int h);
+// the game's BC blocks of a region (tightly packed); 1 = taken (encoded on the workers, put later)
+int tex_astc_vk_write(unsigned name, int level, int x, int y, int w, int h, const uint8_t *data, size_t size);
+// every pending write put (before a draw, a readback)
+void tex_astc_finish(void);
+void tex_astc_vk_forget(unsigned name);
+size_t tex_astc_vk_level_blocks(int w, int h);
+// the game's atlas cache: a level's ASTC blocks as the header + blocks in place of its BC bytes (size); 0 = too small
+int tex_astc_vk_cache(int w, int h, const uint8_t *blocks, uint8_t *out, size_t size);

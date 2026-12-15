@@ -444,6 +444,7 @@ public class LauncherActivity extends Activity {
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
         int astc = astcMode(r);  // the sprite atlases as ASTC 8x8 (libfnsdl tex/astc.c), all of them
         if (astc > 0) env.add("FN_ASTC=8x8");
+        if (astc > 0) env.add("FN_ATLAS_CACHE=" + atlasCacheFile().getAbsolutePath());  // Vulkan without ASTC drops it
         if (r == RENDER_VULKAN) {  // a custom Vulkan driver (Adreno), if chosen
             env.addAll(VkDrivers.env(this, prefs, getIntent().getStringExtra(EXTRA_VK_DRIVER)));
         }
@@ -624,7 +625,7 @@ public class LauncherActivity extends Activity {
 
     /** ASTC atlases for a start with renderer r: 0 off, 1 all sprites, 2 transparent sprites only (OpenGL ES only). */
     int astcMode(int r) {
-        return r == RENDER_VULKAN ? 0 : Math.min(1, prefs.getInt("astcAtlases", 0));  // 2: the old "transparent only"
+        return Math.min(1, prefs.getInt("astcAtlases", 0));  // both renderers (nvk since 0.406); 2: the old "transparent only"
     }
 
     private File atlasCacheFile() {

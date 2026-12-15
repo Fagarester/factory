@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../tex/astc.h"
 #include "../vk/vk_debug.h"
 #include "../vk/vk_shader.h"
 #include "nvk.h"
@@ -1166,7 +1167,10 @@ static void count_draw(void *gi) {
   pass_draws++;
 }
 
+// Before a draw the ASTC atlas writes still on the encoders are put (tex/astc.c): a draw may sample any atlas. Their
+// uploads end the render pass; draw_setup starts it again.
 static void v_draw(void *gi, const void *bindings, void *vbo, uint32_t count, uint32_t first) {
+  tex_astc_finish();
   bind_bindings(gi, bindings);
   trace_draw("draw", count);
   if (!draw_setup() || !bind_vertex_buffer(B.p, vbo)) return;
@@ -1175,6 +1179,7 @@ static void v_draw(void *gi, const void *bindings, void *vbo, uint32_t count, ui
 }
 
 static void v_drawIndexed(void *gi, const void *bindings, void *vbo, void *ibo, uint32_t count, uint32_t first) {
+  tex_astc_finish();
   bind_bindings(gi, bindings);
   trace_draw("indexed", count);
   if (!draw_setup() || !bind_vertex_buffer(B.p, vbo)) return;
@@ -1187,6 +1192,7 @@ static void v_drawIndexed(void *gi, const void *bindings, void *vbo, void *ibo, 
 
 static void v_drawInstanced(void *gi, const void *bindings, void *ibo, void *vbo, uint32_t count, uint32_t first,
                             uint32_t instances, uint32_t base) {
+  tex_astc_finish();
   bind_bindings(gi, bindings);
   trace_draw("instanced", count * 1000 + instances);
   if (ibo) {

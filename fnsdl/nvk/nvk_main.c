@@ -183,6 +183,7 @@ int nvk_activate(void) {
         return 0;
       }
   if (!nvk_draw_init()) return 0;
+  nvk_res_astc();
   int patched = 0;
   for (int l = 0; l < 2; l++)
     for (const nvk_patch *p = lists[l]; p->sym; p++) {

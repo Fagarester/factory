@@ -321,7 +321,7 @@ final class GraphicsPage {
                 .message(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
                 .button(Tr.t("Отмена"), null).button(Tr.t("Перезапустить"), a::restartThroughLauncher).show());
         android.content.res.ColorStateList plain = restart.getTextColors();
-        // ASTC atlases (OpenGL ES only: libfnsdl tex/astc.c): off / all sprites
+        // ASTC atlases (OpenGL ES: libfnsdl tex/astc.c; Vulkan: nvk_res.c with it): off / all sprites
         android.widget.CheckBox astc = new android.widget.CheckBox(a);
         astc.setText(Tr.t("Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти"));
         astc.setTextSize(15);
@@ -341,7 +341,6 @@ final class GraphicsPage {
             running.setVisibility(now.isEmpty() ? View.GONE : View.VISIBLE);
             String nowDriver = runningDriver();
             angle.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);
-            astcBox.setVisibility(vk.isChecked() ? View.GONE : View.VISIBLE);  // the Vulkan renderer has no ASTC atlases
             VkDrivers.Driver d = VkDrivers.chosen(a, a.launcherPrefs());
             driver.setText(Tr.t("Драйвер: ") + (d != null ? d.name : Tr.t("системный")) + "  ▾");
             PadLook.button(a, driver);

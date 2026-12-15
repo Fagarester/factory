@@ -36,6 +36,7 @@ typedef struct {
   VkFormat depth_stencil_format;  // for GL_DEPTH24_STENCIL8
   int has_surface, has_swapchain;
   int has_bc;  // BC textures in Vulkan; else BC uploads are converted to ETC2/EAC
+  int has_astc;  // ASTC LDR textures (the sprite atlases as ASTC 8x8 with FN_ASTC, nvk_res.c)
 } fnvk_device;
 extern fnvk_device vk;
 

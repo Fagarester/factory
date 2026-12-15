@@ -1,10 +1,12 @@
 // Native Vulkan renderer: the game's GPU resources (buffers, uniform buffers, textures, texture arrays, 3D
 // textures, samplers, framebuffer objects). Objects keep the game's layout (nvk.h); the "GL name" fields hold
 // our names (nvk_main.c tables). Destructors stay the game's: their glDelete* calls free ours (nvk_gl.c).
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../fngl_tex.h"
+#include "../tex/astc.h"
 #include "../tex/direct.h"
 #include "nvk.h"
 
@@ -63,6 +65,27 @@ static void region_rows(int fmt, uint32_t w, uint32_t h, size_t *row, uint32_t *
 // ---------------------------------------------------------------- textures
 nvk_tex *nvk_tex_get(uint32_t name) { return nvk_name_get(NVK_T_TEX, name); }
 
+// tex/astc.c: ASTC 8x8 blocks of a region of an atlas (row length and height in whole blocks)
+static void astc_put(unsigned name, int level, int x, int y, int w, int h, const uint8_t *blocks, size_t size) {
+  nvk_tex *t = nvk_tex_get(name);
+  if (!t || !t->img || (uint32_t)level >= t->img->levels) return;
+  vk_upload(t->img, (uint32_t)level, x, y, 0, (uint32_t)w, (uint32_t)h, 1, blocks, size, ((uint32_t)w + 7) & ~7u,
+            ((uint32_t)h + 7) & ~7u);
+}
+
+void nvk_res_astc(void) {
+  if (vk.has_astc) {
+    tex_astc_vk_init(astc_put);
+  } else if (getenv("FN_ASTC")) {
+    // the atlas cache holds ASTC blocks (the launcher keeps one cache for ASTC): read into BC / ETC2 textures they
+    // would be garbage. FN_ATLAS_CACHE (the launcher): it goes before the game reads it, the game makes it again.
+    const char *cache = getenv("FN_ATLAS_CACHE");
+    int gone = cache && *cache && remove(cache) == 0;
+    nvk_log("ASTC atlases: the GPU has no ASTC textures in Vulkan (BC / ETC2 as before)%s",
+            gone ? "; the ASTC atlas cache deleted" : "");
+  }
+}
+
 nvk_tex *nvk_bitmap_tex(const void *bm) {
   if (!bm) return NULL;
   uint32_t kind = F32(bm, BM_KIND);
@@ -87,19 +110,28 @@ static nvk_tex *tex_new(int fmt, VkImageViewType type, uint32_t w, uint32_t h, u
   t->fmt = fmt;
   t->type = type;
   VkFormat vf = nvk_bitmap_format(fmt, &t->bc);
+  if ((fmt == 8 || fmt == 9) && type == VK_IMAGE_VIEW_TYPE_2D && vk.has_astc && tex_astc_vk_atlas(fmt == 9)) {
+    vf = VK_FORMAT_ASTC_8x8_UNORM_BLOCK;  // a sprite atlas: ASTC 8x8 from the game's source pixels (tex/astc.c)
+    t->bc = 0;
+    t->astc = 1;
+  }
   if (!levels) levels = 1;
   uint32_t full = full_levels(w, h, type == VK_IMAGE_VIEW_TYPE_3D ? d : 1);
   if (levels > full) levels = full;
   t->img = vk_image_create(vf, type, w ? w : 1, h ? h : 1, d, layers, levels);
   *name = nvk_name_new(NVK_T_TEX, t);
+  t->name = *name;
+  if (t->astc && t->img) tex_astc_vk_new(*name, fmt == 9, (int)(w ? w : 1), (int)(h ? h : 1));
   FNLOG(FNLOG_VKTEX, "texture %u: format %d (Vulkan %d%s) %ux%ux%u, %u layers, %u levels, view type %d%s", *name, fmt, vf,
-        t->bc ? ", BC held as ETC2/EAC" : "", w, h, d, layers, levels, (int)type, t->img ? "" : ": NOT MADE");
+        t->astc ? ", atlas held as ASTC 8x8" : t->bc ? ", BC held as ETC2/EAC" : "", w, h, d, layers, levels, (int)type,
+        t->img ? "" : ": NOT MADE");
   return t;
 }
 
 void nvk_tex_free(uint32_t name) {
   nvk_tex *t = nvk_tex_get(name);
   if (!t) return;
+  if (t->astc) tex_astc_vk_forget(name);
   if (t->img) {
     nvk_image_gone(t->img);
     vk_image_destroy(t->img);
@@ -126,6 +158,11 @@ static void tex_upload(nvk_tex *t, uint32_t level, int x, int y, int z, uint32_t
     data = packed;
   }
   size_t size = row * rows * d;
+  if (t->astc) {  // encoded on the workers from the game's pixels; put by astc_put
+    tex_astc_vk_write(t->name, (int)level, x, y, (int)w, (int)h, data, size);
+    free(packed);
+    return;
+  }
   uint32_t row_texels = compressed(t->fmt) ? (w + 3) & ~3u : w, img_rows = compressed(t->fmt) ? (h + 3) & ~3u : h;
   if (t->bc && (!tex_direct_active() || tex_direct_foreign())) {  // foreign BC: the splash screen, defaults
     size_t n = 0;
@@ -233,6 +270,19 @@ static void v_bitmapGenerateMipmaps(void *bm) {
 // raw: the game's sprite atlas cache (copyDataRaw outside the GPU compression self-test) needs the blocks as stored
 static int tex_read_raw(nvk_tex *t, uint8_t *out, size_t size, int raw) {
   if (!t || !t->img) return 0;
+  if (t->astc) {  // the atlas cache: its ASTC blocks behind a header in place of the BC bytes; else zeros
+    memset(out, 0, size);
+    if (!raw) return 1;
+    tex_astc_finish();
+    size_t n = tex_astc_vk_level_blocks((int)t->img->w, (int)t->img->h);
+    uint8_t *blocks = malloc(n);
+    if (blocks) {
+      vk_download(t->img, 0, 0, 0, 0, t->img->w, t->img->h, blocks, n);
+      tex_astc_vk_cache((int)t->img->w, (int)t->img->h, blocks, out, size);
+      free(blocks);
+    }
+    return 1;
+  }
   if (raw && compressed(t->fmt) && (!t->bc || tex_direct_active())) {
     vk_download(t->img, 0, 0, 0, 0, t->img->w, t->img->h, out, size);
     return 1;
