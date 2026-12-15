@@ -625,7 +625,8 @@ public class LauncherActivity extends Activity {
 
     /** ASTC atlases for a start with renderer r: 0 off, 1 all sprites, 2 transparent sprites only (OpenGL ES only). */
     int astcMode(int r) {
-        return Math.min(1, prefs.getInt("astcAtlases", 0));  // both renderers (nvk since 0.406); 2: the old "transparent only"
+        gpuHasBc();  // the GPU probe first: TexFormat needs its answer
+        return TexFormat.chosen(prefs) == TexFormat.ASTC ? 1 : 0;  // both renderers (nvk since 0.406)
     }
 
     private File atlasCacheFile() {

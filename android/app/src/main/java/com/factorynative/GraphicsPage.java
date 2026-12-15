@@ -321,18 +321,34 @@ final class GraphicsPage {
                 .message(Tr.t("Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт."))
                 .button(Tr.t("Отмена"), null).button(Tr.t("Перезапустить"), a::restartThroughLauncher).show());
         android.content.res.ColorStateList plain = restart.getTextColors();
-        // ASTC atlases (OpenGL ES: libfnsdl tex/astc.c; Vulkan: nvk_res.c with it): off / all sprites
-        android.widget.CheckBox astc = new android.widget.CheckBox(a);
-        astc.setText(Tr.t("Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти"));
-        astc.setTextSize(15);
-        astc.setChecked(lp.getInt("astcAtlases", 0) > 0);
-        TextView astcNote = a.menuNote(Tr.t("Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз)."));
-        LinearLayout astcBox = new LinearLayout(a);
-        astcBox.setOrientation(LinearLayout.VERTICAL);
-        astcBox.setPadding(0, a.dp(8), 0, 0);
-        astcBox.addView(astc);
-        astcBox.addView(astcNote);
-        astc.setOnCheckedChangeListener((b, on) -> a.launcherPrefs().edit().putInt("astcAtlases", on ? 1 : 0).commit());
+        // the atlases' texture format (TexFormat): the device's own (BC / ETC2) or ASTC; ASTC only on older Adreno.
+        // One of three ticked; the ones this GPU cannot use are grey. Both renderers (OpenGL ES: tex/astc.c; Vulkan:
+        // nvk_res.c); applies at the next start (the launcher drops an atlas cache of the other format).
+        int own = TexFormat.own(lp);
+        String[] fmtNames = {Tr.t("ASTC — меньше всего видеопамяти, первая загрузка дольше"), Tr.t("ETC2"), Tr.t("BC")};
+        android.widget.CheckBox[] fmt = new android.widget.CheckBox[3];
+        LinearLayout fmtBox = new LinearLayout(a);
+        fmtBox.setOrientation(LinearLayout.VERTICAL);
+        fmtBox.setPadding(0, a.dp(4), 0, 0);
+        fmtBox.addView(a.menuNote(own == TexFormat.ASTC ? Tr.t("Формат текстур: этот видеочип работает только с ASTC")
+                : Tr.t("Формат текстур (выбран для этого видеочипа; применится после перезапуска)")));
+        for (int i = 0; i < 3; i++) {
+            fmt[i] = new android.widget.CheckBox(a);
+            fmt[i].setText(fmtNames[i]);
+            fmt[i].setTextSize(15);
+            fmt[i].setChecked(TexFormat.chosen(lp) == i);
+            fmt[i].setEnabled(own != TexFormat.ASTC && (i == TexFormat.ASTC || i == own));
+            a.dimOff(fmt[i].isEnabled(), fmt[i]);
+            fmtBox.addView(fmt[i]);
+        }
+        for (int i = 0; i < 3; i++) {
+            int me = i;
+            fmt[i].setOnClickListener(v -> {
+                TexFormat.choose(a.launcherPrefs(), me == TexFormat.ASTC);
+                for (int k = 0; k < 3; k++) fmt[k].setChecked(TexFormat.chosen(a.launcherPrefs()) == k);
+            });
+        }
+        box.addView(fmtBox, box.indexOfChild(running) + 1);  // right under "Сейчас работает…"
         // the driver Vulkan runs on now ("system" or its file), from libfnsdl's vk-status.txt (what "Сейчас работает"
         // shows); without it (not Vulkan now) the start's own setting
         Runnable mark = () -> {
@@ -396,7 +412,6 @@ final class GraphicsPage {
             else w.button("OK", null);
             w.show();
         });
-        g.addView(astcBox);  // between the renderer and the atlas cache
         LinearLayout cacheRow = new LinearLayout(a);
         cacheRow.setOrientation(LinearLayout.HORIZONTAL);
         cacheRow.setGravity(Gravity.CENTER_VERTICAL);

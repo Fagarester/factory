@@ -1065,3 +1065,6 @@ UPnP: роутер отказал в пробросе. 	UPnP: el router rechazó
 Сильное ×5\nзвук заметно глуше	Fuerte ×5\nsonido notablemente más apagado
 Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	¿Comprimir el sonido para siempre? Solo se vuelve atrás desinstalando la app e instalando el juego de cero (descargar de factorio.com o descomprimir un archivo).\n\nTardará unos minutos. El juego usará el nuevo sonido tras reiniciar.
 Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Reduce los archivos de sonido del juego en el disco: menos espacio, sonido más simple. Para siempre: no se puede deshacer.
+ASTC — меньше всего видеопамяти, первая загрузка дольше	ASTC — la menor memoria de vídeo, primera carga más larga
+Формат текстур (выбран для этого видеочипа; применится после перезапуска)	Formato de texturas (elegido para esta GPU; se aplica tras reiniciar)
+Формат текстур: этот видеочип работает только с ASTC	Formato de texturas: esta GPU solo funciona con ASTC
