@@ -15,3 +15,6 @@ unsigned tex_direct_format(unsigned bc);
 // EAC R11 block -> 16 8-bit values, row by row (tests)
 void tex_direct_decode_r11(const uint8_t b[8], uint8_t out[16]);
 void tex_direct_backtrace(char *out, size_t n);
+// ASTC atlases from the game's source pixels: its BC1/BC3 compressions keep the pixels of each block
+// (tex_astc_source_add). 1 = installed.
+int tex_direct_astc_source(void);

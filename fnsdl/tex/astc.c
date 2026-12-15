@@ -7,8 +7,9 @@
 //    instruction; the same code and offsets in 2.1.19 and 2.1.25). On the 2m_final test every one of the 79 366
 //    sprite writes then starts on the grid (23 % before), +1.7 % atlas area, the same picture (proot, 2026-12-12).
 // 2. The atlases. A texture the game creates for an atlas (Atlas::createBitmap up the call chain) in BC1 or BC3 is
-//    stored as ASTC 8x8 (2 bits a pixel: BC3 is 8, BC1 4). The game's writes of BC blocks into it are decoded and
-//    encoded again on worker threads (astcenc, fastest), then uploaded on the GL thread: when the game binds such a
+//    stored as ASTC 8x8 (2 bits a pixel: BC3 is 8, BC1 4). The game's writes of BC blocks into it are encoded on
+//    worker threads (astcenc) from the source pixels the game compressed (tex/direct.c keeps them: 136591 of 136591
+//    writes on 2m_final; the BC is decoded only where none were kept), then uploaded on the GL thread: when the game binds such a
 //    texture with work pending, the work is finished first. "8x8a": only BC3 (sprites with alpha), BC1 (ground,
 //    opaque) stays.
 // Everything else passes through unchanged.
@@ -41,6 +42,7 @@
 
 static int align = 4;
 static int mode;  // 0 off, 1 BC1 and BC3, 2 BC3 only
+static int src_on;  // the game's compressions keep their source pixels (tex/direct.c)
 static int preset = -1;  // astcenc search (astc_enc.cpp): -1 the leanest (12 Mpx/s a core), 0 fastest (0.5)
 
 int tex_astc_align(void) { return align; }
@@ -104,6 +106,7 @@ void tex_astc_init(void) {
   if (p) preset = atoi(p);
   if (want && !mode) FNLOG(FNLOG_TEX, "astc: off (the game is not as known)");
   if (mode) FNLOG(FNLOG_TEX, "astc: atlases in ASTC 8x8 (%s)", mode == 1 ? "BC1 and BC3" : "BC3 only");
+  if (mode) src_on = tex_direct_astc_source();  // encoded from the game's source pixels where they are kept
 }
 
 // ---------------------------------------------------------------- 2. the atlases
@@ -179,6 +182,7 @@ typedef struct job {
   int level, x, y, w, h;  // the game's region (BC blocks: w, h multiples of 4 or the level's edge)
   int ow, oh;             // the ASTC region uploaded (whole 8x8 blocks, or to the level's edge)
   uint8_t *src;           // the game's BC blocks
+  uint8_t *px;            // or the pixels they were made of (tex_astc_source_add): 64 bytes a 4x4 block, in order
   size_t src_size;
   uint8_t *out;           // ASTC blocks
   size_t out_size;
@@ -213,6 +217,138 @@ static void decode(GLenum bc, const uint8_t *src, int bw, int bh, uint8_t *rgba,
   for (int y = 0; y < h; y++)
     for (int x = w; x < W; x++) memcpy(rgba + ((size_t)y * W + x) * 4, rgba + ((size_t)y * W + w - 1) * 4, 4);
   for (int y = h; y < H; y++) memcpy(rgba + (size_t)y * W * 4, rgba + (size_t)(h - 1) * W * 4, (size_t)W * 4);
+}
+
+// ---- the source pixels of the game's BC blocks (tex/direct.c)
+// One compression of the game: its BC bytes (as a 64-bit hash and a size) and the pixels of each block in the order
+// of the bytes. Taken by the upload of the same bytes; kept at most SRC_LIMIT bytes of pixels, the oldest go first
+// (an upload that finds none decodes the BC blocks, as without this).
+typedef struct src_rec {
+  struct src_rec *next, *older, *newer;
+  uint64_t hash;
+  size_t size, px_bytes;
+  double made;
+  uint8_t *px;
+} src_rec;
+#define SRC_BUCKETS 65536
+#define SRC_LIMIT ((size_t)1536 << 20)
+static src_rec *src_table[SRC_BUCKETS], *src_oldest, *src_newest;
+static size_t src_bytes, src_peak;
+static unsigned long st_src_add, st_src_hit, st_src_miss, st_src_drop;
+static pthread_mutex_t src_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static uint64_t hash_bytes(const uint8_t *p, size_t n) {  // FNV-1a over 8-byte words
+  uint64_t h = 1469598103934665603ull;
+  size_t i = 0;
+  for (; i + 8 <= n; i += 8) {
+    uint64_t w;
+    memcpy(&w, p + i, 8);
+    h = (h ^ w) * 1099511628211ull;
+  }
+  for (; i < n; i++) h = (h ^ p[i]) * 1099511628211ull;
+  return h ^ n;
+}
+
+static void src_unlink(src_rec *r) {  // under src_lock
+  src_rec **b = &src_table[r->hash % SRC_BUCKETS];
+  while (*b != r) b = &(*b)->next;
+  *b = r->next;
+  if (r->older) r->older->newer = r->newer;
+  else src_oldest = r->newer;
+  if (r->newer) r->newer->older = r->older;
+  else src_newest = r->older;
+  src_bytes -= r->px_bytes;
+}
+
+void tex_astc_source_add(const tex_src_block *b, size_t n, int bytes) {
+  // the blocks in the order of their bytes; the call's bytes must be one run without gaps
+  const uint8_t *lo = b[0].dst, *hi = b[0].dst;
+  for (size_t i = 1; i < n; i++) {
+    if (b[i].dst < lo) lo = b[i].dst;
+    if (b[i].dst > hi) hi = b[i].dst;
+  }
+  size_t size = (size_t)(hi - lo) + (size_t)bytes;
+  if (size != n * (size_t)bytes) return;
+  src_rec *r = malloc(sizeof *r);
+  uint8_t *px = malloc(n * 64);
+  if (!r || !px) {
+    free(r);
+    free(px);
+    return;
+  }
+  for (size_t i = 0; i < n; i++) memcpy(px + (size_t)(b[i].dst - lo) / (size_t)bytes * 64, b[i].px, 64);
+  r->hash = hash_bytes(lo, size);
+  r->size = size;
+  r->px_bytes = n * 64;
+  r->made = now_s();
+  r->px = px;
+  pthread_mutex_lock(&src_lock);
+  src_rec **bk = &src_table[r->hash % SRC_BUCKETS];
+  r->next = *bk;
+  *bk = r;
+  r->older = src_newest;
+  r->newer = NULL;
+  if (src_newest) src_newest->newer = r;
+  else src_oldest = r;
+  src_newest = r;
+  src_bytes += n * 64;
+  if (src_bytes > src_peak) src_peak = src_bytes;
+  st_src_add++;
+  src_rec *drop = NULL;
+  while (src_bytes > SRC_LIMIT && src_oldest) {
+    src_rec *o = src_oldest;
+    src_unlink(o);
+    o->next = drop;
+    drop = o;
+    st_src_drop++;
+  }
+  pthread_mutex_unlock(&src_lock);
+  while (drop) {
+    src_rec *o = drop;
+    drop = o->next;
+    free(o->px);
+    free(o);
+  }
+}
+
+// Compressions not uploaded within 30 s are not for an atlas (after loading, 393 of them held 664 MB): dropped.
+static void src_expire(void) {
+  double t = now_s();
+  src_rec *drop = NULL;
+  pthread_mutex_lock(&src_lock);
+  while (src_oldest && t - src_oldest->made > 30) {
+    src_rec *o = src_oldest;
+    src_unlink(o);
+    o->next = drop;
+    drop = o;
+    st_src_drop++;
+  }
+  pthread_mutex_unlock(&src_lock);
+  while (drop) {
+    src_rec *o = drop;
+    drop = o->next;
+    free(o->px);
+    free(o);
+  }
+}
+
+// the pixels of these uploaded BC bytes, if the game's compression of them was kept (taken out of the store)
+static uint8_t *src_take(const uint8_t *data, size_t size) {
+  if (!src_on) return NULL;
+  uint64_t h = hash_bytes(data, size);
+  uint8_t *px = NULL;
+  pthread_mutex_lock(&src_lock);
+  for (src_rec *r = src_table[h % SRC_BUCKETS]; r; r = r->next)
+    if (r->hash == h && r->size == size) {
+      src_unlink(r);
+      px = r->px;
+      free(r);
+      break;
+    }
+  if (px) st_src_hit++;
+  else st_src_miss++;
+  pthread_mutex_unlock(&src_lock);
+  return px;
 }
 
 // The game's YCoCg-DXT (BitmapFormat::CustomBC3_YCoCg_A, "high-quality" texture compression; shaders *-ycocg):
@@ -266,6 +402,19 @@ static void ycocg_even(uint8_t *rgba, int W, int H) {
     }
 }
 
+// the source pixels of bw x bh blocks (64 bytes each, in order) -> RGBA rows of W x H, padded as decode does
+static void pixels(const uint8_t *px, int bw, int bh, uint8_t *rgba, int W, int H) {
+  for (int by = 0; by < bh; by++)
+    for (int bx = 0; bx < bw; bx++) {
+      const uint8_t *b = px + ((size_t)by * bw + bx) * 64;
+      for (int r = 0; r < 4; r++) memcpy(rgba + ((size_t)(by * 4 + r) * W + bx * 4) * 4, b + r * 16, 16);
+    }
+  int w = bw * 4, h = bh * 4;
+  for (int y = 0; y < h; y++)
+    for (int x = w; x < W; x++) memcpy(rgba + ((size_t)y * W + x) * 4, rgba + ((size_t)y * W + w - 1) * 4, 4);
+  for (int y = h; y < H; y++) memcpy(rgba + (size_t)y * W * 4, rgba + (size_t)(h - 1) * W * 4, (size_t)W * 4);
+}
+
 static void *worker(void *arg) {
   (void)arg;
   size_t cap = 0;
@@ -307,8 +456,9 @@ static void *worker(void *arg) {
     j->out_size = (size_t)(W / 8) * (H / 8) * 16;
     j->out = rgba ? malloc(j->out_size) : NULL;
     if (j->out) {
-      decode(j->bc, j->src, bw, bh, rgba, W, H);
-      int yc = j->bc == BC3 && preset == -1 && is_ycocg(j->src, (size_t)bw * bh);
+      if (j->px) pixels(j->px, bw, bh, rgba, W, H);  // the game's source pixels
+      else decode(j->bc, j->src, bw, bh, rgba, W, H);
+      int yc = !j->px && j->bc == BC3 && preset == -1 && is_ycocg(j->src, (size_t)bw * bh);
       if (yc) ycocg_even(rgba, W, H);
       // Sprites with alpha (BC3: dust, smoke, the player color masks) searched on to 30 dB: the first block found
       // left blocky dust and flickering masks (alpha 35.8 dB, 0.34 % of texels off by > 32; to 30 dB 38.1 dB, 0.20 %;
@@ -321,7 +471,9 @@ static void *worker(void *arg) {
     st_encode_s += dt;
     queued_bytes -= j->src_size;
     free(j->src);
+    free(j->px);
     j->src = NULL;
+    j->px = NULL;
     j->next = done_head;
     done_head = j;
     pthread_cond_broadcast(&done_cv);
@@ -654,8 +806,9 @@ static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, G
   int ow = (w + 7) / 8 * 8, oh = (h + 7) / 8 * 8;
   if (x + ow > lw) ow = lw - x;  // to the level's edge: allowed for a partial block
   if (y + oh > lh) oh = lh - y;
-  *j = (job){NULL, o->name, target, fmt == BC1_RGBA ? BC1_RGBA : fmt, level, x, y, w, h, ow, oh, j->src, (size_t)size,
-             NULL, 0, 0};
+  uint8_t *src = j->src, *px = src_take(src, (size_t)size);
+  *j = (job){NULL, o->name, target, fmt == BC1_RGBA ? BC1_RGBA : fmt, level, x, y, w, h, ow, oh, src, px,
+             (size_t)size, NULL, 0, 0};
   st_pixels += (unsigned long)w * h;
   st_bc_bytes += size;
   pthread_mutex_lock(&lock);
@@ -868,6 +1021,11 @@ static void a_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint 
 
 void tex_astc_report(void) {
   if (!mode || !st_writes) return;
+  static double expired;
+  if (src_on && now_s() - expired > 5) {  // every frame end: the source pixels left over
+    expired = now_s();
+    src_expire();
+  }
   static unsigned long told;
   static double last;
   double t = now_s();
@@ -879,6 +1037,10 @@ void tex_astc_report(void) {
         "of CPU; BC %.1f MB -> ASTC %.1f MB; atlas cache: %lu levels saved, %lu loaded", nown, st_writes, st_unaligned,
         st_failed, atomic_load(&pending_all), st_pixels / 1e6, st_encode_s, st_bc_bytes / 1048576.0,
         st_astc_bytes / 1048576.0, st_saved, st_cached);
+  if (src_on)
+    FNLOG(FNLOG_TEX, "astc: source pixels: %lu compressions kept, %lu uploads from them, %lu from BC, %lu dropped; "
+          "%.0f MB kept now, %.0f MB at most", st_src_add, st_src_hit, st_src_miss, st_src_drop, src_bytes / 1048576.0,
+          src_peak / 1048576.0);
 }
 
 void *tex_astc_wrap(const char *name, void *next, void *(*drv)(const char *)) {

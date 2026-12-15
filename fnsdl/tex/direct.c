@@ -384,6 +384,91 @@ static int install(void) {
   return 1;
 }
 
+// ---------------------------------------------------------------- ASTC from the source pixels (tex/astc.c)
+// As ETC2 inside the game, but ASTC 8x8 takes 8x8 pixels a block: no 4x4 block function can write it. The game's
+// BC blocks are written as they were; the pixels each block was made of are kept with it, a copyWithDuplicatedBorder
+// call's blocks together (tex_astc_source_add), and the ASTC layer encodes from them when those BC bytes are uploaded.
+typedef void (*dxt_fn)(uint8_t *dst, const uint8_t *src, int alpha, int mode);
+static dxt_fn dxt_orig;
+typedef struct {
+  tex_src_block *b;
+  size_t n, cap;
+  int depth, ok, bytes;
+} capture;
+static __thread capture *tc;
+
+static void h_src_dxt(uint8_t *dst, const uint8_t *src, int alpha, int mode) {
+  dxt_orig(dst, src, alpha, mode);
+  capture *c = tc;
+  if (!c || !c->depth || !c->ok) return;
+  int bytes = alpha ? 16 : 8;
+  if (c->bytes && c->bytes != bytes) c->ok = 0;  // not seen: one format a call
+  c->bytes = bytes;
+  if (c->n == c->cap) {
+    size_t cap = c->cap ? c->cap * 2 : 1024;
+    tex_src_block *nb = realloc(c->b, cap * sizeof *nb);
+    if (!nb) {
+      c->ok = 0;
+      return;
+    }
+    c->b = nb;
+    c->cap = cap;
+  }
+  c->b[c->n].dst = dst;
+  memcpy(c->b[c->n].px, src, 64);
+  c->n++;
+}
+
+static void h_src_copy(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6,
+                       uint64_t a7, uint64_t s0, uint64_t s1, uint64_t s2) {
+  capture *c = tc;
+  if (!c && (c = calloc(1, sizeof *c))) tc = c;
+  if (!c) {
+    copy_orig(a0, a1, a2, a3, a4, a5, a6, a7, s0, s1, s2);
+    return;
+  }
+  if (c->depth++ == 0) {
+    c->n = 0;
+    c->ok = 1;
+    c->bytes = 0;
+  }
+  copy_orig(a0, a1, a2, a3, a4, a5, a6, a7, s0, s1, s2);
+  if (--c->depth == 0) {
+    if (c->ok && c->n) tex_astc_source_add(c->b, c->n, c->bytes);
+    if (c->cap > 65536) {  // a big sprite's buffer is not kept by the thread
+      free(c->b);
+      c->b = NULL;
+      c->cap = 0;
+    }
+  }
+}
+
+int tex_direct_astc_source(void) {
+  app_init();
+  void *(*game_symbol)(const char *) = app.game_symbol;
+  int (*game_redirect_at)(void *, void *, void **) = app.game_redirect_at;
+  if (!game_symbol || !game_redirect_at) return 0;
+  void *dxt = game_symbol(DXT_BLOCK), *copy = game_symbol(COPY_BORDER);
+  if (!dxt || !copy) {
+    FNLOG(FNLOG_TEX, "astc source: the game has no compress_dxt_block / copyWithDuplicatedBorder");
+    return 0;
+  }
+  void *orig = NULL;
+  if (game_redirect_at(dxt, (void *)h_src_dxt, &orig) || !orig) {
+    FNLOG(FNLOG_TEX, "astc source: cannot replace compress_dxt_block");
+    return 0;
+  }
+  dxt_orig = (dxt_fn)orig;
+  orig = NULL;
+  if (game_redirect_at(copy, (void *)h_src_copy, &orig) || !orig) {  // the block hook alone keeps nothing: harmless
+    FNLOG(FNLOG_TEX, "astc source: cannot replace copyWithDuplicatedBorder");
+    return 0;
+  }
+  copy_orig = (copy_fn)orig;
+  FNLOG(FNLOG_TEX, "astc source: the game's BC1/BC3 blocks keep their source pixels for ASTC");
+  return 1;
+}
+
 // FN_ETC2_DIRECT_STATUS=<file>: "<FN_ETC2_DIRECT_KEY> on|off" for the launcher (the game's atlas cache is only
 // allowed on a GPU without BC when the game writes ETC2).
 static void write_status(void) {
