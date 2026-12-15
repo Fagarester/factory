@@ -324,7 +324,6 @@ final class GraphicsPage {
         // the atlases' texture format (TexFormat): the device's own (BC / ETC2) or ASTC; ASTC only on older Adreno.
         // One of three ticked; the ones this GPU cannot use are grey. Both renderers (OpenGL ES: tex/astc.c; Vulkan:
         // nvk_res.c); applies at the next start (the launcher drops an atlas cache of the other format).
-        int own = TexFormat.own(lp);
         String[] fmtNames = {"ASTC", "ETC2", "BC"};
         String[] fmtNotes = {
                 Tr.t("Атласы кодируются из исходных картинок игры: в 3–4 раза меньше видеопамяти и меньше нагрузка на память видеочипа (меньше нагрев). Первая загрузка дольше, дальше — из кэша."),
@@ -334,34 +333,44 @@ final class GraphicsPage {
         LinearLayout fmtBox = new LinearLayout(a);
         fmtBox.setOrientation(LinearLayout.VERTICAL);
         fmtBox.setPadding(0, a.dp(4), 0, 0);
-        fmtBox.addView(a.menuNote(own == TexFormat.ASTC ? Tr.t("Формат текстур: этот видеочип работает только с ASTC")
-                : Tr.t("Формат текстур (выбран для этого видеочипа; применится после перезапуска)")));
+        TextView fmtHead = a.menuNote("");
+        fmtBox.addView(fmtHead);
+        TextView[] fmtNote = new TextView[3];
         for (int i = 0; i < 3; i++) {
             fmt[i] = new android.widget.CheckBox(a);
             fmt[i].setText(fmtNames[i]);
             fmt[i].setTextSize(15);
-            fmt[i].setChecked(TexFormat.chosen(lp) == i);
-            fmt[i].setEnabled(own != TexFormat.ASTC && (i == TexFormat.ASTC || i == own));
-            TextView note = a.menuNote(fmtNotes[i]);
-            note.setTextSize(12);
+            fmtNote[i] = a.menuNote(fmtNotes[i]);
+            fmtNote[i].setTextSize(12);
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             nl.leftMargin = a.dp(32);  // under its box
-            a.dimOff(fmt[i].isEnabled(), fmt[i], note);
             fmtBox.addView(fmt[i]);
-            fmtBox.addView(note, nl);
+            fmtBox.addView(fmtNote[i], nl);
         }
+        // again when the renderer or the Vulkan driver changes (mark): Turnip has BC where the system's driver has not
+        Runnable fmtRefresh = () -> {
+            int own = TexFormat.own(a, a.launcherPrefs()), chosen = TexFormat.chosen(a, a.launcherPrefs());
+            fmtHead.setText(own == TexFormat.ASTC ? Tr.t("Формат текстур: этот видеочип работает только с ASTC")
+                    : Tr.t("Формат текстур (выбран для этого видеочипа; применится после перезапуска)"));
+            for (int i = 0; i < 3; i++) {
+                fmt[i].setChecked(chosen == i);
+                fmt[i].setEnabled(own != TexFormat.ASTC && (i == TexFormat.ASTC || i == own));
+                a.dimOff(fmt[i].isEnabled(), fmt[i], fmtNote[i]);
+            }
+        };
         for (int i = 0; i < 3; i++) {
             int me = i;
             fmt[i].setOnClickListener(v -> {
                 TexFormat.choose(a.launcherPrefs(), me == TexFormat.ASTC);
-                for (int k = 0; k < 3; k++) fmt[k].setChecked(TexFormat.chosen(a.launcherPrefs()) == k);
+                fmtRefresh.run();
             });
         }
         box.addView(fmtBox, box.indexOfChild(running) + 1);  // right under "Сейчас работает…"
         // the driver Vulkan runs on now ("system" or its file), from libfnsdl's vk-status.txt (what "Сейчас работает"
         // shows); without it (not Vulkan now) the start's own setting
         Runnable mark = () -> {
+            fmtRefresh.run();
             String now = runningNow();
             running.setText(now);
             running.setVisibility(now.isEmpty() ? View.GONE : View.VISIBLE);
