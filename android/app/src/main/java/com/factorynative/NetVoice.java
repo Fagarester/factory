@@ -25,7 +25,9 @@ final class NetVoice {
 
     private volatile Object session;  // the press now (null: not recording); a quick press again gets a new one
 
-    /** Starts sending frames to out (on the recorder's thread); false when the mic does not open or Opus is missing. */
+    /** Starts sending frames to out (on the recorder's thread); false when the mic does not open or Opus is missing.
+     * The caller asks for RECORD_AUDIO first (NetChat); without it the SecurityException below gives false. */
+    @android.annotation.SuppressLint("MissingPermission")
     synchronized boolean start(Consumer<byte[]> out) {
         if (session != null) return true;
         VoiceCodec.Encoder enc = new VoiceCodec.Encoder();
