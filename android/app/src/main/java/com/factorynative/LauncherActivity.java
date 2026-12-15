@@ -480,8 +480,8 @@ public class LauncherActivity extends Activity {
         // With ASTC atlases the cache holds their ASTC blocks (libfnsdl tex/astc.c).
         int astc = astcMode(renderer(m));
         boolean directFailed = astc == 0 && !gpuHasBc() && etc2DirectFailed();
-        // "astc8s": since 0.403 the atlases are encoded from the game's source pixels: older ASTC caches go once
-        String cacheFormat = astc > 0 ? "astc8s" : gpuHasBc() ? "bc" : "etc2";
+        // "astc8e": source pixels (0.403) and the atlases' last block rows read back right (0.405): older caches go once
+        String cacheFormat = astc > 0 ? "astc8e" : gpuHasBc() ? "bc" : "etc2";
         if (!cacheFormat.equals(prefs.getString("atlasCacheFormat", cacheFormat)) || directFailed) {
             File old = atlasCacheFile();
             if (old.isFile()) old.delete();

@@ -31,6 +31,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "etc2.h"
@@ -396,6 +397,7 @@ typedef struct {
   int depth, ok, bytes;
 } capture;
 static __thread capture *tc;
+unsigned long long tex_src_compress_ns;
 
 static void h_src_dxt(uint8_t *dst, const uint8_t *src, int alpha, int mode) {
   dxt_orig(dst, src, alpha, mode);
@@ -427,12 +429,17 @@ static void h_src_copy(uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint6
     copy_orig(a0, a1, a2, a3, a4, a5, a6, a7, s0, s1, s2);
     return;
   }
+  struct timespec t0, t1;
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t0);
   if (c->depth++ == 0) {
     c->n = 0;
     c->ok = 1;
     c->bytes = 0;
   }
   copy_orig(a0, a1, a2, a3, a4, a5, a6, a7, s0, s1, s2);
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t1);
+  if (c->depth == 1)  // the game's copy and BC compression of a sprite, with keeping its pixels (CPU time)
+    __atomic_fetch_add(&tex_src_compress_ns, (unsigned long long)((t1.tv_sec - t0.tv_sec) * 1000000000ll + (t1.tv_nsec - t0.tv_nsec)), __ATOMIC_RELAXED);
   if (--c->depth == 0) {
     if (c->ok && c->n) tex_astc_source_add(c->b, c->n, c->bytes);
     if (c->cap > 65536) {  // a big sprite's buffer is not kept by the thread

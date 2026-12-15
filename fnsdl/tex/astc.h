@@ -21,3 +21,5 @@ typedef struct {
 // The blocks of one compression of the game (tex/direct.c), bytes 8 (BC1) or 16 (BC3) a block: kept until those BC
 // bytes are uploaded into an ASTC atlas, which is then encoded from these pixels.
 void tex_astc_source_add(const tex_src_block *b, size_t n, int bytes);
+// CPU time of the game's compressions with their pixels kept (tex/direct.c), ns
+extern unsigned long long tex_src_compress_ns;

@@ -241,7 +241,7 @@ typedef struct src_rec {
 #define SRC_LIMIT ((size_t)1536 << 20)
 static src_rec *src_table[SRC_BUCKETS], *src_oldest, *src_newest;
 static size_t src_bytes, src_peak;
-static unsigned long st_src_add, st_src_hit, st_src_miss, st_src_drop;
+static unsigned long st_src_add, st_src_hit, st_src_miss, st_src_drop, st_lvl_src[8], st_lvl_bc[8];
 static pthread_mutex_t src_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static uint64_t hash_bytes(const uint8_t *p, size_t n) {  // FNV-1a over 8-byte words
@@ -814,6 +814,7 @@ static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, G
   if (x + ow > lw) ow = lw - x;  // to the level's edge: allowed for a partial block
   if (y + oh > lh) oh = lh - y;
   uint8_t *src = j->src, *px = src_take(src, (size_t)size);
+  if (level < 8) (px ? st_lvl_src : st_lvl_bc)[level]++;
   *j = (job){NULL, o->name, target, fmt == BC1_RGBA ? BC1_RGBA : fmt, level, x, y, w, h, ow, oh, src, px,
              (size_t)size, NULL, 0, 0};
   st_pixels += (unsigned long)w * h;
@@ -978,11 +979,14 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
     gen(1, &tmp);
     r_glBindTexture(GL_TEXTURE_2D, tmp);
     storage(GL_TEXTURE_2D, 1, GL_RGBA32UI, bw, bh);
-    for (int by = 0; by < bh; by += 64)
-      for (int bx = 0; bx < bw; bx += 64) {
-        int cw = bx + 64 > bw ? bw - bx : 64, ch = by + 64 > bh ? bh - by : 64;
-        int pw = bx * 8 + cw * 8 > lw ? lw - bx * 8 : cw * 8, ph = by * 8 + ch * 8 > lh ? lh - by * 8 : ch * 8;
-        copy(o->name, GL_TEXTURE_2D, level, bx * 8, by * 8, 0, tmp, GL_TEXTURE_2D, 0, bx, by, 0, pw, ph, 1);
+    // whole blocks only: a copy that ends in partial ones (a level not a multiple of 8) gave wrong blocks in the last
+    // piece's rows on Adreno 830 (20-30 thousand of a million in each such atlas: blocky dust, flickering masks after a
+    // start from the cache, 2026-12-15); the partial last row / column come from the edge copies (edge_note)
+    int fw = lw / 8, fh = lh / 8;
+    for (int by = 0; by < fh; by += 64)
+      for (int bx = 0; bx < fw; bx += 64) {
+        int cw = bx + 64 > fw ? fw - bx : 64, ch = by + 64 > fh ? fh - by : 64;
+        copy(o->name, GL_TEXTURE_2D, level, bx * 8, by * 8, 0, tmp, GL_TEXTURE_2D, 0, bx, by, 0, cw * 8, ch * 8, 1);
       }
     genfb(1, &fb);
     bindfb(GL_READ_FRAMEBUFFER, fb);
@@ -996,6 +1000,15 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
     hd.size = (uint32_t)n;
     memcpy(out, &hd, sizeof hd);
     read(0, 0, bw, bh, GL_RGBA_INTEGER, GL_UNSIGNED_INT, out + sizeof hd);
+    uint8_t *blocks = out + sizeof hd;
+    if (fh < bh) {  // the partial last row (with the corner block)
+      const uint8_t *row = level < 16 ? o->edge[level][0] : NULL;
+      for (int x = 0; x < bw; x++) memcpy(blocks + ((size_t)fh * bw + x) * 16, row ? row + x * 16 : VOID_BLOCK, 16);
+    }
+    if (fw < bw) {  // the partial last column
+      const uint8_t *col = level < 16 ? o->edge[level][1] : NULL;
+      for (int y = 0; y < bh; y++) memcpy(blocks + ((size_t)y * bw + fw) * 16, col ? col + y * 16 : VOID_BLOCK, 16);
+    }
     store(GL_PACK_ALIGNMENT, align);
     if (pack) r_glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack);
     bindfb(GL_READ_FRAMEBUFFER, (GLuint)rfb);
@@ -1068,6 +1081,10 @@ void tex_astc_report(void) {
     FNLOG(FNLOG_TEX, "astc: source pixels: %lu compressions kept, %lu uploads from them, %lu from BC, %lu dropped; "
           "%.0f MB kept now, %.0f MB at most", st_src_add, st_src_hit, st_src_miss, st_src_drop, src_bytes / 1048576.0,
           src_peak / 1048576.0);
+  if (src_on)
+    FNLOG(FNLOG_TEX, "astc: the game's compressions %.1f s of CPU; writes by level (source/BC): %lu/%lu %lu/%lu %lu/%lu "
+          "%lu/%lu %lu/%lu", tex_src_compress_ns / 1e9, st_lvl_src[0], st_lvl_bc[0], st_lvl_src[1], st_lvl_bc[1],
+          st_lvl_src[2], st_lvl_bc[2], st_lvl_src[3], st_lvl_bc[3], st_lvl_src[4], st_lvl_bc[4]);
 }
 
 void *tex_astc_wrap(const char *name, void *next, void *(*drv)(const char *)) {
