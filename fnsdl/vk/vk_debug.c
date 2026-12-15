@@ -1,5 +1,6 @@
 // Vulkan diagnostics: VkResult names, the device report (log category "vkdev"), the validation layer and the
 // driver's debug messages (category "vkval"), and the counters of the per-second reports (vk_stats).
+#include "../../common/fncat.h"
 #include "vk_debug.h"
 
 #include <stdlib.h>
@@ -52,7 +53,7 @@ static void list_extensions(const char *what, const VkExtensionProperties *e, ui
       dev("%s", line);
       k = snprintf(line, sizeof line, "  ");
     }
-    k += snprintf(line + k, sizeof line - k, " %s(%u)", e[i].extensionName, e[i].specVersion);
+    k = fn_catf(line, sizeof line, k, " %s(%u)", e[i].extensionName, e[i].specVersion);
   }
   dev("%s", line);
 }

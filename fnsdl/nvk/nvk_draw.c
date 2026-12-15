@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../common/fncat.h"
 #include "../tex/astc.h"
 #include "../vk/vk_debug.h"
 #include "../vk/vk_shader.h"
@@ -469,8 +470,8 @@ static void spv_load(void) {
     int ok = 1;
     for (int i = 0; i < 2; i++) {
       e.sp.words[i] = words[i];
-      e.sp.code[i] = malloc((size_t)words[i] * 4);
-      ok &= e.sp.code[i] && fread(e.sp.code[i], 4, words[i], f) == words[i];
+      e.sp.code[i] = ok ? malloc((size_t)words[i] * 4) : NULL;  // after a short read nothing more is read
+      ok = ok && e.sp.code[i] && fread(e.sp.code[i], 4, words[i], f) == words[i];
     }
     if (!ok) {
       fnvk_free_spirv(&e.sp);
@@ -665,7 +666,7 @@ void nvk_t_createPipelineStateObject_c(void *gi, const uint8_t *spec, void **ret
     int k = snprintf(line, sizeof line, "pipeline state object: program %u/%u, bindings:", p->prog->vs, p->prog->fs);
     for (int i = 0; i < p->nbind && k < 960; i++) {
       const char *name = FP(bind->b, i * 16 + 8);
-      k += snprintf(line + k, sizeof line - k, " %d:%s->%d", i, name ? name : "?", p->slot[i]);
+      k = fn_catf(line, sizeof line, k, " %d:%s->%d", i, name ? name : "?", p->slot[i]);
     }
     fnlog_write(FNLOG_VKPIPE, "%s", line);
   }
@@ -1075,10 +1076,10 @@ static void trace_draw(const char *kind, uint32_t count) {
     if (!B.tex[i] || !p || i >= p->nbind || p->slot[i] < 0) continue;  // only what the shader reads
     nvk_tex *t = nvk_tex_get(B.tex[i]);
     if (t && t->img)
-      k += snprintf(line + k, sizeof line - k, " t%d=%u:f%d %ux%u L%u", i, B.tex[i], t->fmt, t->img->w, t->img->h,
+      k = fn_catf(line, sizeof line, k, " t%d=%u:f%d %ux%u L%u", i, B.tex[i], t->fmt, t->img->w, t->img->h,
                     t->img->levels);
     else
-      k += snprintf(line + k, sizeof line - k, " t%d=%u:none", i, B.tex[i]);
+      k = fn_catf(line, sizeof line, k, " t%d=%u:none", i, B.tex[i]);
   }
   nvk_trace("draw %s", line);
 }
@@ -1502,10 +1503,10 @@ static void report(double dt) {
   if (FNLOG_ON(FNLOG_VKFRAME)) {
     char ends[200], sk[200] = "";
     int k = 0, ks = 0;
-    for (int i = 0; i < END_N; i++) k += snprintf(ends + k, sizeof ends - k, " %s %.1f", end_names[i], (st_end[i] - l_end[i]) / pf);
+    for (int i = 0; i < END_N; i++) k = fn_catf(ends, sizeof ends, k, " %s %.1f", end_names[i], (st_end[i] - l_end[i]) / pf);
     for (int i = 0; i < 6; i++)
       if (skipped[i] != l_skipped[i])
-        ks += snprintf(sk + ks, sizeof sk - ks, " %s %llu", skip_names[i], (unsigned long long)(skipped[i] - l_skipped[i]));
+        ks = fn_catf(sk, sizeof sk, ks, " %s %llu", skip_names[i], (unsigned long long)(skipped[i] - l_skipped[i]));
     fnlog_write(FNLOG_VKFRAME,
                 "%.1f FPS | per frame: %.0f draws, %.1f passes (colour %.1f loaded, %.1f cleared; ends:%s), %.0f "
                 "pipeline binds, %.0f descriptor writes, %.1f sets, %.2f submits, %.0f KB uploaded | per second: %.0f "

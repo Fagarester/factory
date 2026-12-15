@@ -23,6 +23,7 @@
 // The game's GPU compression (TextureProcessor) still writes BC: its self-test fails (the copy of its blocks into a
 // texture stored as ETC2 is not done, fngl_tex.c a_glCopyImageSubData; nvk has no such copy) and the game uses
 // the CPU, as on Mali before.
+#include "../../common/fncat.h"
 #include "direct.h"
 #include "astc.h"
 
@@ -514,8 +515,8 @@ void tex_direct_backtrace(char *out, size_t n) {
   for (int i = 0; i < 12 && fp && k + 24 < n; i++) {
     void *ra = fp[1];
     char where[160];
-    if (app.game_describe && app.game_describe(ra, where, sizeof where)) k += snprintf(out + k, n - k, " %s", where);
-    else k += snprintf(out + k, n - k, " %p", ra);
+    if (app.game_describe && app.game_describe(ra, where, sizeof where)) k = fn_catf(out, n, k, " %s", where);
+    else k = fn_catf(out, n, k, " %p", ra);
     void **next = fp[0];
     if (next <= fp) break;
     fp = next;

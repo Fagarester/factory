@@ -28,7 +28,8 @@ static pthread_mutex_t dump_lock = PTHREAD_MUTEX_INITIALIZER;
 static void dump_init(void) {
   const char *e = getenv("FNGL_PROF_DUMP");
   dump_frame = !e ? 0 : !strcmp(e, "all") ? -2 : atol(e);
-  if (e) dump = fopen(getenv("FNGL_PROF_DUMP_FILE") ? getenv("FNGL_PROF_DUMP_FILE") : "gl-frame.txt", "w");
+  const char *file = getenv("FNGL_PROF_DUMP_FILE");
+  if (e) dump = fopen(file ? file : "gl-frame.txt", "w");
 }
 
 int fngl_prof_enabled(void) {

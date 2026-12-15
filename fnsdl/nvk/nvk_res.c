@@ -290,7 +290,10 @@ static int tex_read_raw(nvk_tex *t, uint8_t *out, size_t size, int raw) {
   // BC readback lets the game's self-test pass and switches on its GPU block compression, which lost the device in
   // the GL-on-Vulkan renderer (FNative Lab, 2026-11-20): zeros, the game compresses on the CPU. NVK_BC_READBACK=1 tries it.
   static int bc_readback = -1;
-  if (bc_readback < 0) bc_readback = getenv("NVK_BC_READBACK") && atoi(getenv("NVK_BC_READBACK"));
+  if (bc_readback < 0) {
+    const char *e = getenv("NVK_BC_READBACK");
+    bc_readback = e && atoi(e);
+  }
   // the game's own ETC2 blocks (tex/direct.c) are read as they are: its sprite atlas cache. Its GPU compression
   // still fails its self-test: nvk does not copy rendered blocks into a compressed texture (must stay so with it).
   if (t->bc && tex_direct_active()) {

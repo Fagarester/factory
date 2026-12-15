@@ -24,6 +24,7 @@
 #include <ucontext.h>
 #include <unistd.h>
 
+#include "../common/fncat.h"
 #include "fn.h"
 
 static char dir[4096];
@@ -109,18 +110,18 @@ static void threads_line(double dt) {
     if (pct < 5 || k > (int)sizeof line - 64) continue;
     char name[32];
     thread_name(cur[i].tid, name, sizeof name);
-    k += snprintf(line + k, sizeof line - k, " %s %.0f%%@%d", name, pct, cur[i].core);
+    k = fn_catf(line, sizeof line, k, " %s %.0f%%@%d", name, pct, cur[i].core);
   }
   memcpy(prev, cur, sizeof cur[0] * n);
   nprev = n;
-  k += snprintf(line + k, sizeof line - k, " | all %.0f%% | MHz", total);
+  k = fn_catf(line, sizeof line, k, " | all %.0f%% | MHz", total);
   for (int c = 0; c < 16 && k < (int)sizeof line - 16; c++) {
     char p[96];
     snprintf(p, sizeof p, "/sys/devices/system/cpu/cpu%d/cpufreq/scaling_cur_freq", c);
     FILE *f = fopen(p, "r");
     if (!f) break;
     long khz = 0;
-    if (fscanf(f, "%ld", &khz) == 1) k += snprintf(line + k, sizeof line - k, " %ld", khz / 1000);
+    if (fscanf(f, "%ld", &khz) == 1) k = fn_catf(line, sizeof line, k, " %ld", khz / 1000);
     fclose(f);
   }
   fprintf(threads_f, "%s\n", line);
@@ -312,11 +313,11 @@ static void sys_line(double dt, int with_pss) {
   char line[2048];
   int k = snprintf(line, sizeof line, "%7.1f s:", now_s() - t0);
   unsigned tc = atomic_load(&tick_count);
-  k += snprintf(line + k, sizeof line - k, " ticks %.0f/s |", (tc - last_ticks) / dt);
+  k = fn_catf(line, sizeof line, k, " ticks %.0f/s |", (tc - last_ticks) / dt);
   last_ticks = tc;
-  k += snprintf(line + k, sizeof line - k, " rss %.0f", file_num("/proc/self/status", "VmRSS:") / 1024);
-  if (with_pss) k += snprintf(line + k, sizeof line - k, " pss %.0f", file_num("/proc/self/smaps_rollup", "\nPss:") / 1024);
-  k += snprintf(line + k, sizeof line - k, " swap %.0f MB", file_num("/proc/self/status", "VmSwap:") / 1024);
+  k = fn_catf(line, sizeof line, k, " rss %.0f", file_num("/proc/self/status", "VmRSS:") / 1024);
+  if (with_pss) k = fn_catf(line, sizeof line, k, " pss %.0f", file_num("/proc/self/smaps_rollup", "\nPss:") / 1024);
+  k = fn_catf(line, sizeof line, k, " swap %.0f MB", file_num("/proc/self/status", "VmSwap:") / 1024);
   {
     char buf[1024];
     FILE *f = fopen("/proc/self/stat", "r");
@@ -327,7 +328,7 @@ static void sys_line(double dt, int with_pss) {
       char *r = strrchr(buf, ')');
       unsigned long long mn = 0, mj = 0;
       if (r && sscanf(r + 2, "%*c %*d %*d %*d %*d %*d %*u %llu %*u %llu", &mn, &mj) == 2) {
-        if (last_min) k += snprintf(line + k, sizeof line - k, " flt %.0f/s major %.0f/s", (mn - last_min) / dt, (mj - last_maj) / dt);
+        if (last_min) k = fn_catf(line, sizeof line, k, " flt %.0f/s major %.0f/s", (mn - last_min) / dt, (mj - last_maj) / dt);
         last_min = mn;
         last_maj = mj;
       }
@@ -335,9 +336,9 @@ static void sys_line(double dt, int with_pss) {
   }
   double avail = file_num("/proc/meminfo", "MemAvailable:"), st = file_num("/proc/meminfo", "SwapTotal:"),
          sf = file_num("/proc/meminfo", "SwapFree:");
-  k += snprintf(line + k, sizeof line - k, " | phone avail %.0f MB swap used %.0f/%.0f MB", avail / 1024,
+  k = fn_catf(line, sizeof line, k, " | phone avail %.0f MB swap used %.0f/%.0f MB", avail / 1024,
                 st >= 0 && sf >= 0 ? (st - sf) / 1024 : -1, st / 1024);
-  k += snprintf(line + k, sizeof line - k, " | psi cpu %.1f mem %.1f io %.1f", file_num("/proc/pressure/cpu", "avg10="),
+  k = fn_catf(line, sizeof line, k, " | psi cpu %.1f mem %.1f io %.1f", file_num("/proc/pressure/cpu", "avg10="),
                 file_num("/proc/pressure/memory", "avg10="), file_num("/proc/pressure/io", "avg10="));
   // the hottest three zones
   double best[3] = {-1e9, -1e9, -1e9};
@@ -355,13 +356,13 @@ static void sys_line(double dt, int with_pss) {
         break;
       }
   }
-  k += snprintf(line + k, sizeof line - k, " | temp");
+  k = fn_catf(line, sizeof line, k, " | temp");
   for (int j = 0; j < 3; j++)
-    if (bi[j] >= 0) k += snprintf(line + k, sizeof line - k, " %s %.1f", zone_type[bi[j]], best[j]);
+    if (bi[j] >= 0) k = fn_catf(line, sizeof line, k, " %s %.1f", zone_type[bi[j]], best[j]);
   double bt = file_num("/sys/class/power_supply/battery/temp", NULL);
-  if (bt >= 0) k += snprintf(line + k, sizeof line - k, " battery %.1f", bt / 10);
-  if (gpu_freq_path) k += snprintf(line + k, sizeof line - k, " | gpu %.0f MHz", file_num(gpu_freq_path, NULL) / gpu_freq_div);
-  if (gpu_load_path) k += snprintf(line + k, sizeof line - k, " load %.0f%%", file_num(gpu_load_path, NULL));
+  if (bt >= 0) k = fn_catf(line, sizeof line, k, " battery %.1f", bt / 10);
+  if (gpu_freq_path) k = fn_catf(line, sizeof line, k, " | gpu %.0f MHz", file_num(gpu_freq_path, NULL) / gpu_freq_div);
+  if (gpu_load_path) k = fn_catf(line, sizeof line, k, " load %.0f%%", file_num(gpu_load_path, NULL));
   fprintf(sys_f, "%s\n", line);
 }
 

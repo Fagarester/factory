@@ -160,7 +160,7 @@ static void relocate(fn_image *img) {
   size_t counts[2] = {0, 0};
   for (int pass = 0; pass < 2; pass++) {
     Elf64_Rela *r = pass ? jmprel : rela;
-    size_t n = (pass ? jmprelsz : relasz) / sizeof(Elf64_Rela);
+    size_t n = r ? (pass ? jmprelsz : relasz) / sizeof(Elf64_Rela) : 0;  // a size without its table: none
     for (size_t i = 0; i < n; i++) {
       uint64_t *where = (uint64_t *)(img->base + r[i].r_offset);
       uint32_t type = ELF64_R_TYPE(r[i].r_info), si = ELF64_R_SYM(r[i].r_info);
@@ -172,6 +172,7 @@ static void relocate(fn_image *img) {
         case R_AARCH64_JUMP_SLOT:
         case R_AARCH64_ABS64: {
           uint64_t v;
+          if (!sym || !dynsym || !dynstr) fn_die("relocation %zu of type %u without a symbol", i, type);  // a broken file
           if (sym->st_shndx != SHN_UNDEF) v = (uint64_t)(img->base + sym->st_value);
           else v = (uint64_t)(uintptr_t)resolve(img, sym, dynstr + sym->st_name, &missing);
           *where = v + (type == R_AARCH64_ABS64 ? r[i].r_addend : 0);
@@ -315,6 +316,7 @@ static void call_fini(void) {
     if (d->d_tag == DT_FINI_ARRAY) fa = (void (**)(void))(img->base + d->d_un.d_ptr);
     if (d->d_tag == DT_FINI_ARRAYSZ) n = d->d_un.d_val / sizeof(void *);
   }
+  if (!fa) return;  // a size without its array
   while (n--) if (fa[n] && fa[n] != (void (*)(void))-1) fa[n]();
 }
 
@@ -329,6 +331,6 @@ void fn_run_init(fn_image *img, int argc, char **argv, char **envp) {
   }
   atexit(call_fini);
   if (init) init(argc, argv, envp);
-  for (size_t i = 0; i < n; i++)
+  for (size_t i = 0; arr && i < n; i++)
     if (arr[i] && arr[i] != (initfn)-1) arr[i](argc, argv, envp);
 }

@@ -2,6 +2,7 @@
 // present, screenshots, and the GL queries the kept game code still makes (strings, limits, timers: values only).
 // Until 0.141 this sat in vk_gl.c with the GL-on-Vulkan bridge (every GL call of the game translated); the bridge
 // is gone, nvk replaces the game's renderer itself.
+#include "../../common/fncat.h"
 #include "fnvk.h"
 #include "vk_internal.h"
 #include "vk_debug.h"
@@ -504,7 +505,10 @@ static void *surface_window;
 // NVK_PREROTATE=0 leaves the turn to the system.
 static int prerotate_on(void) {
   static int on = -1;
-  if (on < 0) on = !getenv("NVK_PREROTATE") || atoi(getenv("NVK_PREROTATE"));
+  if (on < 0) {
+    const char *e = getenv("NVK_PREROTATE");
+    on = !e || atoi(e);
+  }
   return on;
 }
 
@@ -545,7 +549,7 @@ static int chain_create(void) {
                      caps.maxImageExtent.width, caps.maxImageExtent.height, caps.minImageCount, caps.maxImageCount,
                      caps.currentTransform, caps.supportedTransforms, caps.supportedCompositeAlpha, caps.supportedUsageFlags);
     for (uint32_t i = 0; i < nf && k < (int)sizeof line - 24; i++)
-      k += snprintf(line + k, sizeof line - k, " %d/%d", f[i].format, f[i].colorSpace);
+      k = fn_catf(line, sizeof line, k, " %d/%d", f[i].format, f[i].colorSpace);
     swaplog("%s", line);
     uint32_t npm = 0;
     VkPresentModeKHR pm[8];
@@ -553,7 +557,7 @@ static int chain_create(void) {
     if (npm > 8) npm = 8;
     vkGetPhysicalDeviceSurfacePresentModesKHR(vk.pd, sc.surface, &npm, pm);
     k = snprintf(line, sizeof line, "present modes (0 immediate, 1 mailbox, 2 fifo, 3 fifo relaxed):");
-    for (uint32_t i = 0; i < npm; i++) k += snprintf(line + k, sizeof line - k, " %d", pm[i]);
+    for (uint32_t i = 0; i < npm; i++) k = fn_catf(line, sizeof line, k, " %d", pm[i]);
     swaplog("%s", line);
   }
   VkSurfaceFormatKHR use = f[0];

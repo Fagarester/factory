@@ -4,6 +4,7 @@
 // (no wrapper, no per-call cost). Only functions whose desktop semantics
 // differ get an adapter here. Names with no GLES equivalent get a stub that
 // logs its first call (log category "gl" or "vk"), so missing pieces show up at run time.
+#include "../common/fncat.h"
 #include "fngl.h"
 #include "fngl_mem.h"
 #include "tex/astc.h"
@@ -693,7 +694,8 @@ void fngl_init(void *(*egl_get_proc)(const char *)) {
   fn_upscale_init();
   fn_upscale_set_bind((void (*)(GLenum, GLuint))driver("glBindFramebuffer"));
   // FNGL_SYNC_MAPS: 0 = as the game asks, 1 = all maps synchronized, 2 = invalidate on restart (default)
-  sync_maps = getenv("FNGL_SYNC_MAPS") ? atoi(getenv("FNGL_SYNC_MAPS")) : 2;
+  const char *sm = getenv("FNGL_SYNC_MAPS");
+  sync_maps = sm ? atoi(sm) : 2;
 }
 
 // Driver messages (log category "gldebug"): all but notifications, up to 5000.
@@ -803,7 +805,7 @@ static void describe_fbo(unsigned fbo) {
     get(GL_DRAW_FRAMEBUFFER, att[i], GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &name);
     char d[96];
     fngl_mem_describe(type == GL_TEXTURE, (unsigned)name, d, sizeof d);
-    k += snprintf(line + k, sizeof line - k, " %s %s %d (%s)", an[i], type == GL_TEXTURE ? "texture" : "renderbuffer", name, d);
+    k = fn_catf(line, sizeof line, k, " %s %s %d (%s)", an[i], type == GL_TEXTURE ? "texture" : "renderbuffer", name, d);
   }
   FNLOG(FNLOG_FRAME, "%s", line);
 }
@@ -1072,7 +1074,8 @@ static void *get_proc(const char *name) {
 
 static void *get_proc_plain(const char *name) {
   resolve_real();
-  if (!strcmp(name, "glClear") && getenv("FN_GPU_PASSES") && !strcmp(getenv("FN_GPU_PASSES"), "1")) {
+  const char *passes = getenv("FN_GPU_PASSES");
+  if (!strcmp(name, "glClear") && passes && !strcmp(passes, "1")) {
     r_glClear = driver(name);
     r_glIsEnabled = driver("glIsEnabled");
     return (void *)g_glClear;  // FN_GPU_PASSES: which passes clear (pass_note)
