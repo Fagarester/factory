@@ -310,7 +310,11 @@ static void *worker(void *arg) {
       decode(j->bc, j->src, bw, bh, rgba, W, H);
       int yc = j->bc == BC3 && preset == -1 && is_ycocg(j->src, (size_t)bw * bh);
       if (yc) ycocg_even(rgba, W, H);
-      j->ok = fn_astc_encode(rgba, W, H, 8, 8, 0, yc ? -2 : preset, j->out, j->out_size);
+      // Sprites with alpha (BC3: dust, smoke, the player color masks) searched on to 30 dB: the first block found
+      // left blocky dust and flickering masks (alpha 35.8 dB, 0.34 % of texels off by > 32; to 30 dB 38.1 dB, 0.20 %;
+      // 2026-12-15). astcenc's "fastest" (39.8 dB) took 2 Mpx/s a core on the whole atlases: a first start of 25 min.
+      int p = (yc || j->bc == BC3) && preset == -1 ? -2 : preset;
+      j->ok = fn_astc_encode(rgba, W, H, 8, 8, 0, p, j->out, j->out_size);
     }
     double dt = now_s() - t0;
     pthread_mutex_lock(&lock);

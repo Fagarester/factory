@@ -480,8 +480,8 @@ public class LauncherActivity extends Activity {
         // With ASTC atlases the cache holds their ASTC blocks (libfnsdl tex/astc.c).
         int astc = astcMode(renderer(m));
         boolean directFailed = astc == 0 && !gpuHasBc() && etc2DirectFailed();
-        // "astc8y": since the game's YCoCg atlases are encoded otherwise (0.401), the older ASTC caches go once
-        String cacheFormat = astc > 0 ? "astc8y" : gpuHasBc() ? "bc" : "etc2";
+        // "astc8b": the YCoCg atlases (0.401) and the alpha sprites (0.402) are encoded otherwise: older ASTC caches go once
+        String cacheFormat = astc > 0 ? "astc8b" : gpuHasBc() ? "bc" : "etc2";
         if (!cacheFormat.equals(prefs.getString("atlasCacheFormat", cacheFormat)) || directFailed) {
             File old = atlasCacheFile();
             if (old.isFile()) old.delete();
