@@ -126,6 +126,13 @@ static void (*n_glCompressedTexImage2D)(GLenum, GLint, GLenum, GLsizei, GLsizei,
 static void (*n_glCompressedTexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, const void *);
 static void (*n_glBindTexture)(GLenum, GLuint);
 static void (*n_glDeleteTextures)(GLsizei, const GLuint *);
+static void (*n_glDrawArrays)(GLenum, GLint, GLsizei);
+static void (*n_glDrawArraysInstanced)(GLenum, GLint, GLsizei, GLsizei);
+static void (*n_glDrawElements)(GLenum, GLsizei, GLenum, const void *);
+static void (*n_glDrawElementsInstanced)(GLenum, GLsizei, GLenum, const void *, GLsizei);
+static void (*n_glDrawElementsBaseVertex)(GLenum, GLsizei, GLenum, const void *, GLint);
+static void (*n_glDrawElementsInstancedBaseVertex)(GLenum, GLsizei, GLenum, const void *, GLsizei, GLint);
+static void (*n_glDrawRangeElements)(GLenum, GLuint, GLuint, GLsizei, GLenum, const void *);
 static void (*n_glGetTexLevelParameteriv)(GLenum, GLint, GLenum, GLint *);
 static void (*n_glGetCompressedTexImage)(GLenum, GLint, void *);
 static void (*n_glCopyImageSubData)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint,
@@ -870,16 +877,36 @@ static void a_glCompressedTexImage2D(GLenum target, GLint level, GLenum fmt, GLs
   n_glCompressedTexImage2D(target, level, fmt, w, h, border, size, data);
 }
 
+// The finished writes go up at every bind, without waiting: the game binds an atlas for each sprite it uploads, and
+// waiting there for that atlas' earlier writes made the encoding one sprite after another (one core of 8 busy while
+// loading). Before a draw everything pending is finished: a draw may sample any atlas (reads of an atlas wait in
+// a_glGetCompressedTexImage; copies from one are not done).
 static void a_glBindTexture(GLenum target, GLuint name) {
-  if (atomic_load(&pending_all)) {
-    drain(0);
-    pthread_mutex_lock(&lock);
-    owned *o = find(name);
-    int wait = o && o->pending > 0;
-    pthread_mutex_unlock(&lock);
-    if (wait) drain(name);  // the game is about to draw from it (or copy, or read): its writes first
-  }
+  if (atomic_load(&pending_all)) drain(0);
   n_glBindTexture(target, name);
+}
+
+static void before_draw(void) {
+  if (atomic_load(&pending_all)) drain(UINT32_MAX);
+}
+static void a_glDrawArrays(GLenum m, GLint f, GLsizei c) { before_draw(); n_glDrawArrays(m, f, c); }
+static void a_glDrawArraysInstanced(GLenum m, GLint f, GLsizei c, GLsizei i) { before_draw(); n_glDrawArraysInstanced(m, f, c, i); }
+static void a_glDrawElements(GLenum m, GLsizei c, GLenum t, const void *o) { before_draw(); n_glDrawElements(m, c, t, o); }
+static void a_glDrawElementsInstanced(GLenum m, GLsizei c, GLenum t, const void *o, GLsizei i) {
+  before_draw();
+  n_glDrawElementsInstanced(m, c, t, o, i);
+}
+static void a_glDrawElementsBaseVertex(GLenum m, GLsizei c, GLenum t, const void *o, GLint b) {
+  before_draw();
+  n_glDrawElementsBaseVertex(m, c, t, o, b);
+}
+static void a_glDrawElementsInstancedBaseVertex(GLenum m, GLsizei c, GLenum t, const void *o, GLsizei i, GLint b) {
+  before_draw();
+  n_glDrawElementsInstancedBaseVertex(m, c, t, o, i, b);
+}
+static void a_glDrawRangeElements(GLenum m, GLuint s, GLuint e, GLsizei c, GLenum t, const void *o) {
+  before_draw();
+  n_glDrawRangeElements(m, s, e, c, t, o);
 }
 
 static void a_glDeleteTextures(GLsizei n, const GLuint *names) {
@@ -1059,6 +1086,8 @@ void *tex_astc_wrap(const char *name, void *next, void *(*drv)(const char *)) {
 #define W(fn) if (!strcmp(name, #fn)) { n_##fn = next; return (void *)a_##fn; }
   W(glTexImage2D) W(glTexStorage2D) W(glCompressedTexImage2D) W(glCompressedTexSubImage2D) W(glBindTexture)
   W(glDeleteTextures) W(glGetTexLevelParameteriv) W(glGetCompressedTexImage) W(glCopyImageSubData)
+  W(glDrawArrays) W(glDrawArraysInstanced) W(glDrawElements) W(glDrawElementsInstanced) W(glDrawElementsBaseVertex)
+  W(glDrawElementsInstancedBaseVertex) W(glDrawRangeElements)
 #undef W
   return next;
 }
