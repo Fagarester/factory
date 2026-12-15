@@ -325,7 +325,11 @@ final class GraphicsPage {
         // One of three ticked; the ones this GPU cannot use are grey. Both renderers (OpenGL ES: tex/astc.c; Vulkan:
         // nvk_res.c); applies at the next start (the launcher drops an atlas cache of the other format).
         int own = TexFormat.own(lp);
-        String[] fmtNames = {Tr.t("ASTC — меньше всего видеопамяти, первая загрузка дольше"), Tr.t("ETC2"), Tr.t("BC")};
+        String[] fmtNames = {"ASTC", "ETC2", "BC"};
+        String[] fmtNotes = {
+                Tr.t("Атласы кодируются из исходных картинок игры: в 3–4 раза меньше видеопамяти и меньше нагрузка на память видеочипа (меньше нагрев). Первая загрузка дольше, дальше — из кэша."),
+                Tr.t("Для Mali и других видеочипов без BC: игра сама сжимает картинки в ETC2. Первая загрузка быстрее, чем с ASTC, видеопамяти — как у BC."),
+                Tr.t("Родной формат игры, как на ПК: самая быстрая первая загрузка, больше всего видеопамяти. Только для видеочипов с BC.")};
         android.widget.CheckBox[] fmt = new android.widget.CheckBox[3];
         LinearLayout fmtBox = new LinearLayout(a);
         fmtBox.setOrientation(LinearLayout.VERTICAL);
@@ -338,8 +342,14 @@ final class GraphicsPage {
             fmt[i].setTextSize(15);
             fmt[i].setChecked(TexFormat.chosen(lp) == i);
             fmt[i].setEnabled(own != TexFormat.ASTC && (i == TexFormat.ASTC || i == own));
-            a.dimOff(fmt[i].isEnabled(), fmt[i]);
+            TextView note = a.menuNote(fmtNotes[i]);
+            note.setTextSize(12);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            nl.leftMargin = a.dp(32);  // under its box
+            a.dimOff(fmt[i].isEnabled(), fmt[i], note);
             fmtBox.addView(fmt[i]);
+            fmtBox.addView(note, nl);
         }
         for (int i = 0; i < 3; i++) {
             int me = i;

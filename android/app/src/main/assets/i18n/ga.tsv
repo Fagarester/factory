@@ -1068,3 +1068,6 @@ UPnP: роутер отказал в пробросе. 	UPnP: dhiúltaigh an ró
 ASTC — меньше всего видеопамяти, первая загрузка дольше	ASTC — an chuimhne físe is lú, an chéad lódáil níos faide
 Формат текстур (выбран для этого видеочипа; применится после перезапуска)	Formáid uigeachta (roghnaithe don GPU seo; i bhfeidhm tar éis atosú)
 Формат текстур: этот видеочип работает только с ASTC	Formáid uigeachta: ní oibríonn an GPU seo ach le ASTC
+Атласы кодируются из исходных картинок игры: в 3–4 раза меньше видеопамяти и меньше нагрузка на память видеочипа (меньше нагрев). Первая загрузка дольше, дальше — из кэша.	Ionchódaítear na hatlais ó bhunphictiúir an chluiche: 3–4 oiread níos lú cuimhne físe agus níos lú ualaigh ar chuimhne an GPU (níos lú teasa). Tógann an chéad lódáil níos faide, ansin ón taisce.
+Для Mali и других видеочипов без BC: игра сама сжимает картинки в ETC2. Первая загрузка быстрее, чем с ASTC, видеопамяти — как у BC.	Do Mali agus GPUanna eile gan BC: comhbhrúnn an cluiche féin na pictiúir go ETC2. An chéad lódáil níos tapúla ná le ASTC, cuimhne físe mar le BC.
+Родной формат игры, как на ПК: самая быстрая первая загрузка, больше всего видеопамяти. Только для видеочипов с BC.	Formáid an chluiche féin, mar ar ríomhaire: an chéad lódáil is tapúla, an chuimhne físe is mó. Do GPUanna le BC amháin.

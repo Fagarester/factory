@@ -1068,3 +1068,6 @@ UPnP: роутер отказал в пробросе. 	UPnP: el router rechazó
 ASTC — меньше всего видеопамяти, первая загрузка дольше	ASTC — la menor memoria de vídeo, primera carga más larga
 Формат текстур (выбран для этого видеочипа; применится после перезапуска)	Formato de texturas (elegido para esta GPU; se aplica tras reiniciar)
 Формат текстур: этот видеочип работает только с ASTC	Formato de texturas: esta GPU solo funciona con ASTC
+Атласы кодируются из исходных картинок игры: в 3–4 раза меньше видеопамяти и меньше нагрузка на память видеочипа (меньше нагрев). Первая загрузка дольше, дальше — из кэша.	Los atlas se codifican a partir de las imágenes originales del juego: 3–4 veces menos memoria de vídeo y menos carga en la memoria de la GPU (menos calor). La primera carga es más larga, luego desde la caché.
+Для Mali и других видеочипов без BC: игра сама сжимает картинки в ETC2. Первая загрузка быстрее, чем с ASTC, видеопамяти — как у BC.	Para Mali y otras GPU sin BC: el propio juego comprime las imágenes en ETC2. Primera carga más rápida que con ASTC, memoria de vídeo como con BC.
+Родной формат игры, как на ПК: самая быстрая первая загрузка, больше всего видеопамяти. Только для видеочипов с BC.	El formato propio del juego, como en PC: la primera carga más rápida, la mayor memoria de vídeo. Solo para GPU con BC.
