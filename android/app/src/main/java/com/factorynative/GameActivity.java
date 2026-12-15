@@ -602,6 +602,17 @@ public class GameActivity extends SDLActivity {
     // a mouse or a keyboard plugged in: the on-screen keys are not needed
     private boolean externalInput;
 
+    /**
+     * A gamepad has a stick (X and Y) or a d-pad (hat X and Y). Not so the Mi 10T Pro's fingerprint sensor
+     * (uinput-fpc): it says keyboard, gamepad and joystick with one GENERIC_1 axis — taken for a gamepad, it hid the
+     * on-screen controls and put the game on its controller method (2026-12-15).
+     */
+    private static boolean hasStickAxes(android.view.InputDevice d) {
+        int src = android.view.InputDevice.SOURCE_JOYSTICK;
+        return (d.getMotionRange(android.view.MotionEvent.AXIS_X, src) != null && d.getMotionRange(android.view.MotionEvent.AXIS_Y, src) != null)
+                || (d.getMotionRange(android.view.MotionEvent.AXIS_HAT_X, src) != null && d.getMotionRange(android.view.MotionEvent.AXIS_HAT_Y, src) != null);
+    }
+
     private void checkExternalInput() {
         boolean found = false, mouse = false, pad = false;
         String padName = null, inputName = null;
@@ -610,7 +621,8 @@ public class GameActivity extends SDLActivity {
             if (d == null || d.isVirtual()) continue;
             // a gamepad, also one built into a gaming phone (not "external")
             // (both kinds: a phone's own keys or a TV remote are only one of them)
-            if (d.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD) && d.supportsSource(android.view.InputDevice.SOURCE_JOYSTICK)) {
+            if (d.supportsSource(android.view.InputDevice.SOURCE_GAMEPAD) && d.supportsSource(android.view.InputDevice.SOURCE_JOYSTICK)
+                    && hasStickAxes(d)) {
                 pad = true;
                 if (padName == null) padName = d.getName();
             }
