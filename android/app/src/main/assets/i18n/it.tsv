@@ -1080,5 +1080,3 @@ ASTC — меньше всего видеопамяти, первая загру
 Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами.	L’immagine del gioco con un altro rapporto d’aspetto: al centro dello schermo, con bande nere.
 Соотношение сторон	Rapporto d’aspetto
 Соотношение сторон: 	Rapporto d’aspetto: 
-Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Audio senza scatti (buffer audio più grande, ≈50 ms di ritardo)
-Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Contro crepitii e scatti dell’audio sui dispositivi più lenti. Vale dopo il riavvio del gioco.

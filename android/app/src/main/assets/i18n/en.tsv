@@ -1132,5 +1132,3 @@ ASTC — меньше всего видеопамяти, первая загру
 Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами.	The game's picture with another aspect ratio: centred on the screen, with black bars.
 Соотношение сторон	Aspect ratio
 Соотношение сторон: 	Aspect ratio: 
-Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Sound without stutter (bigger sound buffer, ≈50 ms delay)
-Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Against crackling and stuttering sound on slower devices. Applies after a restart of the game.

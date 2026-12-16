@@ -1080,5 +1080,3 @@ ASTC — меньше всего видеопамяти, первая загру
 Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами.	L’image du jeu dans un autre format : centrée à l’écran, avec des bandes noires.
 Соотношение сторон	Format d’image
 Соотношение сторон: 	Format d’image : 
-Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Son sans saccades (tampon audio plus grand, ≈50 ms de retard)
-Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Contre les craquements et saccades du son sur les appareils plus lents. S’applique après un redémarrage du jeu.
