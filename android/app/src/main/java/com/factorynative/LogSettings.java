@@ -71,11 +71,16 @@ final class LogSettings {
         return p.getBoolean(i.key(), false);
     }
 
+    // TEMPORARY (frame-time study, 2026-12-16): these logs are always on and the nvk trace always off; remove after
+    private static final List<String> FRAME_STUDY = java.util.Arrays.asList("frame", "vkframe", "vkgpu");
+
     /** FN_LOG for the game: the native categories that are on, "" for none. */
     static String nativeCategories(SharedPreferences p) {
         StringBuilder sb = new StringBuilder();
         for (Item i : ITEMS)
-            if (i.group <= G_VK && on(p, i)) sb.append(sb.length() > 0 ? "," : "").append(i.id);
+            if (i.group <= G_VK && on(p, i) && !FRAME_STUDY.contains(i.id) && !i.id.equals("vktrace"))
+                sb.append(sb.length() > 0 ? "," : "").append(i.id);
+        for (String id : FRAME_STUDY) sb.append(sb.length() > 0 ? "," : "").append(id);
         return sb.toString();
     }
 
@@ -83,7 +88,8 @@ final class LogSettings {
     static List<String> profilerEnv(SharedPreferences p) {
         List<String> env = new ArrayList<>();
         String[][] map = {{"prof_threads", "FN_PROF_THREADS"}, {"prof_sample", "FN_PROF_SAMPLE"}, {"prof_sys", "FN_PROF_SYS"}};
-        for (String[] m : map) env.add(m[1] + "=" + (p.getBoolean("log_" + m[0], false) ? "1" : "0"));
+        for (String[] m : map)  // TEMPORARY (frame-time study): threads.log always on
+            env.add(m[1] + "=" + (p.getBoolean("log_" + m[0], false) || m[0].equals("prof_threads") ? "1" : "0"));
         return env;
     }
 
