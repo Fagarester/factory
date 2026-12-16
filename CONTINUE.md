@@ -1,7 +1,7 @@
 # FNative — текущее состояние (2026-12-04), начать отсюда
 
 Рабочая копия /root/factorio-native, ветка master → origin main (github.com/Fagarester/factory). Последний релиз
-**v0.371** (main b0f266e, 2026-12-08; FNative-0.371.apk, SHA-256 409b6798…, скачанный совпадает). APK: out/FNative-<версия>-native-test.apk (копия в /sdcard/Download), подпись — ключ
+**v0.417** (main 484099d, 2026-12-16; FNative-0.417.apk, SHA-256 e18f3654…, скачанный совпадает). APK: out/FNative-<версия>-native-test.apk (копия в /sdcard/Download), подпись — ключ
 /root/factorio-native-keys (не печатать, не коммитить). Push и релиз — только по команде пользователя.
 История по версиям: docs/history/ (до 12-01 и 12-01…12-04). Уроки: LEARNING.md (указатель по темам).
 
