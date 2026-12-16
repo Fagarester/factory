@@ -39,10 +39,32 @@ final class GraphicsPage {
         TextView outText = a.menuNote(""), scaleText = a.menuNote("");
         outText.setTextSize(15);
         scaleText.setTextSize(15);
-        android.widget.SeekBar outBar = new android.widget.SeekBar(a), scaleBar = new android.widget.SeekBar(a);
-        outBar.setMax(10);   // 50, 55 ... 100 %
+        TickSeekBar outBar = new TickSeekBar(a);
+        android.widget.SeekBar scaleBar = new android.widget.SeekBar(a);
+        outBar.setMax(75);   // 25 ... 100 % by 1 %
         scaleBar.setMax(9);  // 50, 55 ... 95 %
-        outBar.setProgress((lp.getInt("outputScale", 100) - 50) / 5);
+        outBar.setProgress(Math.max(0, Math.min(75, lp.getInt("outputScale", 100) - 25)));
+        {  // marks at the usual resolutions the display can go down to (by height), and the native one
+            android.graphics.Point real = new android.graphics.Point();
+            a.getWindowManager().getDefaultDisplay().getRealSize(real);
+            int nh = Math.max(1, Math.min(real.x, real.y));
+            int[] heights = {480, 720, 1080, 1440, 2160};
+            String[] names = {"480p", "720p", "1080p", "2K", "4K"};
+            java.util.List<Integer> at = new java.util.ArrayList<>();
+            java.util.List<String> lab = new java.util.ArrayList<>();
+            for (int i = 0; i < heights.length; i++) {
+                int pct = Math.round(heights[i] * 100f / nh);
+                if (pct >= 25 && pct <= 94) {  // not on top of the native mark
+                    at.add(pct - 25);
+                    lab.add(names[i]);
+                }
+            }
+            at.add(75);
+            lab.add(Tr.t("родное"));
+            int[] ai = new int[at.size()];
+            for (int i = 0; i < ai.length; i++) ai[i] = at.get(i);
+            outBar.setMarks(ai, lab.toArray(new String[0]), 2);
+        }
         scaleBar.setProgress((lp.getInt("renderScale", 75) - 50) / 5);
         android.widget.CheckBox upOn = new android.widget.CheckBox(a);
         upOn.setText(Tr.t("Апскейл включён"));
@@ -60,7 +82,7 @@ final class GraphicsPage {
         (("bilinear".equals(lp.getString("upscaler", "gsr"))) ? bil : gsr).setChecked(true);
         TextView info = a.menuNote("");
         Runnable describe = () -> {
-            int o = 50 + outBar.getProgress() * 5, p = 50 + scaleBar.getProgress() * 5;
+            int o = 25 + outBar.getProgress(), p = 50 + scaleBar.getProgress() * 5;
             android.graphics.Point size = new android.graphics.Point();
             a.getWindowManager().getDefaultDisplay().getRealSize(size);
             int w = Math.max(size.x, size.y), h = Math.min(size.x, size.y);
@@ -77,7 +99,7 @@ final class GraphicsPage {
                     : Tr.t("Игра рисует ") + ow + "×" + oh + (o < 100 ? Tr.t(" → дисплей до ") + w + "×" + h : "") + ".");
         };
         Runnable applyOut = () -> {
-            int o = 50 + outBar.getProgress() * 5;
+            int o = 25 + outBar.getProgress();
             a.launcherPrefs().edit().putInt("outputScale", o).commit();
             a.outputScale = o / 100f;
             if (a.surface() != null) a.applyOutputScale(a.surface().getWidth(), a.surface().getHeight());
@@ -99,7 +121,10 @@ final class GraphicsPage {
             }
             @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) {  // applied on release: the game remakes its buffers once
-                if (b == outBar) applyOut.run();
+                if (b == outBar) {
+                    outBar.setProgress(outBar.snapped(outBar.getProgress()));  // let go near a mark: onto it
+                    applyOut.run();
+                }
                 else applyScale.run();
             }
         };

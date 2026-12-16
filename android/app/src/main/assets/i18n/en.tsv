@@ -1128,3 +1128,4 @@ ASTC — меньше всего видеопамяти, первая загру
 мало места: свободно %.1f ГБ, нужно хотя бы %.1f ГБ	low on space: %.1f GB free, at least %.1f GB needed
 не удалось переименовать 	could not rename 
 не удалось удалить 	could not delete 
+родное	native
