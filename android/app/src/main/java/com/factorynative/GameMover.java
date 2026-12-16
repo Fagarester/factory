@@ -88,7 +88,7 @@ final class GameMover {
         long free = new StatFs(probe.getAbsolutePath()).getAvailableBytes();
         // both places are usually the same flash partition: the move frees what it fills, one file at a time
         long need = largest(from) + (200L << 20);
-        return free >= need ? null : String.format(java.util.Locale.ROOT, "мало места: свободно %.1f ГБ, нужно хотя бы %.1f ГБ",
+        return free >= need ? null : String.format(java.util.Locale.ROOT, Tr.t("мало места: свободно %.1f ГБ, нужно хотя бы %.1f ГБ"),
                 free / 1073741824.0, need / 1073741824.0);
     }
 
@@ -113,7 +113,7 @@ final class GameMover {
                 continue;
             }
             if (t.isFile() && t.length() == f.length()) {  // brought over before a cut-off: only the original goes
-                if (!f.delete()) throw new IOException("не удалось удалить " + f);
+                if (!f.delete()) throw new IOException(Tr.t("не удалось удалить ") + f);
                 continue;
             }
             File part = new File(to, f.getName() + ".fnmove");
@@ -131,11 +131,11 @@ final class GameMover {
                 }
                 out.getFD().sync();
             }
-            if (part.length() != f.length()) throw new IOException("копия не совпала по размеру: " + f);
+            if (part.length() != f.length()) throw new IOException(Tr.t("копия не совпала по размеру: ") + f);
             t.delete();
-            if (!part.renameTo(t)) throw new IOException("не удалось переименовать " + part);
+            if (!part.renameTo(t)) throw new IOException(Tr.t("не удалось переименовать ") + part);
             t.setExecutable(f.canExecute());
-            if (!f.delete()) throw new IOException("не удалось удалить " + f);
+            if (!f.delete()) throw new IOException(Tr.t("не удалось удалить ") + f);
             p.step(done[0], total, f.getName());
         }
         for (File d : dirs) {

@@ -2752,7 +2752,7 @@ public class GameActivity extends SDLActivity {
     private TextView rmbKey() {
         MarkedKey rmb = new MarkedKey(this);
         rmb.marks = MARK_CROSS;  // it steers like the stick
-        rmb.setText("ПКМ");
+        rmb.setText(Tr.t("ПКМ"));
         rmb.setGravity(Gravity.CENTER);
         paintKey(rmb, false);
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());

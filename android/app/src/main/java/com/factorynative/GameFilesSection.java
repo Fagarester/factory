@@ -205,7 +205,7 @@ final class GameFilesSection {
         new Thread(() -> {
             long size = dir != null ? GameMover.size(dir) : 0;
             a.runOnUiThread(() -> where.setText(where.getText().toString().replace(Tr.t("считаю…"),
-                    String.format(java.util.Locale.ROOT, "%.2f ГБ", size / 1073741824.0))));
+                    String.format(java.util.Locale.ROOT, Tr.t("%.2f ГБ"), size / 1073741824.0))));
         }, "fnative-size").start();
         LinearLayout details = new LinearLayout(a);  // the pros and cons: folded, the button below stays
         details.setOrientation(LinearLayout.VERTICAL);

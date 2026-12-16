@@ -1123,3 +1123,8 @@ ASTC — меньше всего видеопамяти, первая загру
 Атласы кодируются из исходных картинок игры: в 3–4 раза меньше видеопамяти и меньше нагрузка на память видеочипа (меньше нагрев). Первая загрузка дольше, дальше — из кэша.	The atlases are encoded from the game's source images: 3–4 times less video memory and less load on the GPU's memory (less heat). The first load is longer, then from the cache.
 Для Mali и других видеочипов без BC: игра сама сжимает картинки в ETC2. Первая загрузка быстрее, чем с ASTC, видеопамяти — как у BC.	For Mali and other GPUs without BC: the game itself compresses the images to ETC2. A faster first load than with ASTC, video memory as with BC.
 Родной формат игры, как на ПК: самая быстрая первая загрузка, больше всего видеопамяти. Только для видеочипов с BC.	The game's own format, as on PC: the fastest first load, the most video memory. Only for GPUs with BC.
+%.2f ГБ	%.2f GB
+копия не совпала по размеру: 	the copy differs in size: 
+мало места: свободно %.1f ГБ, нужно хотя бы %.1f ГБ	low on space: %.1f GB free, at least %.1f GB needed
+не удалось переименовать 	could not rename 
+не удалось удалить 	could not delete 
