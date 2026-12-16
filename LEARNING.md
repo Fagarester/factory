@@ -6,8 +6,11 @@
 
 | Тема | Файл | Читать, когда работа касается |
 |---|---|---|
-| Приложение | [docs/learning/app.md](docs/learning/app.md) | Java-интерфейса: меню-шестерёнки, темы Factorio, окон, кнопок, профилей, редакторов, клавиатур, транспорта (UI) |
-| Графика | [docs/learning/graphics.md](docs/learning/graphics.md) | GL/GLES-слоя (fngl), Vulkan/nvk, текстур, ETC2/ASTC, кэша атласов, апскейла, ANGLE, драйверов Mali/Adreno |
+| Приложение | [docs/learning/app.md](docs/learning/app.md) | Java-интерфейса вне управления: меню-шестерёнки, темы Factorio, окон, файлов игры, звука, переводов |
+| Управление | [docs/learning/controls.md](docs/learning/controls.md) | кнопок, профилей .fnp, PadEditor, геймпада, тача/курсора, клавиатур, NumPad/KeyPicker, транспорта (UI) |
+| Графика | [docs/learning/graphics.md](docs/learning/graphics.md) | GL/GLES-слоя (fngl), ANGLE, апскейла, разрешения и соотношения сторон, производительности |
+| Текстуры | [docs/learning/textures.md](docs/learning/textures.md) | форматов ETC2/ASTC/BC, TexFormat, кэша атласов, сжатия текстур и звука (fnsdl/tex, fntex) |
+| Vulkan | [docs/learning/vulkan.md](docs/learning/vulkan.md) | Vulkan/nvk, драйверов Mali/Adreno, Turnip, adrenotools |
 | Загрузчик | [docs/learning/loader.md](docs/learning/loader.md) | loader/*.c: ELF, bionic, TLS, перехватов функций игры, смещений в бинарнике, libfnsdl, распаковки |
 | Сеть | [docs/learning/net.md](docs/learning/net.md) | NetPage/NetTunnel/NetChat: туннеля, приглашений, чата, рации, пинга |
 | Сборка | [docs/learning/build.md](docs/learning/build.md) | сборки APK, NDK, подписи, proot-проверок, инструментов tools/ |
