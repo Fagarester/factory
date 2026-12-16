@@ -148,3 +148,7 @@
   GENERIC_1) — приложение принимало его за геймпад: экранное управление скрыто, игра в режиме контроллера («контроллер
   не подключён»). Геймпад = SOURCE_GAMEPAD+JOYSTICK И оси X/Y или HAT_X/HAT_Y (GameActivity.hasStickAxes). Смотреть
   `adb shell dumpsys input` (Motion Ranges) на устройстве. Там же: Adreno 650 (драйвер V@0502) рисует чисто.
+- 2026-12-16 звук на слабом ЦП (Snapdragon 685, заикания): SDL3 AAudio по умолчанию — порции 20 мс, запас 2 порции,
+  low latency. SDL_AUDIO_DEVICE_SAMPLE_FRAMES=2048 + SDL_ANDROID_LOW_LATENCY_AUDIO=0 (0.419) ЗАМОРАЖИВАЛИ игру на 8 Elite
+  (FPS/UPS 0, без галочки — нет): размер запроса к микшеру игры менять нельзя. Теперь порции те же, запас больше:
+  FN_AUDIO_PIECES=4 (patches/sdl3-android-audio-pieces.patch, галочка «Звук без заиканий»).

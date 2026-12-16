@@ -2469,7 +2469,7 @@ public class GameActivity extends SDLActivity {
         // the sound's buffer (SDL's AAudio: 20 ms pieces, two of them, low latency by default): on a slow CPU the
         // game's mixer missed them — stutter (Snapdragon 685, 2026-12-16)
         android.widget.CheckBox smooth = new android.widget.CheckBox(this);
-        smooth.setText(Tr.t("Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)"));
+        smooth.setText(Tr.t("Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)"));  // 4 pieces of 20 ms: +40 ms
         smooth.setTextSize(15);
         smooth.setChecked(launcherPrefs().getBoolean("smoothAudio", true));
         smooth.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("smoothAudio", on).commit());

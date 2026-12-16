@@ -1,0 +1,52 @@
+diff --git a/src/audio/aaudio/SDL_aaudio.c b/src/audio/aaudio/SDL_aaudio.c
+index c2e9b03..54b847f 100644
+--- a/src/audio/aaudio/SDL_aaudio.c
++++ b/src/audio/aaudio/SDL_aaudio.c
+@@ -354,7 +354,14 @@ static bool BuildAAudioStream(SDL_AudioDevice *device)
+         // Use 20 ms for the default audio buffer size
+         sample_frames = (device->spec.freq / 50);
+     }
+-    ctx.AAudioStreamBuilder_setBufferCapacityInFrames(builder, 2 * sample_frames); // AAudio requires that the buffer capacity is at least
++    // FNative: FN_AUDIO_PIECES=N (2..8) keeps N callback pieces in AAudio and N + 1 in the mix buffer instead of 2 and 3,
++    // the pieces themselves as they were — a slow CPU that misses one no longer stutters, the game's mixer sees the
++    // same requests (bigger pieces through SDL_AUDIO_DEVICE_SAMPLE_FRAMES froze Factorio).
++    const char *fn_pieces = SDL_getenv("FN_AUDIO_PIECES");
++    int pieces = fn_pieces ? SDL_atoi(fn_pieces) : 2;
++    if (pieces < 2) pieces = 2;
++    if (pieces > 8) pieces = 8;
++    ctx.AAudioStreamBuilder_setBufferCapacityInFrames(builder, pieces * sample_frames); // AAudio requires that the buffer capacity is at least
+     ctx.AAudioStreamBuilder_setFramesPerDataCallback(builder, sample_frames);      // twice the size of the data callback buffer size
+ 
+     const aaudio_direction_t direction = (recording ? AAUDIO_DIRECTION_INPUT : AAUDIO_DIRECTION_OUTPUT);
+@@ -392,6 +399,9 @@ static bool BuildAAudioStream(SDL_AudioDevice *device)
+         return SDL_SetError("%s : %s", SDL_FUNCTION, ctx.AAudio_convertResultToText(res));
+     }
+     ctx.AAudioStreamBuilder_delete(builder);
++    if (pieces > 2 && ctx.AAudioStream_setBufferSizeInFrames) {  // FNative: use the whole capacity
++        ctx.AAudioStream_setBufferSizeInFrames(hidden->stream, ctx.AAudioStream_getBufferCapacityInFrames(hidden->stream));
++    }
+ 
+     device->sample_frames = (int)ctx.AAudioStream_getFramesPerDataCallback(hidden->stream);
+     if (device->sample_frames == AAUDIO_UNSPECIFIED) {
+@@ -417,7 +427,7 @@ static bool BuildAAudioStream(SDL_AudioDevice *device)
+ 
+     // Allocate a triple buffered mixing buffer
+     // Two buffers can be in the process of being filled while the third is being read
+-    hidden->num_buffers = 3;
++    hidden->num_buffers = pieces + 1;  // FNative: 3 unless FN_AUDIO_PIECES
+     hidden->mixbuf_bytes = (hidden->num_buffers * device->buffer_size);
+     hidden->mixbuf = (Uint8 *)SDL_aligned_alloc(SDL_GetSIMDAlignment(), hidden->mixbuf_bytes);
+     if (!hidden->mixbuf) {
+diff --git a/src/audio/aaudio/SDL_aaudiofuncs.h b/src/audio/aaudio/SDL_aaudiofuncs.h
+index 6568c12..8615699 100644
+--- a/src/audio/aaudio/SDL_aaudiofuncs.h
++++ b/src/audio/aaudio/SDL_aaudiofuncs.h
+@@ -58,7 +58,7 @@ SDL_PROC(aaudio_stream_state_t, AAudioStream_getState, (AAudioStream * stream))
+ SDL_PROC_UNUSED(aaudio_result_t, AAudioStream_waitForStateChange, (AAudioStream * stream, aaudio_stream_state_t inputState, aaudio_stream_state_t *nextState, int64_t timeoutNanoseconds))
+ SDL_PROC_UNUSED(aaudio_result_t, AAudioStream_read, (AAudioStream * stream, void *buffer, int32_t numFrames, int64_t timeoutNanoseconds))
+ SDL_PROC_UNUSED(aaudio_result_t, AAudioStream_write, (AAudioStream * stream, const void *buffer, int32_t numFrames, int64_t timeoutNanoseconds))
+-SDL_PROC_UNUSED(aaudio_result_t, AAudioStream_setBufferSizeInFrames, (AAudioStream * stream, int32_t numFrames))
++SDL_PROC(aaudio_result_t, AAudioStream_setBufferSizeInFrames, (AAudioStream * stream, int32_t numFrames))
+ SDL_PROC_UNUSED(int32_t, AAudioStream_getBufferSizeInFrames, (AAudioStream * stream))
+ SDL_PROC_UNUSED(int32_t, AAudioStream_getFramesPerBurst, (AAudioStream * stream))
+ SDL_PROC(int32_t, AAudioStream_getBufferCapacityInFrames, (AAudioStream * stream))
