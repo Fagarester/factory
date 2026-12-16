@@ -1331,7 +1331,7 @@ public class GameActivity extends SDLActivity {
 
     void applyOutputScale(int viewW, int viewH) {
         if (viewW <= 0 || viewH <= 0) return;
-        if (outputScale >= 0.999f) {  // native size again (after a live change)
+        if (Math.abs(outputScale - 1f) < 0.001f) {  // native size again (after a live change); above 1: more pixels
             if (fixedW != 0) mSurface.getHolder().setSizeFromLayout();
             fixedW = fixedH = 0;
             return;

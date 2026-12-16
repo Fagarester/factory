@@ -41,25 +41,28 @@ final class GraphicsPage {
         scaleText.setTextSize(15);
         TickSeekBar outBar = new TickSeekBar(a);
         android.widget.SeekBar scaleBar = new android.widget.SeekBar(a);
-        outBar.setMax(75);   // 25 ... 100 % by 1 %
+        // 25 % ... up to 4K by 1 % (above 100 %: the game draws more pixels than the display has, the system scales
+        // them down — sharper, heavier); the native size by default
+        android.graphics.Point real = new android.graphics.Point();
+        a.getWindowManager().getDefaultDisplay().getRealSize(real);
+        int nh = Math.max(1, Math.min(real.x, real.y));
+        int maxPct = Math.max(100, Math.min(200, Math.round(2160 * 100f / nh)));
+        outBar.setMax(maxPct - 25);
         scaleBar.setMax(9);  // 50, 55 ... 95 %
-        outBar.setProgress(Math.max(0, Math.min(75, lp.getInt("outputScale", 100) - 25)));
-        {  // marks at the usual resolutions the display can go down to (by height), and the native one
-            android.graphics.Point real = new android.graphics.Point();
-            a.getWindowManager().getDefaultDisplay().getRealSize(real);
-            int nh = Math.max(1, Math.min(real.x, real.y));
+        outBar.setProgress(Math.max(0, Math.min(maxPct - 25, lp.getInt("outputScale", 100) - 25)));
+        {  // marks at the usual resolutions (by height) within the slider, and the native one
             int[] heights = {480, 720, 1080, 1440, 2160};
             String[] names = {"480p", "720p", "1080p", "2K", "4K"};
             java.util.List<Integer> at = new java.util.ArrayList<>();
             java.util.List<String> lab = new java.util.ArrayList<>();
             for (int i = 0; i < heights.length; i++) {
                 int pct = Math.round(heights[i] * 100f / nh);
-                if (pct >= 25 && pct <= 94) {  // not on top of the native mark
+                if (pct >= 25 && pct <= maxPct && Math.abs(pct - 100) >= 6) {  // not on top of the native mark
                     at.add(pct - 25);
                     lab.add(names[i]);
                 }
             }
-            at.add(75);
+            at.add(100 - 25);
             lab.add(Tr.t("родное"));
             int[] ai = new int[at.size()];
             for (int i = 0; i < ai.length; i++) ai[i] = at.get(i);
@@ -87,7 +90,7 @@ final class GraphicsPage {
             a.getWindowManager().getDefaultDisplay().getRealSize(size);
             int w = Math.max(size.x, size.y), h = Math.min(size.x, size.y);
             int ow = Math.round(w * o / 100f), oh = Math.round(h * o / 100f), rw = Math.round(ow * p / 100f), rh = Math.round(oh * p / 100f);
-            outText.setText(Tr.t("Разрешение экрана: ") + o + "% — " + ow + "×" + oh + (o < 100 ? "" : Tr.t(" (родное)")));
+            outText.setText(Tr.t("Разрешение экрана: ") + o + "% — " + ow + "×" + oh + (o != 100 ? "" : Tr.t(" (родное)")));
             scaleText.setText(Tr.t("Масштаб рендера: ") + p + "%");
             boolean on = upOn.isChecked();
             scaleBar.setEnabled(on);
@@ -95,8 +98,8 @@ final class GraphicsPage {
             gsr.setEnabled(on);
             bil.setEnabled(on);
             info.setText(on ? Tr.t("Игра рисует ") + rw + "×" + rh + Tr.t(" → апскейл до ") + ow + "×" + oh
-                    + (o < 100 ? Tr.t(" → дисплей до ") + w + "×" + h : "") + Tr.t(". Интерфейс игры при апскейле крупнее.")
-                    : Tr.t("Игра рисует ") + ow + "×" + oh + (o < 100 ? Tr.t(" → дисплей до ") + w + "×" + h : "") + ".");
+                    + (o != 100 ? Tr.t(" → дисплей до ") + w + "×" + h : "") + Tr.t(". Интерфейс игры при апскейле крупнее.")
+                    : Tr.t("Игра рисует ") + ow + "×" + oh + (o != 100 ? Tr.t(" → дисплей до ") + w + "×" + h : "") + ".");
         };
         Runnable applyOut = () -> {
             int o = 25 + outBar.getProgress();

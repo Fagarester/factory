@@ -933,7 +933,7 @@
     0.0667
    ],
    "keys": [
-    "KEY_APOSTROPHE"
+    "KEY_GRAVE"
    ],
    "label": {
     "color": "#FFFFFFFF",
@@ -1516,7 +1516,7 @@
     0.3758
    ],
    "keys": [
-    "KEY_Q"
+    "KEY_E"
    ],
    "label": {
     "color": "#FFFFFFFF",
