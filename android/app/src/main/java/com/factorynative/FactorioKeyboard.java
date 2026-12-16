@@ -332,7 +332,12 @@ final class FactorioKeyboard extends View {
     }
 
     private void press(Touch t, Key k) {
-        if (t.key != null) unpress(t.key);
+        if (t.key != null) {  // slid off: this finger lets the old key go first (unpress looks for other fingers on it)
+            Key old = t.key;
+            t.key = null;
+            unpress(old);
+            invalidate();
+        }
         if (pressing == t) stopLongPress();
         t.key = k;
         if (k == null) return;
