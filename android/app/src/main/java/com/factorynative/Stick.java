@@ -108,7 +108,7 @@ final class Stick extends View {
                         a.mouseButton(0, false);
                     } else {
                         float ox = cx + getLeft(), oy = cy + getTop();  // the stick's zone -> the screen
-                        float x = a.surface() != null ? a.surface().toBufferX(ox) : ox, y = a.surface() != null ? a.surface().toBufferY(a.surfaceY(oy)) : oy;
+                        float x = a.surface() != null ? a.surface().toBufferX(a.surfaceX(ox)) : ox, y = a.surface() != null ? a.surface().toBufferY(a.surfaceY(oy)) : oy;
                         GameInput.click(MotionEvent.BUTTON_PRIMARY, x, y);
                     }
                 }

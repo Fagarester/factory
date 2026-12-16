@@ -402,7 +402,7 @@ final class PadControls {
             return;
         }
         org.libsdl.app.SDLSurface sf = a.surface();
-        float bx = sf != null ? sf.toBufferX(x) : x, by = sf != null ? sf.toBufferY(a.surfaceY(y)) : y;
+        float bx = sf != null ? sf.toBufferX(a.surfaceX(x)) : x, by = sf != null ? sf.toBufferY(a.surfaceY(y)) : y;
         GameInput.click(MotionEvent.BUTTON_PRIMARY, bx, by);
     }
 

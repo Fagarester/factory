@@ -57,6 +57,10 @@ public class GameActivity extends SDLActivity {
             // Smaller surface buffer; the display compositor scales it to the screen (changed live: "Графика").
             mSurface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> applyOutputScale(r - l, b - t));
         }
+        if (mLayout != null)  // the aspect ratio ("Графика"): the picture fitted in the screen with black bars
+            mLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l != or - ol || b - t != ob - ot) applyAspect();
+            });
         self = this;
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalLayoutListener(this::liftForKeyboard);
         if (mLayout != null) addKeyOverlay();
@@ -723,7 +727,51 @@ public class GameActivity extends SDLActivity {
 
     /** An overlay point's y on the (lifted) game picture. */
     float surfaceY(float overlayY) {
-        return mSurface != null ? overlayY - mSurface.getTranslationY() : overlayY;
+        return mSurface != null ? overlayY - mSurface.getTop() - mSurface.getTranslationY() : overlayY;
+    }
+
+    /** Overlay x -> the surface's own x (the picture with an aspect ratio of its own starts after the black bar). */
+    float surfaceX(float overlayX) {
+        return mSurface != null ? overlayX - mSurface.getLeft() - mSurface.getTranslationX() : overlayX;
+    }
+
+    /** The aspect ratios offered ("Графика"): "native" or long:short. */
+    static final String[] ASPECTS = {"native", "16:9", "16:10", "18:9", "19.5:9", "20:9", "21:9", "3:2", "4:3"};
+
+    /** The picture's size for the aspect ratio in a w x h screen (the largest that fits), or w x h for "native". */
+    static int[] aspectFit(String aspect, int w, int h) {
+        if (aspect == null || "native".equals(aspect) || w <= 0 || h <= 0) return new int[] {w, h};
+        String[] p = aspect.split(":");
+        double r;
+        try {
+            r = Double.parseDouble(p[0]) / Double.parseDouble(p[1]);
+        } catch (RuntimeException e) {
+            return new int[] {w, h};
+        }
+        if (h > w) r = 1 / r;  // portrait: the long side up
+        int fw = w, fh = (int) Math.round(w / r);
+        if (fh > h) {
+            fh = h;
+            fw = (int) Math.round(h * r);
+        }
+        return new int[] {fw, fh};
+    }
+
+    /** The surface as large as the chosen aspect ratio allows, centred (black bars around); native: all the screen. */
+    void applyAspect() {
+        if (mSurface == null || mLayout == null) return;
+        String aspect = launcherPrefs().getString("aspect", "native");
+        int w = mLayout.getWidth(), h = mLayout.getHeight();
+        if (w <= 0 || h <= 0) return;
+        int[] f = aspectFit(aspect, w, h);
+        android.widget.RelativeLayout.LayoutParams lp = "native".equals(aspect)
+                ? new android.widget.RelativeLayout.LayoutParams(android.widget.RelativeLayout.LayoutParams.MATCH_PARENT,
+                        android.widget.RelativeLayout.LayoutParams.MATCH_PARENT)
+                : new android.widget.RelativeLayout.LayoutParams(f[0], f[1]);
+        lp.addRule(android.widget.RelativeLayout.CENTER_IN_PARENT);
+        android.view.ViewGroup.LayoutParams old = mSurface.getLayoutParams();
+        if (old != null && old.width == lp.width && old.height == lp.height) return;
+        mSurface.setLayoutParams(lp);
     }
 
     private int keyboardHeight() {
@@ -1029,7 +1077,7 @@ public class GameActivity extends SDLActivity {
     }
 
     private void mouseToGame(int buttons, int action, float x, float y) {
-        float bx = mSurface != null ? mSurface.toBufferX(x) : x, by = mSurface != null ? mSurface.toBufferY(surfaceY(y)) : y;
+        float bx = mSurface != null ? mSurface.toBufferX(surfaceX(x)) : x, by = mSurface != null ? mSurface.toBufferY(surfaceY(y)) : y;
         SDLActivity.onNativeMouse(buttons, action, bx, by, false);
     }
 
@@ -3096,7 +3144,7 @@ public class GameActivity extends SDLActivity {
     void rightAtGame(boolean down) {
         float x = cursorMode && curX >= 0 ? curX : lastGameTouchX, y = cursorMode && curY >= 0 ? curY : lastGameTouchY;
         if (x < 0 || y < 0 || mSurface == null) return;
-        GameInput.button(MotionEvent.BUTTON_SECONDARY, down, mSurface.toBufferX(x), mSurface.toBufferY(surfaceY(y)));
+        GameInput.button(MotionEvent.BUTTON_SECONDARY, down, mSurface.toBufferX(surfaceX(x)), mSurface.toBufferY(surfaceY(y)));
     }
 
     /** The result card pops up above [target], in the key style, pressed look. */
@@ -3147,7 +3195,7 @@ public class GameActivity extends SDLActivity {
         }
         float x = lastGameTouchX, y = lastGameTouchY;
         if (x < 0 || y < 0 || mSurface == null) return;
-        GameInput.button(button, down, mSurface.toBufferX(x), mSurface.toBufferY(surfaceY(y)));
+        GameInput.button(button, down, mSurface.toBufferX(surfaceX(x)), mSurface.toBufferY(surfaceY(y)));
     }
 
     RadialMenu radialMenu() {
@@ -3503,7 +3551,7 @@ public class GameActivity extends SDLActivity {
     }
 
     void sendMouse(int action) {
-        float x = mSurface != null ? mSurface.toBufferX(curX) : curX, y = mSurface != null ? mSurface.toBufferY(surfaceY(curY)) : curY;
+        float x = mSurface != null ? mSurface.toBufferX(surfaceX(curX)) : curX, y = mSurface != null ? mSurface.toBufferY(surfaceY(curY)) : curY;
         SDLActivity.onNativeMouse(mouseButtons, action, x, y, false);
     }
 
@@ -3514,7 +3562,7 @@ public class GameActivity extends SDLActivity {
      */
     void clickPastKeyboard() {
         if (mSurface == null) return;
-        final float bx = mSurface.toBufferX(curX), by = mSurface.toBufferY(surfaceY(curY));
+        final float bx = mSurface.toBufferX(surfaceX(curX)), by = mSurface.toBufferY(surfaceY(curY));
         // the keyboard stays on screen; only SDL is told it is hidden for the click: the game ignores clicks while
         // SDL says "screen keyboard shown" (confirmed on the phone, v0.103) — so nothing blinks
         SDLActivity.onNativeScreenKeyboardHidden();
@@ -3664,7 +3712,7 @@ public class GameActivity extends SDLActivity {
         overlay.setOnTouchListener((View v, MotionEvent e) -> {
             if (!rightClickArmed && !rightClickDown) return false;
             // overlay covers the surface view: view pixels -> buffer pixels
-            float x = mSurface != null ? mSurface.toBufferX(e.getX()) : e.getX();
+            float x = mSurface != null ? mSurface.toBufferX(surfaceX(e.getX())) : e.getX();
             float y = mSurface != null ? mSurface.toBufferY(surfaceY(e.getY())) : e.getY();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:

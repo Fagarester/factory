@@ -88,7 +88,9 @@ final class GraphicsPage {
             int o = 25 + outBar.getProgress(), p = 50 + scaleBar.getProgress() * 5;
             android.graphics.Point size = new android.graphics.Point();
             a.getWindowManager().getDefaultDisplay().getRealSize(size);
-            int w = Math.max(size.x, size.y), h = Math.min(size.x, size.y);
+            int[] fit = GameActivity.aspectFit(a.launcherPrefs().getString("aspect", "native"), Math.max(size.x, size.y),
+                    Math.min(size.x, size.y));  // the picture with the chosen aspect ratio
+            int w = fit[0], h = fit[1];
             int ow = Math.round(w * o / 100f), oh = Math.round(h * o / 100f), rw = Math.round(ow * p / 100f), rh = Math.round(oh * p / 100f);
             outText.setText(Tr.t("Разрешение экрана: ") + o + "% — " + ow + "×" + oh + (o != 100 ? "" : Tr.t(" (родное)")));
             scaleText.setText(Tr.t("Масштаб рендера: ") + p + "%");
@@ -141,6 +143,39 @@ final class GraphicsPage {
         LinearLayout res = framed(g);  // the resolution and the upscale in a framed box
         res.addView(outText);
         res.addView(outBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // the aspect ratio: native (the whole screen) or one of the common ones, fitted with black bars
+        android.widget.Button aspectBtn = a.menuButton("");
+        Runnable aspectText = () -> {
+            String cur = a.launcherPrefs().getString("aspect", "native");
+            aspectBtn.setText(Tr.t("Соотношение сторон: ") + ("native".equals(cur) ? Tr.t("родное") : cur) + "  ▾");
+        };
+        aspectText.run();
+        aspectBtn.setOnClickListener(v -> {
+            PadDialog d = new PadDialog(a, Tr.t("Соотношение сторон"));
+            d.message(Tr.t("Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами."));
+            android.widget.GridLayout grid = new android.widget.GridLayout(a);
+            grid.setColumnCount(3);  // nine choices: three rows
+            String cur = a.launcherPrefs().getString("aspect", "native");
+            for (String asp : GameActivity.ASPECTS) {
+                android.widget.Button b = a.menuButton(("native".equals(asp) ? Tr.t("родное") : asp) + (asp.equals(cur) ? " ✓" : ""));
+                b.setOnClickListener(x -> {
+                    d.dismiss();
+                    a.launcherPrefs().edit().putString("aspect", asp).commit();
+                    a.applyAspect();
+                    aspectText.run();
+                    describe.run();
+                });
+                android.widget.GridLayout.LayoutParams gl = new android.widget.GridLayout.LayoutParams();
+                gl.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
+                gl.width = a.dp(96);
+                grid.addView(b, gl);
+            }
+            d.content(grid).button(Tr.t("Отмена"), null).show();
+        });
+        LinearLayout.LayoutParams abl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        abl.setMargins(0, a.dp(4), 0, a.dp(4));
+        res.addView(aspectBtn, abl);
         res.addView(upOn);
         res.addView(scaleText);
         res.addView(scaleBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
