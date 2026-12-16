@@ -88,8 +88,8 @@ final class LogSettings {
     static List<String> profilerEnv(SharedPreferences p) {
         List<String> env = new ArrayList<>();
         String[][] map = {{"prof_threads", "FN_PROF_THREADS"}, {"prof_sample", "FN_PROF_SAMPLE"}, {"prof_sys", "FN_PROF_SYS"}};
-        for (String[] m : map)  // TEMPORARY (frame-time study): threads.log always on
-            env.add(m[1] + "=" + (p.getBoolean("log_" + m[0], false) || m[0].equals("prof_threads") ? "1" : "0"));
+        for (String[] m : map)  // TEMPORARY (frame-time study, freeze hunt): threads.log and prof.log always on
+            env.add(m[1] + "=" + (p.getBoolean("log_" + m[0], false) || m[0].equals("prof_threads") || m[0].equals("prof_sample") ? "1" : "0"));
         return env;
     }
 
