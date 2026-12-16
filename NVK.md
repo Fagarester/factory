@@ -1,7 +1,7 @@
 # Native Vulkan renderer (FN_RENDERER=nvk or vulkan; launcher: one checkbox "Рендер Vulkan"; since 0.137, the only
 # Vulkan renderer since 0.142: the GL-on-Vulkan bridge vk_gl.c was removed)
 
-The game's GraphicsInterfaceOpenGL methods that render are replaced at run time (loader/redirect.c: branch at the
+The game's GraphicsInterfaceOpenGL methods that render are replaced at run time (loader/hook.c, formerly loader/redirect.c: branch at the
 function start, libfnsdl fills it) by Vulkan 1.1 code working on the game's own objects (fnsdl/nvk). No GL call on
 the drawing path; Vulkan 1.1 core (render passes), push descriptors when present.
 
