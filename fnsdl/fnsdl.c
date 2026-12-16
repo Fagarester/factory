@@ -383,9 +383,10 @@ SDL_DECLSPEC Sint32 SDLCALL SDL_DYNAPI_entry(Uint32 apiver, void *table, Uint32 
     OVERRIDE(SDL_GL_ExtensionSupported, fn_vk_GL_ExtensionSupported);
     FNLOG(FNLOG_SDL, "Vulkan renderer: window without OpenGL, own swapchain");
   }
-  if (!fnvk_active() || fn_upscale_active()) {
-    // GL: always, the render scale can be switched on while the game runs (at 100 % these change nothing);
-    // Vulkan: only with a render scale from the start (the present scales, bilinear)
+  {
+    // always, both renderers: the render scale can be switched on while the game runs (at 100 % these change
+    // nothing). Vulkan had them only with a render scale from the start: switched on later, the game kept the full
+    // window size and drew it into the smaller image — bigger, held at the bottom-left corner (2026-12-16).
     OVERRIDE(SDL_GetWindowSizeInPixels, fn_GetWindowSizeInPixels);
     OVERRIDE(SDL_GetWindowSize, fn_GetWindowSize);
     OVERRIDE(SDL_GetMouseState, fn_GetMouseState);
