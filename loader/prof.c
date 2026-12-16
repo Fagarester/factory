@@ -287,7 +287,8 @@ static void stall_dump(double t) {
     if (tid <= 0 || tid == gettid()) continue;
     atomic_store(&stack_done, 0);
     atomic_store_explicit(&stack_tid, tid, memory_order_release);
-    if (syscall(SYS_tgkill, getpid(), tid, SIGPROF)) continue;
+    // SIGURG: SDL's threads (its audio thread too) block SIGPROF; SIGURG is ignored by default when unhandled
+    if (syscall(SYS_tgkill, getpid(), tid, SIGURG)) continue;
     for (int w = 0; w < 200 && !atomic_load_explicit(&stack_done, memory_order_acquire); w++) usleep(1000);
     char name[32];
     thread_name(tid, name, sizeof name);
@@ -558,6 +559,7 @@ void fn_prof_start(void) {
     sa.sa_flags = SA_SIGINFO | SA_RESTART;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGPROF, &sa, NULL);
+    sigaction(SIGURG, &sa, NULL);  // stall_dump's stacks
     struct itimerval it = {{0, 1000}, {0, 1000}};
     setitimer(ITIMER_PROF, &it, NULL);
     ticks_on = 1;
