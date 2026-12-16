@@ -1080,3 +1080,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами.	La imagen del juego con otra relación de aspecto: centrada en la pantalla, con franjas negras.
 Соотношение сторон	Relación de aspecto
 Соотношение сторон: 	Relación de aspecto: 
+Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Sonido sin cortes (búfer de sonido mayor, ≈50 ms de retraso)
+Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Contra los chasquidos y cortes del sonido en dispositivos lentos. Se aplica tras reiniciar el juego.

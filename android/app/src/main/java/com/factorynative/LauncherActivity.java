@@ -441,6 +441,10 @@ public class LauncherActivity extends Activity {
         // mimalloc unless switched off in the gear menu ("Производительность"); with its freed memory returned at once
         // (loader/alloc.c purge_delay 0) the main menu takes 1.07 GB instead of 3.8 GB, ~1 % slower than before
         env.add("FN_MALLOC=" + (prefs.getBoolean("mimallocOn", true) ? "mimalloc" : "system"));
+        if (prefs.getBoolean("smoothAudio", true)) {  // SDL hints: bigger AAudio pieces, no low-latency mode (no stutter)
+            env.add("SDL_AUDIO_DEVICE_SAMPLE_FRAMES=2048");
+            env.add("SDL_ANDROID_LOW_LATENCY_AUDIO=0");
+        }
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
         int astc = astcMode(r);  // the sprite atlases as ASTC 8x8 (libfnsdl tex/astc.c), all of them
         if (astc > 0) env.add("FN_ASTC=8x8");

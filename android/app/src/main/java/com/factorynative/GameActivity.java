@@ -2466,6 +2466,15 @@ public class GameActivity extends SDLActivity {
         ml.topMargin = dp(12);
         perf.addView(malloc, ml);
         perf.addView(menuNote(Tr.t("Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.")));
+        // the sound's buffer (SDL's AAudio: 20 ms pieces, two of them, low latency by default): on a slow CPU the
+        // game's mixer missed them — stutter (Snapdragon 685, 2026-12-16)
+        android.widget.CheckBox smooth = new android.widget.CheckBox(this);
+        smooth.setText(Tr.t("Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)"));
+        smooth.setTextSize(15);
+        smooth.setChecked(launcherPrefs().getBoolean("smoothAudio", true));
+        smooth.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("smoothAudio", on).commit());
+        perf.addView(smooth, ml);
+        perf.addView(menuNote(Tr.t("Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.")));
         for (View section : new View[] {files.textureCompressionSection(), files.soundCompressionSection(), files.gameLocationSection()}) {
             LinearLayout box = kindBox();  // each in a framed box
             box.setBackground(PadLook.choiceBox(this, false));

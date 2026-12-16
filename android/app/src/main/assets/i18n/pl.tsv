@@ -1080,3 +1080,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами.	Obraz gry w innych proporcjach — na środku ekranu, z czarnymi pasami.
 Соотношение сторон	Proporcje obrazu
 Соотношение сторон: 	Proporcje obrazu: 
+Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Dźwięk bez zacięć (większy bufor dźwięku, opóźnienie ≈50 ms)
+Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Przeciw trzaskom i zacięciom dźwięku na słabszych urządzeniach. Działa po ponownym uruchomieniu gry.
