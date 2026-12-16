@@ -168,7 +168,7 @@ static void limit_frames_in_flight(void) {
 }
 
 // ---------------------------------------------------------------- ADPF performance hint (Android 13+)
-// Tells the CPU governor the frame target (60 fps) and the real work time of every frame, so CPU clocks go up when
+// Tells the CPU governor the frame target (60 fps, with 15 % to spare) and the real work time of every frame, so CPU clocks go up when
 // frames are late and down when there is headroom. FN_ADPF=0 disables, FN_ADPF_FPS sets the target. Threads: the
 // render thread plus the busiest game threads, re-selected every 10 s.
 // The session runs only while the game ticks: while a map loads (one thread, minutes, no ticks) the reported frame
@@ -311,7 +311,9 @@ static void adpf_start(void) {
       adpf.close = (void (*)(void *))dlsym(lib, "APerformanceHint_closeSession");
     }
     const char *fps = getenv("FN_ADPF_FPS");
-    adpf.target = (int64_t)(1e9 / (fps && atof(fps) > 0 ? atof(fps) : 60.0));
+    // 15 % below the frame time: at exactly 16.7 ms the governor kept the big cores at 1.0-1.7 GHz with frames of
+    // ~15 ms (GPU 14 ms) and every ~11th frame missed its vsync (8 Elite, mega base, 2026-12-16)
+    adpf.target = (int64_t)(0.85e9 / (fps && atof(fps) > 0 ? atof(fps) : 60.0));
   }
   void *mgr = adpf.get_manager ? adpf.get_manager() : NULL;
   pid_t tids[8];
