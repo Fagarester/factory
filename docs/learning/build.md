@@ -60,3 +60,10 @@
   (hook_android_load_sphal_library → android_create_namespace). После 87cb79c инициализация linkernsbypass ленивая,
   а у libhook_impl.so своя копия кода, и её никто не вызывал. В hook_impl.cpp — конструктор с linkernsbypass_init().
   build-apk.sh пересобирает хуки только без out/libmain_hook.so: после правок libadrenotools удалить его.
+- 2026-12-16 проверочные сборки с UBSan (стенд proot): компилировать наши .c с `-fsanitize=undefined
+  -fno-sanitize=vptr,function -fsanitize-minimal-runtime`, а линковать БЕЗ -fsanitize, добавив
+  libclang_rt.ubsan_minimal-aarch64-android.a явно: с -fsanitize (и даже -static-libsan) в .so попадает
+  NEEDED libclang_rt.ubsan_minimal…so, и окно не создаётся («eglQueryDevicesEXT is missing», как при libandroid).
+  Исполняемый файл и libfnsdl класть под /root (из /tmp загрузчик Android не открывает: namespace "(default)").
+  Проверка, что ловит: тестовая программа с переполнением печатает «ubsan: add-overflow by 0x…». Итог 2026-12-16:
+  0 нарушений — GLES из кэша и первая загрузка с ASTC, nvk, загрузчик (2m_final до открытия карты).
