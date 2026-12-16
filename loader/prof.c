@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <time.h>
 #include <ucontext.h>
@@ -137,11 +138,41 @@ static sample ring[RING];
 static atomic_uint ring_w;
 static unsigned ring_r;
 
+// A return address without its pointer authentication code (PAC, the high bits on ARMv8.3+): XPACLRI is a hint, a
+// no-op on older cores.
+static uintptr_t strip_pac(uintptr_t a) {
+  register uintptr_t lr __asm__("x30") = a;
+  __asm__("hint #7" : "+r"(lr));
+  return lr;
+}
+
+// a stack asked for by stall_dump: the thread stack_tid walks its frame records into stack_pc in the handler
+static atomic_int stack_tid, stack_done;
+static uintptr_t stack_pc[32];
+static int stack_n;
+
 static void on_prof(int sig, siginfo_t *si, void *ctx) {
   (void)sig;
   (void)si;
   int saved = errno;
   ucontext_t *u = ctx;
+  if (atomic_load_explicit(&stack_tid, memory_order_acquire) == gettid()) {
+    uintptr_t sp = (uintptr_t)u->uc_mcontext.sp, fp = (uintptr_t)u->uc_mcontext.regs[29];
+    int n = 0;
+    stack_pc[n++] = (uintptr_t)u->uc_mcontext.pc;
+    stack_pc[n++] = (uintptr_t)u->uc_mcontext.regs[30];
+    while (n < 32 && fp >= sp && fp < sp + (8 << 20) && !(fp & 7)) {
+      uintptr_t ra = ((uintptr_t *)fp)[1], next = ((uintptr_t *)fp)[0];
+      stack_pc[n++] = ra;
+      if (next <= fp) break;
+      fp = next;
+    }
+    stack_n = n;
+    atomic_store_explicit(&stack_tid, 0, memory_order_relaxed);
+    atomic_store_explicit(&stack_done, 1, memory_order_release);
+    errno = saved;
+    return;
+  }
   uintptr_t pc = (uintptr_t)u->uc_mcontext.pc, lr = (uintptr_t)u->uc_mcontext.regs[30], caller = 0;
   uintptr_t lo = (uintptr_t)fn_img.base, hi = lo + fn_img.span;
   if (pc < lo || pc >= hi) {  // a library: who called it (frame records, checked to stay on this stack)
@@ -241,6 +272,56 @@ void fn_prof_tick(void) {
   double t = now_s();
   if (last && t - last > 0.1) fprintf(prof_f, "slow tick: %.0f ms at %.1f s\n", (t - last) * 1e3, t - t0);
   last = t;
+}
+
+// No game tick for 3 s after ticks ran (a pause, or the freeze of 2026-12-16: every game thread asleep, the SDL
+// audio thread at 100 %): once per stall, every thread's stack into prof.log, sleeping ones too (the CPU samples
+// above only see running threads). Raw addresses are listed beside the names for addr2line.
+static void stall_dump(double t) {
+  fprintf(prof_f, "== no game tick for 3 s at %.1f s (pause or freeze): stacks of all threads\n", t - t0);
+  DIR *d = opendir("/proc/self/task");
+  if (!d) return;
+  struct dirent *e;
+  while ((e = readdir(d))) {
+    pid_t tid = atoi(e->d_name);
+    if (tid <= 0 || tid == gettid()) continue;
+    atomic_store(&stack_done, 0);
+    atomic_store_explicit(&stack_tid, tid, memory_order_release);
+    if (syscall(SYS_tgkill, getpid(), tid, SIGPROF)) continue;
+    for (int w = 0; w < 200 && !atomic_load_explicit(&stack_done, memory_order_acquire); w++) usleep(1000);
+    char name[32];
+    thread_name(tid, name, sizeof name);
+    if (!atomic_load(&stack_done)) {
+      atomic_store(&stack_tid, 0);
+      fprintf(prof_f, "-- %s %d: no answer\n", name, tid);
+      continue;
+    }
+    fprintf(prof_f, "-- %s %d\n", name, tid);
+    for (int i = 0; i < stack_n; i++) {
+      uintptr_t pc = strip_pac(stack_pc[i]), lo = (uintptr_t)fn_img.base;
+      if (pc >= lo && pc < lo + fn_img.span)
+        fprintf(prof_f, "   %s (game+0x%lx)\n", where_of(pc), (unsigned long)(pc - lo));
+      else
+        fprintf(prof_f, "   %s (0x%lx)\n", where_of(pc), (unsigned long)pc);
+    }
+  }
+  closedir(d);
+  fflush(prof_f);
+}
+
+static void stall_check(double t) {
+  static unsigned last_count;
+  static double since;
+  static int dumped;
+  static double test_at = -1;  // FN_PROF_STACKS_AT=<s>: one dump at that second (a test of the dump)
+  if (test_at < 0) test_at = getenv("FN_PROF_STACKS_AT") ? atof(getenv("FN_PROF_STACKS_AT")) : 0;
+  if (test_at > 0 && t - t0 >= test_at) test_at = 0, stall_dump(t);
+  unsigned c = atomic_load(&tick_count);
+  if (c != last_count || !c) {
+    last_count = c, since = t, dumped = 0;
+    return;
+  }
+  if (!dumped && t - since >= 3) dumped = 1, stall_dump(t);
 }
 
 // ---------------------------------------------------------------- sys.log
@@ -445,6 +526,7 @@ static void *run(void *arg) {
       if (n % 30 == 0) smaps_line();
       n++;
     }
+    if (prof_f) stall_check(t);
     if (prof_f && t - last_prof >= 5) {
       prof_window();
       last_prof = t;
