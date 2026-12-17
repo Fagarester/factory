@@ -1079,3 +1079,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами.	Het beeld van het spel in een andere beeldverhouding: midden op het scherm, met zwarte balken.
 Соотношение сторон	Beeldverhouding
 Соотношение сторон: 	Beeldverhouding: 
+Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Geluid zonder haperen (grotere geluidsbuffer, ≈50 ms vertraging)
+Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Tegen kraken en haperen van het geluid op tragere apparaten. Geldt na een herstart van het spel.

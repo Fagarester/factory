@@ -1079,3 +1079,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами.	Pictiúr an chluiche le cóimheas treoíochta eile: i lár an scáileáin, le barraí dubha.
 Соотношение сторон	Cóimheas treoíochta
 Соотношение сторон: 	Cóimheas treoíochta: 
+Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Fuaim gan stad (maolán fuaime níos mó, moill ≈50 ms)
+Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	In aghaidh cnagaí agus stadanna fuaime ar ghléasanna níos moille. I bhfeidhm tar éis an cluiche a atosú.
