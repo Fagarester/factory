@@ -151,9 +151,12 @@ final class GraphicsPage {
         aspectBtn.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
         aspectBtn.setTextSize(13);
         aspectBtn.setPadding(a.dp(10), 0, a.dp(10), 0);
+        aspectBtn.setText(Tr.t("Выбрать") + "  ▾");
+        TextView aspectNow = a.menuNote("");  // the ratio in use, left of the button
+        aspectNow.setTextSize(15);
         Runnable aspectText = () -> {
             String cur = a.launcherPrefs().getString("aspect", "native");
-            aspectBtn.setText(Tr.t("Соотношение сторон: ") + ("native".equals(cur) ? Tr.t("родное") : cur) + "  ▾");
+            aspectNow.setText(Tr.t("Соотношение сторон: ") + ("native".equals(cur) ? Tr.t("родное") : cur));
         };
         aspectText.run();
         aspectBtn.setOnClickListener(v -> {
@@ -188,9 +191,17 @@ final class GraphicsPage {
             }
             d.content(grid).button(Tr.t("Отмена"), null).show();
         });
+        LinearLayout aspectRow = new LinearLayout(a);  // "Соотношение сторон: …" on the left, the button on the right
+        aspectRow.setOrientation(LinearLayout.HORIZONTAL);
+        aspectRow.setGravity(Gravity.CENTER_VERTICAL);
+        aspectRow.addView(aspectNow, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         LinearLayout.LayoutParams abl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(32));
-        abl.setMargins(0, a.dp(4), 0, a.dp(4));
-        res.addView(aspectBtn, abl);
+        abl.setMargins(a.dp(6), 0, 0, 0);
+        aspectRow.addView(aspectBtn, abl);
+        LinearLayout.LayoutParams arl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        arl.setMargins(0, a.dp(4), 0, a.dp(4));
+        res.addView(aspectRow, arl);
         res.addView(upOn);
         res.addView(scaleText);
         res.addView(scaleBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
