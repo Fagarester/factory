@@ -28,13 +28,43 @@ final class Benchmark {
     private final List<float[]> samples = new ArrayList<>();
     private int phase, clock;  // phase 0 wait for ticks, 1 warm-up, 2 measuring
     private TextView label;
+    // the menu scenes' benchmark (MenuScenes): each sample tagged by the scene running; the first SCENE_SKIP seconds of
+    // each scene (its loading) are not counted; done when every chosen scene has its seconds, or after `seconds`
+    private static final int SCENE_SKIP = 3;
+    private final List<String> scenes;
+    private final int sceneSeconds;
+    private final List<String> tags = new ArrayList<>();
+    private final java.util.Map<String, Integer> sceneCount = new java.util.HashMap<>();
+    private String lastScene = "";
+    private int sceneAge;
 
-    Benchmark(GameActivity act, DeviceStats dev, int seconds, String out, String info) {
+    Benchmark(GameActivity act, DeviceStats dev, int seconds, String out, String info, List<String> scenes,
+              int sceneSeconds) {
         this.act = act;
         this.dev = dev;
         this.seconds = seconds;
         this.out = out;
         this.info = info;
+        this.scenes = scenes != null && !scenes.isEmpty() ? scenes : null;
+        this.sceneSeconds = sceneSeconds;
+    }
+
+    /** A scene benchmark's step: the scene now; true when every chosen scene has been measured long enough. */
+    private boolean sceneStep() {
+        java.io.File gd = act.gameDir();
+        String now = gd != null ? MenuScenes.current(gd) : "";
+        if (!now.equals(lastScene)) {
+            lastScene = now;
+            sceneAge = 0;
+        }
+        sceneAge++;
+        boolean counted = sceneAge > SCENE_SKIP && !now.isEmpty();
+        tags.add(counted ? now : null);
+        if (counted) sceneCount.merge(now, 1, Integer::sum);
+        int need = Math.max(1, sceneSeconds - SCENE_SKIP - 1);
+        for (String sc : scenes)
+            if (sceneCount.getOrDefault(sc, 0) < need) return false;
+        return true;
     }
 
     void start(android.view.ViewGroup layout) {
@@ -92,13 +122,16 @@ final class Benchmark {
                     samples.add(new float[] {frames, ticks, dev.wattsNow(), dev.cpuNow(),
                             DeviceStats.firstNumber(DeviceStats.GPU_BUSY), cur > 0 ? DeviceStats.toMhz(cur) : -1,
                             dev.maxCoreMhz()});
-                    if (++clock >= seconds) {
+                    boolean scenesDone = scenes != null && sceneStep();
+                    if (++clock >= seconds || scenesDone) {
                         finish();
                         return;
                     }
                 }
                 label.setText(phase == 0 ? Tr.t("Замер: ждём загрузку карты…")
                         : phase == 1 ? Tr.t("Замер: прогрев ") + (WARMUP - clock) + Tr.t(" с")
+                        : scenes != null ? Tr.t("Замер: ") + MenuScenes.label(lastScene) + ", " + sceneCount.size() + " / "
+                                + scenes.size() + " сцен"
                         : Tr.t("Замер: ") + clock + " / " + seconds + Tr.t(" с"));
             }
             handler.postDelayed(this, 1000);
@@ -146,10 +179,36 @@ final class Benchmark {
         r.append(String.format(L, Tr.t("Шаг   ЦП потока симуляции %.2f мс, ЦП всей игры %.2f мс на шаг (%d шагов)\n\n"), tickMs, gameMs, dTicks));
         r.append(String.format(L, "#lab fps=%.2f ups=%.2f w=%.3f cpu=%.1f gpu=%.1f cpumhz=%.0f tickms=%.3f gamems=%.3f\n\n",
                 avg(0), avg(1), avg(2), avg(3), avg(4), avg(6), tickMs, gameMs));
+        if (scenes != null) {  // per scene: its counted seconds only
+            r.append("Сцены меню (по ").append(sceneSeconds).append(" с, первые ").append(SCENE_SKIP)
+                    .append(" с каждой — загрузка, не считаются):\n");
+            r.append("сцена,сек,fps_ср,fps_мин,ups_ср,ватты,цп_%,гп_%\n");
+            for (String sc : scenes) {
+                float f = 0, fmin = Float.MAX_VALUE, u = 0, w = 0, c = 0, g = 0;
+                int k = 0;
+                for (int i = 0; i < n; i++) {
+                    if (!sc.equals(tags.get(i))) continue;
+                    float[] v = samples.get(i);
+                    f += v[0];
+                    fmin = Math.min(fmin, v[0]);
+                    u += v[1];
+                    w += v[2];
+                    c += v[3];
+                    g += v[4];
+                    k++;
+                }
+                if (k == 0) r.append(sc).append(",0,не встретилась\n");
+                else r.append(String.format(L, "%s,%d,%.1f,%.0f,%.1f,%.2f,%.0f,%.0f\n", sc, k, f / k, fmin, u / k, w / k,
+                        c / k, g / k));
+            }
+            r.append('\n');
+        }
         r.append(Tr.t("сек,fps,ups,ватты,цп_%,гп_%,гп_мгц,цп_макс_мгц\n"));
         for (int i = 0; i < n; i++) {
             float[] v = samples.get(i);
-            r.append(String.format(L, "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.0f,%.0f\n", i + 1, v[0], v[1], v[2], v[3], v[4], v[5], v[6]));
+            r.append(String.format(L, "%d,%.0f,%.0f,%.2f,%.0f,%.0f,%.0f,%.0f", i + 1, v[0], v[1], v[2], v[3], v[4], v[5], v[6]));
+            if (scenes != null && tags.get(i) != null) r.append(',').append(tags.get(i));
+            r.append('\n');
         }
         try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) {
             f.write(r.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));

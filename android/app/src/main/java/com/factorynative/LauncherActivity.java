@@ -414,13 +414,22 @@ public class LauncherActivity extends Activity {
         final int seconds;
         final String info;     // the result file's heading
         final int renderer;    // RENDER_* of this start (a lab run's step), or -1: the gear menu's choice
+        final java.util.ArrayList<String> scenes;  // the menu scenes' benchmark (MenuScenes): no save then
+        final int sceneSeconds;
 
         Measure(File save, int seconds, File out, String info, int renderer) {
+            this(save, seconds, out, info, renderer, null, 0);
+        }
+
+        Measure(File save, int seconds, File out, String info, int renderer, java.util.ArrayList<String> scenes,
+                int sceneSeconds) {
             this.save = save;
             this.seconds = seconds;
             this.out = out;
             this.info = info;
             this.renderer = renderer;
+            this.scenes = scenes;
+            this.sceneSeconds = sceneSeconds;
         }
     }
 
@@ -526,7 +535,11 @@ public class LauncherActivity extends Activity {
         argList.add("-c");
         argList.add(config.getAbsolutePath());
         if (prefs.getBoolean("disableAudio", false)) argList.add("--disable-audio");  // "Производительность": no sound at all
-        if (m != null) {
+        if (m != null && m.scenes != null) {  // the menu scenes' benchmark: its own mod folder (MenuScenes)
+            argList.add("--mod-directory");
+            argList.add(MenuScenes.modsRoot().getAbsolutePath());
+        }
+        if (m != null && m.save != null) {
             argList.add("--load-game");
             argList.add(m.save.getAbsolutePath());
         }
@@ -537,7 +550,9 @@ public class LauncherActivity extends Activity {
         if (m != null)
             game.putExtra(GameActivity.EXTRA_BENCH_SECONDS, m.seconds)
                     .putExtra(GameActivity.EXTRA_BENCH_OUT, m.out.getAbsolutePath())
-                    .putExtra(GameActivity.EXTRA_BENCH_INFO, m.info);
+                    .putExtra(GameActivity.EXTRA_BENCH_INFO, m.info)
+                    .putExtra(GameActivity.EXTRA_BENCH_SCENES, m.scenes)
+                    .putExtra(GameActivity.EXTRA_BENCH_SCENE_SECONDS, m.sceneSeconds);
         startActivity(game);
     }
 
