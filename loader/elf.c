@@ -278,6 +278,7 @@ int fn_load(fn_image *img, const char *path) {
   fn_quickbar_init(img);
   fn_vehicle_init(img);  // the driving keys' vehicle (vehicle.c)
   fn_vibrate_init(img);
+  fn_sound_init(img);  // short sounds kept compressed, an experiment (sound.c)
   fn_inputmethod_init(img);
   fn_textnum_init(img);  // number fields (textnum.c)
   fn_keywait_init(img);  // a key being assigned (keywait.c)

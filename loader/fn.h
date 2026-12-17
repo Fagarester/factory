@@ -82,6 +82,7 @@ void fn_sidemenu_init(fn_image *img);
 void fn_sidemenu_poll(void);
 void fn_vehicle_state(float out[3]);
 void fn_vibrate_init(fn_image *img);
+void fn_sound_init(fn_image *img);
 void fn_inputmethod_init(fn_image *img);
 void fn_alloc_init(void);
 void *fn_alloc_lookup(const char *name);

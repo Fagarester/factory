@@ -444,6 +444,7 @@ public class LauncherActivity extends Activity {
         // 4 sound pieces of 20 ms buffered instead of 2 (patches/sdl3-android-audio-pieces.patch): no stutter on a slow
         // CPU. (The freezes of 0.419-0.426 were the x5 sounds with the halved rate, not this.)
         if (prefs.getBoolean("smoothAudio", true)) env.add("FN_AUDIO_PIECES=4");
+        if (prefs.getBoolean("soundCompressed", false)) env.add("FN_SOUND_COMPRESSED=1");  // "Тесты": loader/sound.c
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
         int astc = astcMode(r);  // the sprite atlases as ASTC 8x8 (libfnsdl tex/astc.c), all of them
         if (astc > 0) env.add("FN_ASTC=8x8");
