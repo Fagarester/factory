@@ -149,19 +149,6 @@ final class TestScreen {
         root.addView(row);
         logInfo = text(root, "", 13, false);
         showLogInfo();
-        // the game's own --disable-audio (as the proot tests run it): no audio device, no sounds loaded — to compare the
-        // memory with and without the sounds
-        CheckBox mute = new CheckBox(act);
-        mute.setText("Отключить звук игры полностью (--disable-audio): звуки не загружаются в память");
-        mute.setChecked(prefs().getBoolean("disableAudio", false));
-        mute.setOnCheckedChangeListener((b, on) -> prefs().edit().putBoolean("disableAudio", on).apply());
-        root.addView(mute);
-        // an experiment (loader/sound.c): the short sounds stay Ogg in memory, decoded while they play
-        CheckBox packed = new CheckBox(act);
-        packed.setText("Звуки сжатыми в памяти (опыт): меньше RAM, больше нагрузка на поток звука");
-        packed.setChecked(prefs().getBoolean("soundCompressed", false));
-        packed.setOnCheckedChangeListener((b, on) -> prefs().edit().putBoolean("soundCompressed", on).apply());
-        root.addView(packed);
     }
 
     /** Every box of a group (-1: all) on or off. "Весь Vulkan" leaves the heavy trace and the validation layer off. */

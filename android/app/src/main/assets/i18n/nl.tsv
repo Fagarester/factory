@@ -1081,3 +1081,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Соотношение сторон: 	Beeldverhouding: 
 Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Geluid zonder haperen (grotere geluidsbuffer, ≈50 ms vertraging)
 Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Tegen kraken en haperen van het geluid op tragere apparaten. Geldt na een herstart van het spel.
+Без звука игры (меньше памяти и ватт)	Zonder spelgeluid (minder geheugen en watt)
+Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Het spel start helemaal zonder geluid: geluiden worden niet in het geheugen geladen (ongeveer 0,6 GB en 0,4 W op een grote basis). Geldt na een herstart van het spel.

@@ -2476,6 +2476,14 @@ public class GameActivity extends SDLActivity {
         smooth.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("smoothAudio", on).commit());
         perf.addView(smooth, ml);
         perf.addView(menuNote(Tr.t("Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.")));
+        // the game's own --disable-audio: no audio device, no sounds loaded (mega base, 8 Elite: 3.9 -> 3.3 GB, 7.1 -> 6.7 W)
+        android.widget.CheckBox mute = new android.widget.CheckBox(this);
+        mute.setText(Tr.t("Без звука игры (меньше памяти и ватт)"));
+        mute.setTextSize(15);
+        mute.setChecked(launcherPrefs().getBoolean("disableAudio", false));
+        mute.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("disableAudio", on).commit());
+        perf.addView(mute, ml);
+        perf.addView(menuNote(Tr.t("Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.")));
         for (View section : new View[] {files.textureCompressionSection(), files.soundCompressionSection(), files.gameLocationSection()}) {
             LinearLayout box = kindBox();  // each in a framed box
             box.setBackground(PadLook.choiceBox(this, false));

@@ -1081,3 +1081,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Соотношение сторон: 	Poměr stran: 
 Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Zvuk bez zadrhávání (větší zvuková vyrovnávací paměť, zpoždění ≈50 ms)
 Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Proti praskání a zadrhávání zvuku na slabších zařízeních. Platí po restartu hry.
+Без звука игры (меньше памяти и ватт)	Bez zvuku hry (méně paměti a wattů)
+Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Hra se spustí úplně bez zvuku: zvuky se nenačítají do paměti (na velké základně asi 0,6 GB a 0,4 W). Platí po restartu hry.

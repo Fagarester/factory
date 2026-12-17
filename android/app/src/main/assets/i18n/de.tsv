@@ -1081,3 +1081,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Соотношение сторон: 	Seitenverhältnis: 
 Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Ton ohne Stocken (größerer Tonpuffer, ≈50 ms Verzögerung)
 Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Gegen Knacken und Stocken des Tons auf schwächeren Geräten. Gilt nach einem Neustart des Spiels.
+Без звука игры (меньше памяти и ватт)	Ohne Spielsound (weniger Speicher und Watt)
+Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Das Spiel startet ganz ohne Ton: Sounds werden nicht in den Speicher geladen (auf einer großen Basis etwa 0,6 GB und 0,4 W). Gilt nach einem Neustart des Spiels.

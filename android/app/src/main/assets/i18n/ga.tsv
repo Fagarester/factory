@@ -1081,3 +1081,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Соотношение сторон: 	Cóimheas treoíochta: 
 Звук без заиканий (больше звуковой буфер, задержка ≈50 мс)	Fuaim gan stad (maolán fuaime níos mó, moill ≈50 ms)
 Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	In aghaidh cnagaí agus stadanna fuaime ar ghléasanna níos moille. I bhfeidhm tar éis an cluiche a atosú.
+Без звука игры (меньше памяти и ватт)	Gan fuaim an chluiche (níos lú cuimhne agus vatanna)
+Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Tosaíonn an cluiche gan fuaim ar bith: ní lódáiltear na fuaimeanna isteach sa chuimhne (thart ar 0.6 GB agus 0.4 W ar bhonn mór). Bíonn feidhm leis tar éis an cluiche a atosú.
