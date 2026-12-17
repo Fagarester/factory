@@ -1062,7 +1062,6 @@ UPnP: роутер отказал в пробросе. 	UPnP: dhiúltaigh an ró
 Сжатие звука игры	Comhbhrú fuaime an chluiche
 Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	Comhbhrúdh %d as %d OGG, %d MB → %d MB. Úsáidfidh an cluiche iad tar éis atosú.\nTuairisc: Download/FactorioNative/sound-compression-report.txt
 Сжимаю звук: 	Fuaim á comhbhrú: 
-Сильное ×5\nзвук заметно глуше	Láidir ×5\nfuaim i bhfad níos maoile
 Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	An bhfuil tú cinnte an fhuaim a chomhbhrú go deo? Níl ar ais ach an aip a dhíshuiteáil agus an cluiche a shuiteáil as an nua (íoslódáil ó factorio.com nó cartlann a dhíphacáil).\n\nTógfaidh sé seo cúpla nóiméad. Úsáidfidh an cluiche an fhuaim nua tar éis atosú.
 Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Laghdaíonn sé comhaid fuaime an chluiche ar an diosca: níos lú spáis, fuaim níos simplí. Go deo: ní féidir é a chealú.
 ASTC — меньше всего видеопамяти, первая загрузка дольше	ASTC — an chuimhne físe is lú, an chéad lódáil níos faide

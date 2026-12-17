@@ -1,9 +1,10 @@
 /*
  * Game sound shrinker ("Сжатие звука игры", SoundCompressor.java): an Ogg Vorbis file decoded and encoded again
  * with fewer bits (libvorbis 1.3.7 / libogg 1.3.5, BSD-3, tools/build-sndcompress.sh). Light ×2: same rate,
- * VBR quality SND_Q_LIGHT. Strong ×5: 44.1/48 kHz halved (half-band low-pass, then every second sample), quality
- * SND_Q_STRONG. Channels stay as they are (the game pans and mixes them itself). The file is written only when it
- * gets at least SND_MIN_GAIN times smaller.
+ * VBR quality SND_Q_LIGHT. Strong ×5 (×4.5 on the game's files): the same
+ * rate, quality SND_Q_STRONG — the halved rate (0.397-0.426) hung the game's Vorbis decoder in its audio thread.
+ * Channels stay as they are (the game pans and mixes them itself). The file is written only when it gets at least
+ * SND_MIN_GAIN times smaller.
  */
 #include "sndcompress.h"
 
@@ -17,10 +18,9 @@
 #include <vorbis/vorbisfile.h>
 
 #define SND_Q_LIGHT 0.1f    /* ~70-80 kbit/s stereo 44.1 kHz (the game's files: mostly ~160) */
-#define SND_Q_STRONG -0.1f  /* at the halved rate */
+#define SND_Q_STRONG -0.1f  /* the lowest libvorbis quality, ~45 kbit/s stereo */
 #define SND_MIN_GAIN 1.3
 #define SND_MIN_FILE 8192
-#define TAPS 63              /* the half-band filter of the strong level */
 
 /* the whole file as float, channels interleaved; NULL on error */
 static float *decode_all(const char *path, int *pch, long *prate, size_t *pframes) {
@@ -59,44 +59,6 @@ static float *decode_all(const char *path, int *pch, long *prate, size_t *pframe
     *prate = rate;
     *pframes = n;
     return pcm;
-}
-
-/* every second frame after a windowed-sinc low-pass at a quarter of the rate (n frames -> (n + 1) / 2) */
-static float *halve(const float *in, size_t n, int ch, size_t *out_n) {
-    static float h[TAPS];
-    static int made;
-    if (!made) {
-        const int m = TAPS / 2;
-        double sum = 0;
-        for (int i = 0; i < TAPS; i++) {
-            int k = i - m;
-            double sinc = k == 0 ? 0.5 : sin(M_PI * 0.5 * k) / (M_PI * k);
-            double win = 0.42 - 0.5 * cos(2 * M_PI * i / (TAPS - 1)) + 0.08 * cos(4 * M_PI * i / (TAPS - 1));
-            h[i] = (float)(sinc * win);
-            sum += h[i];
-        }
-        for (int i = 0; i < TAPS; i++) h[i] = (float)(h[i] / sum);
-        made = 1;
-    }
-    size_t on = (n + 1) / 2;
-    float *out = malloc(on * ch * sizeof(float));
-    if (!out) return NULL;
-    const long m = TAPS / 2;
-    for (size_t o = 0; o < on; o++) {
-        long center = (long)(o * 2);
-        for (int c = 0; c < ch; c++) {
-            float acc = 0;
-            for (int i = 0; i < TAPS; i++) {
-                long s = center + i - m;
-                if (s < 0) s = 0;  /* the edges: the first / last sample repeated */
-                if (s >= (long)n) s = (long)n - 1;
-                acc += h[i] * in[(size_t)s * ch + c];
-            }
-            out[o * ch + c] = acc;
-        }
-    }
-    *out_n = on;
-    return out;
 }
 
 static int write_pages(FILE *f, ogg_stream_state *os, int flush) {
@@ -183,18 +145,7 @@ int snd_ogg_shrink(const char *src, const char *dst, int strong) {
     float *pcm = decode_all(src, &ch, &rate, &n);
     if (!pcm) return SND_SKIP_FORMAT;
     float q = SND_Q_LIGHT;
-    if (strong) {
-        q = SND_Q_STRONG;
-        if (rate >= 32000) {
-            size_t hn;
-            float *h = halve(pcm, n, ch, &hn);
-            free(pcm);
-            if (!h) return -1;
-            pcm = h;
-            n = hn;
-            rate /= 2;
-        }
-    }
+    if (strong) q = SND_Q_STRONG;  /* the rate stays: halved (0.397-0.426), the game's Vorbis decoder hung */
     int rc = encode(dst, pcm, n, ch, rate, q);
     free(pcm);
     if (rc) return -1;

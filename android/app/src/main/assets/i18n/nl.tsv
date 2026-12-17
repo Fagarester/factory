@@ -1062,7 +1062,6 @@ UPnP: роутер отказал в пробросе. 	UPnP: de router weigerde
 Сжатие звука игры	Spelgeluid comprimeren
 Сжато %d из %d OGG, %d МБ → %d МБ. Игра возьмёт их после перезапуска.\nОтчёт: Download/FactorioNative/sound-compression-report.txt	%d van %d OGG gecomprimeerd, %d MB → %d MB. Het spel gebruikt ze na een herstart.\nRapport: Download/FactorioNative/sound-compression-report.txt
 Сжимаю звук: 	Geluid comprimeren: 
-Сильное ×5\nзвук заметно глуше	Sterk ×5\ngeluid merkbaar doffer
 Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Het geluid echt voorgoed comprimeren? Terug kan alleen door de app te verwijderen en het spel opnieuw te installeren (downloaden van factorio.com of een archief uitpakken).\n\nDit duurt enkele minuten. Het spel gebruikt het nieuwe geluid na een herstart.
 Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Verkleint de geluidsbestanden van het spel op de schijf: minder ruimte, eenvoudiger geluid. Voorgoed: niet ongedaan te maken.
 ASTC — меньше всего видеопамяти, первая загрузка дольше	ASTC — minste videogeheugen, eerste keer laden duurt langer

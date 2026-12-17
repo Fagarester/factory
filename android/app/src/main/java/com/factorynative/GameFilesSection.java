@@ -83,7 +83,7 @@ final class GameFilesSection {
         k.title = Tr.t("Сжатие звука игры");
         k.note = Tr.t("Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.");
         k.light = Tr.t("Лёгкое ×2\nразница почти не слышна");
-        k.strong = Tr.t("Сильное ×5\nзвук заметно глуше");
+        k.strong = Tr.t("Сильное ×5\nкачество заметно хуже");  // the same rate now: not duller, coarser
         k.nowStrong = Tr.t("Сейчас: звук сжат ×5 (сильное)");
         k.nowLight = Tr.t("Сейчас: звук сжат ×2 (лёгкое)");
         k.nowOriginal = Tr.t("Сейчас: оригинальный звук");
