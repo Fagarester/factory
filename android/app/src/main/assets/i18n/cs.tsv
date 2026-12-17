@@ -11,12 +11,10 @@ cpu%d %5s/%-5s МГц %4s	cpu%d %5s/%-5s MHz %4s
 %s\nчастота %s/%s МГц\nзагрузка %s	%s\ntakt %s/%s MHz\nzátěž %s
 зарядка	načítání
 Замер: ждём загрузку карты…	Měření: čekám na načtení mapy…
-Замер: прогрев 	Měření: zahřívání 
  с	 s
 Замер: 	Měření: 
 Factorio Native — замер\n	Factorio Native — měření\n
 Устройство: %s %s, Android %s	Zařízení: %s %s, Android %s
-\nЗамер: %d с после %d с прогрева\n\n	\nMěření: %d s po %d s zahřívání\n\n
 FPS   среднее %.1f, медиана %.0f, минимум %.0f, максимум %.0f\n	FPS   průměr %.1f, medián %.0f, min %.0f, max %.0f\n
 UPS   среднее %.1f, минимум %.0f\n	UPS   průměr %.1f, min %.0f\n
 Ватты среднее %.1f W (весь телефон, по батарее; на зарядке не считается)\n	Watty průměr %.1f W (celý telefon, z baterie; při nabíjení se nepočítá)\n
@@ -148,7 +146,6 @@ Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — ost
 Запасной кэш ETC2 (нет BC, только если игра не сжимает в ETC2 сама) — ~3 ГБ в Download/FactorioNative/etc2-cache	Záložní mezipaměť ETC2 (bez BC, jen pokud hra sama nekomprimuje do ETC2) — ~3 GB v Download/FactorioNative/etc2-cache
 Очистить кэши	Vymazat mezipaměti
 Размер: атласы игры %d МБ, ETC2 %d МБ	Velikost: atlasy hry %d MB, ETC2 %d MB
-\nЗамер производительности: игра загрузит сохранение, 10 с прогреет, 60 с запишет	\nMěření výkonu: hra načte uloženou hru, zahřeje se 10 s, zaznamená 60 s
  FPS, UPS, ватты, ЦП и ГП, сама закроется. Итог — файл bench-*.txt в Download/FactorioNative.	 FPS, UPS, watty, CPU a GPU a skončí. Výsledek: soubor bench-*.txt v Download/FactorioNative.
  Не трогайте экран во время замера.	 Během měření se nedotýkej obrazovky.
 Запустить замер	Spustit měření
@@ -1083,3 +1080,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Proti praskání a zadrhávání zvuku na slabších zařízeních. Platí po restartu hry.
 Без звука игры (меньше памяти и ватт)	Bez zvuku hry (méně paměti a wattů)
 Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Hra se spustí úplně bez zvuku: zvuky se nenačítají do paměti (na velké základně asi 0,6 GB a 0,4 W). Platí po restartu hry.
+\nЗамер производительности: игра загрузит сохранение и 60 с запишет	\nMěření výkonu: hra načte uloženou pozici a 60 s zaznamenává
+\nЗамер: %d с\n\n	\nMěření: %d s\n\n

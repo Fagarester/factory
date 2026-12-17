@@ -11,12 +11,10 @@ cpu%d %5s/%-5s МГц %4s	cpu%d %5s/%-5s MHz %4s
 %s\nчастота %s/%s МГц\nзагрузка %s	%s\nclog %s/%s MHz\nualach %s
 зарядка	ag lódáil
 Замер: ждём загрузку карты…	Tomhas: ag fanacht leis an léarscáil a lódáil…
-Замер: прогрев 	Tomhas: téamh 
  с	 s
 Замер: 	Tomhas: 
 Factorio Native — замер\n	Factorio Native — tomhas\n
 Устройство: %s %s, Android %s	Gléas: %s %s, Android %s
-\nЗамер: %d с после %d с прогрева\n\n	\nTomhas: %d s tar éis %d s téimh\n\n
 FPS   среднее %.1f, медиана %.0f, минимум %.0f, максимум %.0f\n	FPS   meán %.1f, airmheán %.0f, íos %.0f, uas %.0f\n
 UPS   среднее %.1f, минимум %.0f\n	UPS   meán %.1f, íos %.0f\n
 Ватты среднее %.1f W (весь телефон, по батарее; на зарядке не считается)\n	Vatanna meán %.1f W (an fón ar fad, ar cheallra; ní áirítear le linn luchtaithe)\n
@@ -148,7 +146,6 @@ Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — ní
 Запасной кэш ETC2 (нет BC, только если игра не сжимает в ETC2 сама) — ~3 ГБ в Download/FactorioNative/etc2-cache	Taisce ETC2 cúltaca (gan BC, ach amháin mura gcomhbhrúnn an cluiche go ETC2 é féin) — ~3 GB i Download/FactorioNative/etc2-cache
 Очистить кэши	Glan na taiscí
 Размер: атласы игры %d МБ, ETC2 %d МБ	Méid: atlais an chluiche %d MB, ETC2 %d MB
-\nЗамер производительности: игра загрузит сохранение, 10 с прогреет, 60 с запишет	\nTomhas feidhmíochta: lódálann an cluiche sábháil, téann sé 10 s, taifeadann sé 60 s
  FPS, UPS, ватты, ЦП и ГП, сама закроется. Итог — файл bench-*.txt в Download/FactorioNative.	 FPS, UPS, vatanna, LAP agus GPU, agus dúnann sé. Toradh: comhad bench-*.txt i Download/FactorioNative.
  Не трогайте экран во время замера.	 Ná tadhaill an scáileán le linn an tomhais.
 Запустить замер	Tosaigh an tomhas
@@ -1083,3 +1080,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	In aghaidh cnagaí agus stadanna fuaime ar ghléasanna níos moille. I bhfeidhm tar éis an cluiche a atosú.
 Без звука игры (меньше памяти и ватт)	Gan fuaim an chluiche (níos lú cuimhne agus vatanna)
 Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Tosaíonn an cluiche gan fuaim ar bith: ní lódáiltear na fuaimeanna isteach sa chuimhne (thart ar 0.6 GB agus 0.4 W ar bhonn mór). Bíonn feidhm leis tar éis an cluiche a atosú.
+\nЗамер производительности: игра загрузит сохранение и 60 с запишет	\nTomhas feidhmíochta: lódálann an cluiche sábháil agus taifeadann sé ar feadh 60 s
+\nЗамер: %d с\n\n	\nTomhas: %d s\n\n

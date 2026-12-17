@@ -11,12 +11,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The benchmark of the test screen: wait for the map (game ticks), 10 s warm-up, then N seconds of one-second samples
+ * The benchmark of the test screen: wait for the map (game ticks), then N seconds of one-second samples
  * (FPS, UPS, watts, CPU, GPU, clocks); writes the report (a "#lab" line for the lab run's summary) and ends the game
  * process.
  */
 final class Benchmark {
-    private static final int WARMUP = 10;
     private final GameActivity act;
     private final DeviceStats dev;
     private final int seconds;
@@ -81,7 +80,7 @@ final class Benchmark {
         overlay.addView(label, p);
         layout.addView(overlay, new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT,
                 RelativeLayout.LayoutParams.MATCH_PARENT));
-        AppLog.i("benchmark: " + seconds + " s after " + WARMUP + " s of warm-up -> " + out);
+        AppLog.i("benchmark: " + seconds + " s -> " + out);
         handler.postDelayed(tick, 1000);
     }
 
@@ -113,7 +112,7 @@ final class Benchmark {
                     phase = 1;
                     clock = 0;
                 }
-                if (phase == 1 && ++clock >= WARMUP) {
+                if (phase == 1) {  // no warm-up (the user, 2026-12-17): measuring from the first ticks
                     phase = 2;
                     clock = 0;
                     tickCpuRead(tickCpu0);  // CPU time per tick from here
@@ -129,7 +128,6 @@ final class Benchmark {
                     }
                 }
                 label.setText(phase == 0 ? Tr.t("Замер: ждём загрузку карты…")
-                        : phase == 1 ? Tr.t("Замер: прогрев ") + (WARMUP - clock) + Tr.t(" с")
                         : scenes != null ? Tr.t("Замер: ") + MenuScenes.label(lastScene) + ", " + sceneCount.size() + " / "
                                 + scenes.size() + " сцен"
                         : Tr.t("Замер: ") + clock + " / " + seconds + Tr.t(" с"));
@@ -164,7 +162,7 @@ final class Benchmark {
                 android.os.Build.VERSION.RELEASE));
         if (android.os.Build.VERSION.SDK_INT >= 31)
             r.append(String.format(L, ", SoC %s %s", android.os.Build.SOC_MANUFACTURER, android.os.Build.SOC_MODEL));
-        r.append(String.format(L, Tr.t("\nЗамер: %d с после %d с прогрева\n\n"), n, WARMUP));
+        r.append(String.format(L, Tr.t("\nЗамер: %d с\n\n"), n));
         r.append(String.format(L, Tr.t("FPS   среднее %.1f, медиана %.0f, минимум %.0f, максимум %.0f\n"),
                 avg(0), sorted[n / 2], sorted[0], sorted[n - 1]));
         r.append(String.format(L, Tr.t("UPS   среднее %.1f, минимум %.0f\n"), avg(1), minUps));

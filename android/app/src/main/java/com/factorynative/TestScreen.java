@@ -189,7 +189,7 @@ final class TestScreen {
     // ---------------------------------------------------------------- benchmark
     private void addBench(LinearLayout root) {
         text(root, "\nЗамер производительности", 18, true);
-        text(root, Tr.t("\nЗамер производительности: игра загрузит сохранение, 10 с прогреет, 60 с запишет")
+        text(root, Tr.t("\nЗамер производительности: игра загрузит сохранение и 60 с запишет")
                 + Tr.t(" FPS, UPS, ватты, ЦП и ГП, сама закроется. Итог — файл bench-*.txt в Download/FactorioNative.")
                 + Tr.t(" Не трогайте экран во время замера."), 13, false);
         saves = new Spinner(act);
@@ -511,7 +511,7 @@ final class TestScreen {
                 else sum[c][k] = -1;
         Locale L = Locale.ROOT;
         StringBuilder r = new StringBuilder();
-        r.append(String.format(L, "FNative — лабораторный прогон %s%s\nСохранение: %s, кругов %d, замер 60 с после 10 с прогрева, пауза %d с\n",
+        r.append(String.format(L, "FNative — лабораторный прогон %s%s\nСохранение: %s, кругов %d, замер 60 с, пауза %d с\n",
                 prefs().getString("labRunStamp", ""), partial ? " (прерван, неполный)" : "", prefs().getString("labRunSave", ""), rounds, LAB_COOL_S));
         r.append(String.format(L, "Устройство: %s %s, Android %s\n\n", android.os.Build.MANUFACTURER, android.os.Build.MODEL,
                 android.os.Build.VERSION.RELEASE));

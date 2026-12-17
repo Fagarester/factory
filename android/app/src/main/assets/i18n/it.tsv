@@ -11,12 +11,10 @@ cpu%d %5s/%-5s МГц %4s	cpu%d %5s/%-5s MHz %4s
 %s\nчастота %s/%s МГц\nзагрузка %s	%s\nfrequenza %s/%s MHz\ncarico %s
 зарядка	caricamento
 Замер: ждём загрузку карты…	Misura: attendo il caricamento della mappa…
-Замер: прогрев 	Misura: riscaldamento 
  с	 s
 Замер: 	Misura: 
 Factorio Native — замер\n	Factorio Native — misura\n
 Устройство: %s %s, Android %s	Dispositivo: %s %s, Android %s
-\nЗамер: %d с после %d с прогрева\n\n	\nMisura: %d s dopo %d s di riscaldamento\n\n
 FPS   среднее %.1f, медиана %.0f, минимум %.0f, максимум %.0f\n	FPS   media %.1f, mediana %.0f, min %.0f, max %.0f\n
 UPS   среднее %.1f, минимум %.0f\n	UPS   media %.1f, min %.0f\n
 Ватты среднее %.1f W (весь телефон, по батарее; на зарядке не считается)\n	Watt media %.1f W (tutto il telefono, a batteria; non conteggiato in carica)\n
@@ -148,7 +146,6 @@ Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — pi�
 Запасной кэш ETC2 (нет BC, только если игра не сжимает в ETC2 сама) — ~3 ГБ в Download/FactorioNative/etc2-cache	Cache ETC2 di riserva (senza BC, solo se il gioco non comprime in ETC2 da sé) — ~3 GB in Download/FactorioNative/etc2-cache
 Очистить кэши	Svuota le cache
 Размер: атласы игры %d МБ, ETC2 %d МБ	Dimensione: atlanti del gioco %d MB, ETC2 %d MB
-\nЗамер производительности: игра загрузит сохранение, 10 с прогреет, 60 с запишет	\nMisura delle prestazioni: il gioco carica un salvataggio, si riscalda 10 s, registra 60 s
  FPS, UPS, ватты, ЦП и ГП, сама закроется. Итог — файл bench-*.txt в Download/FactorioNative.	 FPS, UPS, watt, CPU e GPU, poi si chiude. Risultato: un file bench-*.txt in Download/FactorioNative.
  Не трогайте экран во время замера.	 Non toccare lo schermo durante la misura.
 Запустить замер	Avvia la misura
@@ -1083,3 +1080,5 @@ ASTC — меньше всего видеопамяти, первая загру
 Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.	Contro crepitii e scatti dell’audio sui dispositivi più lenti. Vale dopo il riavvio del gioco.
 Без звука игры (меньше памяти и ватт)	Senza audio del gioco (meno memoria e watt)
 Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Il gioco si avvia senza alcun suono: i suoni non vengono caricati in memoria (circa 0,6 GB e 0,4 W su una base grande). Si applica dopo il riavvio del gioco.
+\nЗамер производительности: игра загрузит сохранение и 60 с запишет	\nMisura delle prestazioni: il gioco carica un salvataggio e registra per 60 s
+\nЗамер: %d с\n\n	\nMisura: %d s\n\n
