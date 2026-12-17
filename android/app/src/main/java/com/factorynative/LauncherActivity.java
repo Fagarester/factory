@@ -448,6 +448,7 @@ public class LauncherActivity extends Activity {
         int astc = astcMode(r);  // the sprite atlases as ASTC 8x8 (libfnsdl tex/astc.c), all of them
         if (astc > 0) env.add("FN_ASTC=8x8");
         if (astc > 0) env.add("FN_ATLAS_CACHE=" + atlasCacheFile().getAbsolutePath());  // Vulkan without ASTC drops it
+        AstcDiag.launch(env, atlasCacheFile());  // the diagnostic build: its round (AstcDiag)
         if (r == RENDER_VULKAN) {  // a custom Vulkan driver (Adreno), if chosen
             env.addAll(VkDrivers.env(this, prefs, getIntent().getStringExtra(EXTRA_VK_DRIVER)));
         }
@@ -511,7 +512,7 @@ public class LauncherActivity extends Activity {
         }
         try {
             GameConfig.writePaths(config, new File(gameDir(), "data").getAbsolutePath(), write.getAbsolutePath(),
-                    prefs.getBoolean("atlasCache", true) && !directFailed, locale);
+                    (prefs.getBoolean("atlasCache", true) || AstcDiag.forcing()) && !directFailed, locale);
             prefs.edit().putString("gameLocaleOurs", ours).apply();
         } catch (IOException e) {
             if (tests != null) tests.status(Tr.t("\nНе удалось записать config.ini: ") + e);
@@ -629,6 +630,7 @@ public class LauncherActivity extends Activity {
     /** ASTC atlases for a start with renderer r: 0 off, 1 all sprites, 2 transparent sprites only (OpenGL ES only). */
     int astcMode(int r) {
         gpuHasBc();  // the GPU probe first: TexFormat needs its answer
+        if (AstcDiag.forcing()) return 1;  // the diagnostic build's round
         return TexFormat.chosen(this, prefs) == TexFormat.ASTC ? 1 : 0;  // both renderers (nvk since 0.406)
     }
 

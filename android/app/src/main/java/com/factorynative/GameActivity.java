@@ -52,6 +52,7 @@ public class GameActivity extends SDLActivity {
         Haptics.init(this);
         hideSystemBarsNow();  // at once: the game sets full screen only later, the status bar strip showed meanwhile
         applyRotation();  // the auto-rotate setting ("Графика") from the start, before SDL asks
+        if (gameDir() != null) AstcDiag.watch(this, new File(gameDir(), "atlas-cache.dat"));  // the diagnostic build
         outputScale = getIntent().getFloatExtra(EXTRA_OUTPUT_SCALE, 1f);
         if (mSurface != null) {
             // Smaller surface buffer; the display compositor scales it to the screen (changed live: "Графика").

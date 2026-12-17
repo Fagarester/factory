@@ -278,7 +278,7 @@ static int tex_read_raw(nvk_tex *t, uint8_t *out, size_t size, int raw) {
     uint8_t *blocks = malloc(n);
     if (blocks) {
       vk_download(t->img, 0, 0, 0, 0, t->img->w, t->img->h, blocks, n);
-      tex_astc_vk_cache((int)t->img->w, (int)t->img->h, blocks, out, size);
+      tex_astc_vk_cache(t->name, (int)t->img->w, (int)t->img->h, blocks, out, size);
       free(blocks);
     }
     return 1;

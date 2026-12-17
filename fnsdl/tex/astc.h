@@ -37,4 +37,6 @@ void tex_astc_finish(void);
 void tex_astc_vk_forget(unsigned name);
 size_t tex_astc_vk_level_blocks(int w, int h);
 // the game's atlas cache: a level's ASTC blocks as the header + blocks in place of its BC bytes (size); 0 = too small
-int tex_astc_vk_cache(int w, int h, const uint8_t *blocks, uint8_t *out, size_t size);
+int tex_astc_vk_cache(unsigned name, int w, int h, uint8_t *blocks, uint8_t *out, size_t size);
+// FN_ASTC_DIAG: a line into astc-diag.txt (the launcher's diagnostic run)
+void tex_astc_diag_note(const char *fmt, ...);

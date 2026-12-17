@@ -17,10 +17,13 @@
 
 #include <GLES3/gl32.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <math.h>
 #include <pthread.h>
+#include <stdarg.h>
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -89,6 +92,7 @@ static int patch_packer(int step) {
 }
 
 static uintptr_t create_a, create_e;  // Atlas::createBitmap
+static void diag_init(void);
 
 void tex_astc_init(void) {
   static int done;
@@ -109,6 +113,7 @@ void tex_astc_init(void) {
   if (want && !mode) FNLOG(FNLOG_TEX, "astc: off (the game is not as known)");
   if (mode) FNLOG(FNLOG_TEX, "astc: atlases in ASTC 8x8 (%s)", mode == 1 ? "BC1 and BC3" : "BC3 only");
   if (mode) src_on = tex_direct_astc_source();  // encoded from the game's source pixels where they are kept
+  if (mode) diag_init();
 }
 
 // ---------------------------------------------------------------- 2. the atlases
@@ -529,6 +534,157 @@ static void edge_free(owned *o) {
     for (int c = 0; c < 2; c++) free(o->edge[l][c]), o->edge[l][c] = NULL;
 }
 
+// ---------------------------------------------------------------- diagnosis of the atlas cache (FN_ASTC_DIAG=<dir>)
+// A broken picture after a start from the cache on Adreno 610 (2026-12-17; right without the cache): the blocks read
+// back from the GPU for the cache are suspected. With FN_ASTC_DIAG every ASTC block that goes to the GPU is also
+// written into <dir>/astc-spool.bin (the truth); the cache readback is compared with it block by block (and, on
+// OpenGL ES, two other ways of reading are tried), differing blocks are logged into <dir>/astc-diag.txt and replaced by
+// the truth in what the game caches. "idle" lines mark the atlas work done (the launcher's diagnostic run waits for them).
+typedef struct {
+  unsigned tex;
+  int level, bw, bh;
+  off_t off;
+  uint8_t *bits;  // blocks written
+} spool_lvl;
+static int diag_fd = -1;
+static FILE *diag_f;
+static spool_lvl *spool;
+static int nspool, cspool;
+static off_t spool_end;
+static pthread_mutex_t spool_lock = PTHREAD_MUTEX_INITIALIZER;
+static unsigned long dg_levels, dg_bad_levels, dg_blocks, dg_bad_blocks, dg_alt_ok[3];
+
+static void diag_init(void) {
+  const char *d = getenv("FN_ASTC_DIAG");
+  if (!d || !*d) return;
+  char path[1024];
+  snprintf(path, sizeof path, "%s/astc-spool.bin", d);
+  const char *sp = getenv("FN_ASTC_DIAG_SPOOL");  // 0: no truth kept (the run from the cache only marks "idle")
+  if (!sp || atoi(sp)) diag_fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+  snprintf(path, sizeof path, "%s/astc-diag.txt", d);
+  diag_f = fopen(path, "a");
+  if (diag_f) setvbuf(diag_f, NULL, _IOLBF, 0);
+  if (diag_f) fprintf(diag_f, "start: spool %s\n", diag_fd >= 0 ? "on" : "FAILED");
+}
+
+void tex_astc_diag_note(const char *fmt, ...) {
+  if (!diag_f) return;
+  va_list ap;
+  va_start(ap, fmt);
+  vfprintf(diag_f, fmt, ap);
+  va_end(ap);
+  fputc('\n', diag_f);
+}
+
+static spool_lvl *spool_find(unsigned tex, int level) {
+  for (int i = 0; i < nspool; i++)
+    if (spool[i].tex == tex && spool[i].level == level) return &spool[i];
+  return NULL;
+}
+
+static spool_lvl *spool_get(unsigned tex, int level, int lw, int lh) {
+  int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
+  spool_lvl *l = spool_find(tex, level);
+  if (l && l->bw == bw && l->bh == bh) return l;
+  if (l) l->tex = 0;  // another size under the name: a new one
+  if (nspool == cspool) {
+    spool_lvl *n = realloc(spool, (size_t)(cspool ? cspool * 2 : 64) * sizeof *n);
+    if (!n) return NULL;
+    spool = n, cspool = cspool ? cspool * 2 : 64;
+  }
+  l = &spool[nspool++];
+  *l = (spool_lvl){tex, level, bw, bh, spool_end, calloc(((size_t)bw * bh + 7) / 8, 1)};
+  spool_end += (off_t)bw * bh * 16;
+  return l;
+}
+
+// blocks (x, y)..(x + w, y + h) of a level, rb blocks a row in `blocks`
+static void spool_put(unsigned tex, int level, int lw, int lh, int x, int y, int w, int h, const uint8_t *blocks,
+                      int rb) {
+  if (diag_fd < 0) return;
+  pthread_mutex_lock(&spool_lock);
+  spool_lvl *l = spool_get(tex, level, lw, lh);
+  if (l && l->bits) {
+    int bx = x / 8, by = y / 8, cw = (w + 7) / 8, ch = (h + 7) / 8;
+    if (bx + cw > l->bw) cw = l->bw - bx;
+    if (by + ch > l->bh) ch = l->bh - by;
+    for (int r = 0; r < ch; r++) {
+      if (pwrite(diag_fd, blocks + (size_t)r * rb * 16, (size_t)cw * 16, l->off + ((off_t)(by + r) * l->bw + bx) * 16) < 0)
+        break;
+      for (int c = 0; c < cw; c++) {
+        size_t i = (size_t)(by + r) * l->bw + bx + c;
+        l->bits[i / 8] |= (uint8_t)(1 << (i % 8));
+      }
+    }
+  }
+  pthread_mutex_unlock(&spool_lock);
+}
+
+static void spool_forget(unsigned tex) {
+  if (diag_fd < 0) return;
+  pthread_mutex_lock(&spool_lock);
+  for (int i = 0; i < nspool; i++)
+    if (spool[i].tex == tex) spool[i].tex = 0;
+  pthread_mutex_unlock(&spool_lock);
+}
+
+// GPU blocks of a level (bw x bh) against the truth: 0 equal, else the differing written blocks (logged under `how`);
+// fix: those are replaced by the truth. -1: no truth for it.
+static long spool_check(unsigned tex, int level, int lw, int lh, uint8_t *blocks, const char *how, int fix) {
+  if (diag_fd < 0) return -1;
+  pthread_mutex_lock(&spool_lock);
+  spool_lvl *l = spool_find(tex, level);
+  int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
+  if (!l || l->bw != bw || l->bh != bh || !l->bits) {
+    pthread_mutex_unlock(&spool_lock);
+    if (diag_f) fprintf(diag_f, "%s: atlas %u level %d %dx%d: no truth\n", how, tex, level, lw, lh);
+    return -1;
+  }
+  size_t n = (size_t)bw * bh * 16;
+  uint8_t *t = malloc(n);
+  if (!t || pread(diag_fd, t, n, l->off) != (ssize_t)n) {
+    free(t);
+    pthread_mutex_unlock(&spool_lock);
+    return -1;
+  }
+  long bad = 0, written = 0, zero = 0;
+  int x0 = bw, x1 = -1, y0 = bh, y1 = -1, fx = -1, fy = -1;
+  long by_tile[4] = {0};  // where in a 64 x 64 piece: inner, last column, last row, corner
+  for (int y = 0; y < bh; y++)
+    for (int x = 0; x < bw; x++) {
+      size_t i = (size_t)y * bw + x;
+      if (!(l->bits[i / 8] & (1 << (i % 8)))) continue;
+      written++;
+      if (!memcmp(blocks + i * 16, t + i * 16, 16)) continue;
+      static const uint8_t z[16];
+      if (!memcmp(blocks + i * 16, z, 16)) zero++;
+      if (!bad) fx = x, fy = y;
+      bad++;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      by_tile[(x % 64 == 63) | (y % 64 == 63) << 1]++;
+      if (fix) memcpy(blocks + i * 16, t + i * 16, 16);
+    }
+  pthread_mutex_unlock(&spool_lock);
+  free(t);
+  if (diag_f && bad)
+    fprintf(diag_f, "%s: atlas %u level %d %dx%d: %ld of %ld written blocks differ (%ld zero); blocks x %d-%d y %d-%d of "
+            "%dx%d, first (%d,%d); in 64-pieces: inner %ld, last col %ld, last row %ld, corner %ld\n", how, tex, level,
+            lw, lh, bad, written, zero, x0, x1, y0, y1, bw, bh, fx, fy, by_tile[0], by_tile[1], by_tile[2], by_tile[3]);
+  else if (diag_f)
+    fprintf(diag_f, "%s: atlas %u level %d %dx%d: all %ld written blocks right\n", how, tex, level, lw, lh, written);
+  return bad;
+}
+
+static void diag_count(long bad, long blocks) {
+  if (bad < 0) return;
+  dg_levels++;
+  dg_blocks += (unsigned long)blocks;
+  if (bad) dg_bad_levels++, dg_bad_blocks += (unsigned long)bad;
+}
+
 // Blocks (x, y)..(x + w, y + h) of a level, bw blocks a row: the edge copies of the level take the ones on its
 // partial last row / column.
 static void edge_note(owned *o, int level, int lw, int lh, int x, int y, int w, int h, const uint8_t *blocks, int bw) {
@@ -549,6 +705,7 @@ static GLenum edge_upload(owned *o, job *j) {
   if (lw < 1) lw = 1;
   if (lh < 1) lh = 1;
   int bw = (j->ow + 7) / 8;
+  spool_put(o->name, j->level, lw, lh, j->x, j->y, j->ow, j->oh, j->out, bw);
   edge_note(o, j->level, lw, lh, j->x, j->y, j->ow, j->oh, j->out, bw);
   int pw = j->ow % 8 != 0, ph = j->oh % 8 != 0;  // partial blocks: only at the level's edge (queue_write)
   if ((!pw && !ph) || (j->x + j->ow == lw && j->y + j->oh == lh)) {
@@ -615,6 +772,11 @@ static void drain(GLuint wait_tex) {
         if (o) o->pending--;
         pthread_mutex_unlock(&lock);
         if (o && j->ok) {
+          if (diag_fd >= 0) {
+            int lw = o->w >> j->level, lh = o->h >> j->level;
+            spool_put(j->tex, j->level, lw < 1 ? 1 : lw, lh < 1 ? 1 : lh, j->x, j->y, j->ow, j->oh, j->out,
+                      (j->ow + 7) / 8);
+          }
           vk_put(j->tex, j->level, j->x, j->y, j->ow, j->oh, j->out, j->out_size);
           st_astc_bytes += (int64_t)j->out_size;
         } else if (o) {
@@ -799,6 +961,7 @@ static int cached_level(owned *o, GLint level, const uint8_t *data, size_t size)
     return 1;  // not BC either: dropped
   }
   drain(o->name);
+  spool_put(o->name, level, lw, lh, 0, 0, lw, lh, data + sizeof hd, (lw + 7) / 8);
   if (vk_put) {
     vk_put(o->name, level, 0, 0, lw, lh, data + sizeof hd, hd.size);
     st_cached++;
@@ -947,6 +1110,7 @@ static void a_glDeleteTextures(GLsizei n, const GLuint *names) {
     for (GLsizei i = 0; i < n; i++)
       for (int k = 0; k < nown; k++)
         if (own[k].name == names[i]) edge_free(&own[k]), own[k--] = own[--nown];
+    for (GLsizei i = 0; i < n; i++) spool_forget(names[i]);
     for (GLsizei i = 0; i < n; i++)
       for (int k = 0; k < n_bc; k++)
         if (bc_names[k] == names[i]) bc_names[k--] = bc_names[--n_bc];
@@ -973,6 +1137,69 @@ static void a_glGetTexLevelParameteriv(GLenum target, GLint level, GLenum pname,
 // Reading an atlas level back (the game's atlas cache): the header and its ASTC blocks, through a copy of the blocks
 // into an RGBA32UI texture (one texel a block) read by glReadPixels, in pieces of 64 x 64 blocks (one copy of a whole
 // atlas loses blocks on Adreno 830, fngl.c).
+// The blocks of an atlas level (bw x bh) read back as described above; piece: blocks a copy, finish: glFinish first
+// (the diagnosis tries these). Returns the GL error (0 fine).
+static GLenum gl_read_level(owned *o, int level, int lw, int lh, uint8_t *blocks, int piece, int finish) {
+  void (*gen)(GLsizei, GLuint *) = driver("glGenTextures");
+  void (*del)(GLsizei, const GLuint *) = driver("glDeleteTextures");
+  void (*storage)(GLenum, GLsizei, GLenum, GLsizei, GLsizei) = driver("glTexStorage2D");
+  void (*copy)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint, GLint, GLsizei,
+               GLsizei, GLsizei) = driver("glCopyImageSubData");
+  void (*genfb)(GLsizei, GLuint *) = driver("glGenFramebuffers");
+  void (*delfb)(GLsizei, const GLuint *) = driver("glDeleteFramebuffers");
+  void (*bindfb)(GLenum, GLuint) = driver("glBindFramebuffer");
+  void (*attach)(GLenum, GLenum, GLenum, GLuint, GLint) = driver("glFramebufferTexture2D");
+  void (*read)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *) = driver("glReadPixels");
+  void (*store)(GLenum, GLint) = driver("glPixelStorei");
+  void (*fin)(void) = driver("glFinish");
+  int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
+  GLint bound = 0, rfb = 0, pack = 0, align = 4;
+  r_glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+  r_glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &rfb);
+  r_glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
+  r_glGetIntegerv(GL_PACK_ALIGNMENT, &align);
+  if (finish && fin) fin();
+  GLuint tmp = 0, fb = 0;
+  gen(1, &tmp);
+  r_glBindTexture(GL_TEXTURE_2D, tmp);
+  storage(GL_TEXTURE_2D, 1, GL_RGBA32UI, bw, bh);
+  // whole blocks only: a copy that ends in partial ones (a level not a multiple of 8) gave wrong blocks in the last
+  // piece's rows on Adreno 830 (20-30 thousand of a million in each such atlas: blocky dust, flickering masks after a
+  // start from the cache, 2026-12-15); the partial last row / column come from the edge copies (edge_note)
+  int fw = lw / 8, fh = lh / 8;
+  for (int by = 0; by < fh; by += piece)
+    for (int bx = 0; bx < fw; bx += piece) {
+      int cw = bx + piece > fw ? fw - bx : piece, ch = by + piece > fh ? fh - by : piece;
+      copy(o->name, GL_TEXTURE_2D, level, bx * 8, by * 8, 0, tmp, GL_TEXTURE_2D, 0, bx, by, 0, cw * 8, ch * 8, 1);
+    }
+  if (finish && fin) fin();
+  genfb(1, &fb);
+  bindfb(GL_READ_FRAMEBUFFER, fb);
+  attach(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tmp, 0);
+  if (pack) r_glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+  store(GL_PACK_ALIGNMENT, 4);
+  read(0, 0, bw, bh, GL_RGBA_INTEGER, GL_UNSIGNED_INT, blocks);
+  if (fh < bh) {  // the partial last row (with the corner block)
+    const uint8_t *row = level < 16 ? o->edge[level][0] : NULL;
+    for (int x = 0; x < bw; x++) memcpy(blocks + ((size_t)fh * bw + x) * 16, row ? row + x * 16 : VOID_BLOCK, 16);
+  }
+  if (fw < bw) {  // the partial last column
+    const uint8_t *col = level < 16 ? o->edge[level][1] : NULL;
+    for (int y = 0; y < bh; y++) memcpy(blocks + ((size_t)y * bw + fw) * 16, col ? col + y * 16 : VOID_BLOCK, 16);
+  }
+  store(GL_PACK_ALIGNMENT, align);
+  if (pack) r_glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack);
+  bindfb(GL_READ_FRAMEBUFFER, (GLuint)rfb);
+  delfb(1, &fb);
+  r_glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
+  del(1, &tmp);
+  fngl_bind_cache_reset();
+  return r_glGetError();
+}
+
+// Reading an atlas level back (the game's atlas cache): the header and its ASTC blocks, through a copy of the blocks
+// into an RGBA32UI texture (one texel a block) read by glReadPixels, in pieces of 64 x 64 blocks (one copy of a whole
+// atlas loses blocks on Adreno 830, fngl.c).
 static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
   owned *o = nown ? owned_bound(target) : NULL;
   if (!o) {
@@ -989,64 +1216,27 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
   uint8_t *out = calloc(1, bc);
   if (!out) return;
   if (sizeof(cache_head) + n <= bc) {
-    void (*gen)(GLsizei, GLuint *) = driver("glGenTextures");
-    void (*del)(GLsizei, const GLuint *) = driver("glDeleteTextures");
-    void (*storage)(GLenum, GLsizei, GLenum, GLsizei, GLsizei) = driver("glTexStorage2D");
-    void (*copy)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint, GLint, GLsizei,
-                 GLsizei, GLsizei) = driver("glCopyImageSubData");
-    void (*genfb)(GLsizei, GLuint *) = driver("glGenFramebuffers");
-    void (*delfb)(GLsizei, const GLuint *) = driver("glDeleteFramebuffers");
-    void (*bindfb)(GLenum, GLuint) = driver("glBindFramebuffer");
-    void (*attach)(GLenum, GLenum, GLenum, GLuint, GLint) = driver("glFramebufferTexture2D");
-    void (*read)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *) = driver("glReadPixels");
-    void (*store)(GLenum, GLint) = driver("glPixelStorei");
-    GLint bound = 0, rfb = 0, pack = 0, align = 4;
-    r_glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
-    r_glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &rfb);
-    r_glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &pack);
-    r_glGetIntegerv(GL_PACK_ALIGNMENT, &align);
-    GLuint tmp = 0, fb = 0;
-    gen(1, &tmp);
-    r_glBindTexture(GL_TEXTURE_2D, tmp);
-    storage(GL_TEXTURE_2D, 1, GL_RGBA32UI, bw, bh);
-    // whole blocks only: a copy that ends in partial ones (a level not a multiple of 8) gave wrong blocks in the last
-    // piece's rows on Adreno 830 (20-30 thousand of a million in each such atlas: blocky dust, flickering masks after a
-    // start from the cache, 2026-12-15); the partial last row / column come from the edge copies (edge_note)
-    int fw = lw / 8, fh = lh / 8;
-    for (int by = 0; by < fh; by += 64)
-      for (int bx = 0; bx < fw; bx += 64) {
-        int cw = bx + 64 > fw ? fw - bx : 64, ch = by + 64 > fh ? fh - by : 64;
-        copy(o->name, GL_TEXTURE_2D, level, bx * 8, by * 8, 0, tmp, GL_TEXTURE_2D, 0, bx, by, 0, cw * 8, ch * 8, 1);
-      }
-    genfb(1, &fb);
-    bindfb(GL_READ_FRAMEBUFFER, fb);
-    attach(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tmp, 0);
-    if (pack) r_glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-    store(GL_PACK_ALIGNMENT, 4);
     cache_head hd;
     memcpy(hd.magic, MAGIC, 8);
     hd.w = (uint32_t)lw;
     hd.h = (uint32_t)lh;
     hd.size = (uint32_t)n;
     memcpy(out, &hd, sizeof hd);
-    read(0, 0, bw, bh, GL_RGBA_INTEGER, GL_UNSIGNED_INT, out + sizeof hd);
     uint8_t *blocks = out + sizeof hd;
-    if (fh < bh) {  // the partial last row (with the corner block)
-      const uint8_t *row = level < 16 ? o->edge[level][0] : NULL;
-      for (int x = 0; x < bw; x++) memcpy(blocks + ((size_t)fh * bw + x) * 16, row ? row + x * 16 : VOID_BLOCK, 16);
+    GLenum err = gl_read_level(o, level, lw, lh, blocks, 64, 0);
+    if (diag_fd >= 0 && !err) {  // the diagnosis: the read against the truth, two other reads, then the truth cached
+      long bad = spool_check(o->name, level, lw, lh, blocks, "GL read (64-block pieces)", 0);
+      diag_count(bad, (long)bw * bh);
+      uint8_t *alt = bad > 0 ? malloc(n) : NULL;
+      static const struct { int piece, finish; const char *how; } tries[] = {
+          {64, 1, "GL read with glFinish"}, {16, 1, "GL read, 16-block pieces, glFinish"}, {1024, 1, "GL read, one copy, glFinish"}};
+      for (int k = 0; alt && k < 3; k++)
+        if (!gl_read_level(o, level, lw, lh, alt, tries[k].piece, tries[k].finish) &&
+            spool_check(o->name, level, lw, lh, alt, tries[k].how, 0) == 0)
+          dg_alt_ok[k]++;
+      free(alt);
+      if (bad > 0) spool_check(o->name, level, lw, lh, blocks, "cached as (the truth)", 1);
     }
-    if (fw < bw) {  // the partial last column
-      const uint8_t *col = level < 16 ? o->edge[level][1] : NULL;
-      for (int y = 0; y < bh; y++) memcpy(blocks + ((size_t)y * bw + fw) * 16, col ? col + y * 16 : VOID_BLOCK, 16);
-    }
-    store(GL_PACK_ALIGNMENT, align);
-    if (pack) r_glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack);
-    bindfb(GL_READ_FRAMEBUFFER, (GLuint)rfb);
-    delfb(1, &fb);
-    r_glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
-    del(1, &tmp);
-    fngl_bind_cache_reset();
-    GLenum err = r_glGetError();
     if (err) {
       FNLOG(FNLOG_TEX, "astc: reading atlas %u level %d back: GL error 0x%x (zeros to the game)", o->name, level, err);
       memset(out, 0, bc);
@@ -1099,6 +1289,20 @@ void tex_astc_report(void) {
   static unsigned long told;
   static double last;
   double t = now_s();
+  if (diag_f) {  // the diagnosis: one "idle" line after 8 s without atlas work (the launcher waits for it)
+    static unsigned long idle_w = ~0ul, idle_c = ~0ul;
+    static double quiet;
+    if (atomic_load(&pending_all) || st_writes != idle_w || st_cached != idle_c) {
+      if (st_writes != idle_w || st_cached != idle_c) quiet = t;
+      idle_w = st_writes, idle_c = st_cached;
+    } else if (quiet > 0 && t - quiet > 8) {
+      quiet = 0;
+      fprintf(diag_f, "idle: %lu writes, %lu levels saved, %lu loaded from the cache; checked %lu levels (%lu blocks): "
+              "%lu levels with %lu wrong blocks; other reads right: glFinish %lu, 16-pieces %lu, one copy %lu\n",
+              st_writes, st_saved, st_cached, dg_levels, dg_blocks, dg_bad_levels, dg_bad_blocks, dg_alt_ok[0],
+              dg_alt_ok[1], dg_alt_ok[2]);
+    }
+  }
   if (told == st_writes && !atomic_load(&pending_all)) return;
   if (t - last < 5) return;
   last = t;
@@ -1173,6 +1377,7 @@ void tex_astc_finish(void) {
 
 void tex_astc_vk_forget(unsigned name) {
   drain(UINT32_MAX);
+  spool_forget(name);
   pthread_mutex_lock(&lock);
   for (int k = 0; k < nown; k++)
     if (own[k].name == name) edge_free(&own[k]), own[k--] = own[--nown];
@@ -1181,9 +1386,13 @@ void tex_astc_vk_forget(unsigned name) {
 
 size_t tex_astc_vk_level_blocks(int w, int h) { return (size_t)((w + 7) / 8) * ((h + 7) / 8) * 16; }
 
-int tex_astc_vk_cache(int w, int h, const uint8_t *blocks, uint8_t *out, size_t size) {
+int tex_astc_vk_cache(unsigned name, int w, int h, uint8_t *blocks, uint8_t *out, size_t size) {
   size_t n = tex_astc_vk_level_blocks(w, h);
   if (sizeof(cache_head) + n > size) return 0;
+  if (diag_fd >= 0) {  // the diagnosis (above): the download against the truth, the truth cached
+    long bad = spool_check(name, 0, w, h, blocks, "Vulkan download", 1);
+    diag_count(bad, (long)((w + 7) / 8) * ((h + 7) / 8));
+  }
   cache_head hd;
   memcpy(hd.magic, MAGIC, 8);
   hd.w = (uint32_t)w;
