@@ -149,6 +149,13 @@ final class TestScreen {
         root.addView(row);
         logInfo = text(root, "", 13, false);
         showLogInfo();
+        // the game's own --disable-audio (as the proot tests run it): no audio device, no sounds loaded — to compare the
+        // memory with and without the sounds
+        CheckBox mute = new CheckBox(act);
+        mute.setText("Отключить звук игры полностью (--disable-audio): звуки не загружаются в память");
+        mute.setChecked(prefs().getBoolean("disableAudio", false));
+        mute.setOnCheckedChangeListener((b, on) -> prefs().edit().putBoolean("disableAudio", on).apply());
+        root.addView(mute);
     }
 
     /** Every box of a group (-1: all) on or off. "Весь Vulkan" leaves the heavy trace and the validation layer off. */

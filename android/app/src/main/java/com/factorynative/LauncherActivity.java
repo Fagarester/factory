@@ -525,6 +525,7 @@ public class LauncherActivity extends Activity {
         argList.addAll(settingArgs(m));
         argList.add("-c");
         argList.add(config.getAbsolutePath());
+        if (prefs.getBoolean("disableAudio", false)) argList.add("--disable-audio");  // "Тесты": no sound at all
         if (m != null) {
             argList.add("--load-game");
             argList.add(m.save.getAbsolutePath());
