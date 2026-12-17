@@ -471,8 +471,14 @@ public class LauncherActivity extends Activity {
             env.add("FN_RENDER_SCALE=1");
         }
         // the logs of the test screen (all off by default)
-        env.add("FN_LOG=" + LogSettings.nativeCategories(prefs));
-        env.addAll(LogSettings.profilerEnv(prefs));
+        String logs = LogSettings.nativeCategories(prefs);
+        List<String> prof = LogSettings.profilerEnv(prefs);
+        if (m != null && m.scenes != null) {  // the menu scenes' benchmark: frames (ADPF state) and threads (cores, clocks)
+            if (!("," + logs + ",").contains(",frame,")) logs = logs.isEmpty() ? "frame" : logs + ",frame";
+            prof.replaceAll(e -> e.startsWith("FN_PROF_THREADS=") ? "FN_PROF_THREADS=1" : e);
+        }
+        env.add("FN_LOG=" + logs);
+        env.addAll(prof);
         List<String> args = new ArrayList<>();
         for (String e : env) {
             args.add("--fn-env");
