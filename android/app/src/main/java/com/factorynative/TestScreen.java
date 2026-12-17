@@ -203,72 +203,6 @@ final class TestScreen {
             act.launchGame(new LauncherActivity.Measure(save, 60, Dirs.work("bench-" + name + "-" + stamp + ".txt"),
                     benchInfo(save, -1), -1));
         });
-        addSceneBench(root);
-    }
-
-    // The main menu's scenes instead of a save (MenuScenes): chosen with boxes in two groups, N seconds each.
-    private void addSceneBench(LinearLayout root) {
-        text(root, "\nЗамер сцен меню", 16, true);
-        text(root, "Игра запустится в главное меню и будет показывать только отмеченные сцены, каждую выбранное время;"
-                + " замер запишет FPS, UPS, ватты, ЦП и ГП по каждой сцене и сам закроется. Первые 3 с каждой сцены"
-                + " (её загрузка) не считаются. Сцены DLC — только с включённым Space Age.", 13, false);
-        TextView secsText = text(root, "", 14, false);
-        android.widget.SeekBar secs = new android.widget.SeekBar(act);
-        secs.setMax(10);  // 10..60 s by 5
-        secs.setProgress((prefs().getInt("sceneSecs", 20) - 10) / 5);
-        Runnable secsShow = () -> secsText.setText("На сцену: " + (10 + secs.getProgress() * 5) + " с");
-        secsShow.run();
-        secs.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar b, int v, boolean user) {
-                secsShow.run();
-                if (user) prefs().edit().putInt("sceneSecs", 10 + v * 5).apply();
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
-            @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
-        });
-        root.addView(secs);
-        java.util.List<CheckBox> boxes = new java.util.ArrayList<>();
-        java.util.List<String> ids = new java.util.ArrayList<>();
-        String[][] groups = {MenuScenes.VANILLA, MenuScenes.DLC};
-        String[] titles = {"Ванильные (базовая игра)", "DLC (Space Age, Elevated rails)"};
-        for (int g = 0; g < 2; g++) {
-            text(root, "\n" + titles[g], 15, true);
-            java.util.List<CheckBox> mine = new java.util.ArrayList<>();
-            LinearLayout row = new LinearLayout(act);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            button(row, "Все", v -> { for (CheckBox b : mine) b.setChecked(true); });
-            button(row, "Ни одной", v -> { for (CheckBox b : mine) b.setChecked(false); });
-            root.addView(row);
-            for (String id : groups[g]) {
-                CheckBox b = new CheckBox(act);
-                b.setText(MenuScenes.label(id));
-                b.setChecked(prefs().getBoolean("scene_" + id, false));
-                b.setOnCheckedChangeListener((x, on) -> prefs().edit().putBoolean("scene_" + id, on).apply());
-                root.addView(b);
-                mine.add(b);
-                boxes.add(b);
-                ids.add(id);
-            }
-        }
-        button(root, "Запустить замер сцен", v -> {
-            java.util.ArrayList<String> chosen = new java.util.ArrayList<>();
-            for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) chosen.add(ids.get(i));
-            if (chosen.isEmpty()) {
-                status("\nОтметьте хотя бы одну сцену.");
-                return;
-            }
-            if (!check()) return;
-            int each = 10 + secs.getProgress() * 5;
-            try {
-                MenuScenes.writeMod(act.gameDir(), chosen, each);
-            } catch (java.io.IOException e) {
-                status("\nНе удалось записать мод сцен: " + e);
-                return;
-            }
-            int limit = chosen.size() * each * 3 + 60;  // the game picks the next scene itself: room for repeats
-            act.launchGame(new LauncherActivity.Measure(null, limit, Dirs.work("bench-scenes-" + stamp() + ".txt"),
-                    benchInfo(null, -1) + "\nСцены: " + String.join(", ", chosen), -1, chosen, each));
-        });
     }
 
     private File chosenSave() {
@@ -287,9 +221,9 @@ final class TestScreen {
     /** The result file's heading: the save, the version and the settings of this start. */
     private String benchInfo(File save, int renderer) {
         SharedPreferences p = prefs();
-        int r = act.renderer(renderer >= 0 ? new LauncherActivity.Measure(save, 0, null, null, renderer) : null);  // save may be null
+        int r = act.renderer(renderer >= 0 ? new LauncherActivity.Measure(save, 0, null, null, renderer) : null);
         String logs = LogSettings.nativeCategories(p);
-        return (save != null ? Tr.t("Сохранение: ") + save.getName() : "Главное меню: сцены")
+        return Tr.t("Сохранение: ") + save.getName()
                 + Tr.t("\nВерсия: ") + act.appVersion()
                 + Tr.t("\nНастройки: экран ") + p.getInt("outputScale", 100) + Tr.t("%, апскейл ")
                 + (p.getBoolean("upscaleOn", false) ? p.getInt("renderScale", 75) + "% "

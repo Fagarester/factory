@@ -25,7 +25,6 @@ public class GameActivity extends SDLActivity {
     static final String EXTRA_BENCH_SECONDS = "benchSeconds";
     static final String EXTRA_BENCH_OUT = "benchOut";
     static final String EXTRA_BENCH_INFO = "benchInfo";
-    static final String EXTRA_BENCH_SCENES = "benchScenes", EXTRA_BENCH_SCENE_SECONDS = "benchSceneSeconds";
     float outputScale = 1f;
     private int fixedW, fixedH;
 
@@ -89,9 +88,7 @@ public class GameActivity extends SDLActivity {
         }
         if (mLayout != null && getIntent().getIntExtra(EXTRA_BENCH_SECONDS, 0) > 0) {
             bench = new Benchmark(this, dev, getIntent().getIntExtra(EXTRA_BENCH_SECONDS, 60),
-                    getIntent().getStringExtra(EXTRA_BENCH_OUT), getIntent().getStringExtra(EXTRA_BENCH_INFO),
-                    getIntent().getStringArrayListExtra(EXTRA_BENCH_SCENES),
-                    getIntent().getIntExtra(EXTRA_BENCH_SCENE_SECONDS, 0));
+                    getIntent().getStringExtra(EXTRA_BENCH_OUT), getIntent().getStringExtra(EXTRA_BENCH_INFO));
             bench.start(mLayout);
         }
     }
