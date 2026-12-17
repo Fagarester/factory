@@ -144,7 +144,13 @@ final class GraphicsPage {
         res.addView(outText);
         res.addView(outBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         // the aspect ratio: native (the whole screen) or one of the common ones, fitted with black bars
-        android.widget.Button aspectBtn = a.menuButton("");
+        TextView aspectBtn = new TextView(a);  // small, as the Vulkan driver's button
+        aspectBtn.setGravity(Gravity.CENTER);
+        aspectBtn.setSingleLine(true);
+        PadLook.button(a, aspectBtn);
+        aspectBtn.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE);
+        aspectBtn.setTextSize(13);
+        aspectBtn.setPadding(a.dp(10), 0, a.dp(10), 0);
         Runnable aspectText = () -> {
             String cur = a.launcherPrefs().getString("aspect", "native");
             aspectBtn.setText(Tr.t("Соотношение сторон: ") + ("native".equals(cur) ? Tr.t("родное") : cur) + "  ▾");
@@ -155,9 +161,15 @@ final class GraphicsPage {
             d.message(Tr.t("Картинка игры с другим соотношением сторон — по центру экрана, с чёрными полосами."));
             android.widget.GridLayout grid = new android.widget.GridLayout(a);
             grid.setColumnCount(3);  // nine choices: three rows
+            grid.setBackground(PadLook.page(a));
+            grid.setPadding(a.dp(4), a.dp(4), a.dp(4), a.dp(4));
             String cur = a.launcherPrefs().getString("aspect", "native");
             for (String asp : GameActivity.ASPECTS) {
-                android.widget.Button b = a.menuButton(("native".equals(asp) ? Tr.t("родное") : asp) + (asp.equals(cur) ? " ✓" : ""));
+                TextView b = new TextView(a);  // the chosen one lit as in the driver list (PadLook.choice)
+                b.setText("native".equals(asp) ? Tr.t("родное") : asp);
+                b.setTextSize(14);
+                b.setGravity(Gravity.CENTER);
+                PadLook.choice(a, b, asp.equals(cur));
                 b.setOnClickListener(x -> {
                     d.dismiss();
                     a.launcherPrefs().edit().putString("aspect", asp).commit();
@@ -165,15 +177,18 @@ final class GraphicsPage {
                     aspectText.run();
                     describe.run();
                 });
-                android.widget.GridLayout.LayoutParams gl = new android.widget.GridLayout.LayoutParams();
+                // the columns share the dialog's width
+                android.widget.GridLayout.LayoutParams gl = new android.widget.GridLayout.LayoutParams(
+                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED),
+                        android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f));
                 gl.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
-                gl.width = a.dp(96);
+                gl.width = 0;
+                gl.height = a.dp(46);
                 grid.addView(b, gl);
             }
             d.content(grid).button(Tr.t("Отмена"), null).show();
         });
-        LinearLayout.LayoutParams abl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams abl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, a.dp(32));
         abl.setMargins(0, a.dp(4), 0, a.dp(4));
         res.addView(aspectBtn, abl);
         res.addView(upOn);
