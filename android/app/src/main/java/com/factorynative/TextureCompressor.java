@@ -153,6 +153,7 @@ final class TextureCompressor {
         for (File f : l) {
             if (f.isDirectory()) collect(f, out);
             else if (f.getName().toLowerCase(Locale.ROOT).endsWith(".png")) out.add(f);
+            else if (f.getName().endsWith(".shrinking")) f.delete();  // left by a stopped run (run())
         }
     }
 
