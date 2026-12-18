@@ -39,7 +39,7 @@ the check boxes. A category that is off costs one test of a global bit (`common/
 | Check box | File |
 |---|---|
 | Потоки | `threads.log`: CPU of each thread and core clocks every second |
-| Где тратится ЦП | `prof.log`: SIGPROF samples by function every 5 s, slow game ticks |
+| Где тратится ЦП | `prof.log`: SIGPROF samples by function every 5 s, slow game ticks; after 3 s without a game tick (a pause or a freeze) the stacks of all threads, sleeping ones too (SIGURG: SDL's threads block SIGPROF); `FN_PROF_STACKS_AT=<s>` dumps once at that second (a test) |
 | Система | `sys.log`: memory, swap, pressure, temperatures, battery, GPU clock and load |
 
 ## App logs (AppLog)
@@ -50,6 +50,13 @@ the check boxes. A category that is off costs one test of a global bit (`common/
 | Причины выходов | `exits.log`: how earlier processes ended (Android 11+), ANRs with thread dumps |
 | Сторож зависаний | `anr.log`: the UI thread's stack when it is stuck for 2 s |
 | Журнал Android | `logcat.txt`: this app's logcat lines (GPU driver, ART, SDL), two files of 8 MB at most |
+
+## ASTC atlas cache diagnosis
+
+`FN_ASTC_DIAG=<dir>` (libfnsdl tex/astc.c; the diagnostic build 0.431-astc-diag sets it itself, AstcDiag.java): every
+ASTC block given to the GPU is also kept in `<dir>/astc-spool.bin`; the atlas cache readback is checked against it
+block by block (OpenGL ES: three other reads tried), differing blocks are logged in `<dir>/astc-diag.txt` and the
+right ones cached. `FN_ASTC_DIAG_SPOOL=0`: no spool, only the "idle" lines (atlas work done).
 
 ## proot
 

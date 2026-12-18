@@ -1,14 +1,9 @@
 # FNative: source (Russian)	translation; \n is a line break
 График времени кадра	Frame time graph
-ЦП по ядрам	CPU per core
-Частота ГП	GPU clock
 ЦП –	CPU –
 ГП –	GPU –
 ЦП 	CPU 
-cpu%d %5s/%-5s МГц %4s	cpu%d %5s/%-5s MHz %4s
-\nигра  %d%% всех ядер	\ngame  %d%% of all cores
 ГП 	GPU 
-%s\nчастота %s/%s МГц\nзагрузка %s	%s\nclock %s/%s MHz\nload %s
 зарядка	charging
 Замер: ждём загрузку карты…	Benchmark: waiting for the map to load…
  с	 s
@@ -40,8 +35,6 @@ Ctrl\nПКМ	Ctrl\nRMB
  мс	 ms
 Пауза между касаниями, за которую второе касание зажимает левую кнопку: двойной клик или перетаскивание.	The pause between taps in which the second touch holds the left button: a double click or a drag.
 Начать обучение управлению	Start the controls tutorial
-HUD сверху: FPS, UPS, ватты, загрузка ЦП и ГП	HUD at the top: FPS, UPS, watts, CPU and GPU load
-Панели под HUD:	Panels under the HUD:
 Обучение управлению	Controls tutorial
 Покажу, что делает каждая кнопка. Полупрозрачный палец повторяет жест. Нажимайте «Далее».	I will show what each key does. A see-through finger repeats the gesture. Press "Next".
 Стик — левая часть экрана	Stick — the left part of the screen
@@ -90,44 +83,19 @@ Ctrl → панель предметов	Ctrl → item panel
   ·  кнопку в рамке можно попробовать самому	  ·  you can try the framed key yourself
 Далее	Next
 Готово	Done
-\nВ выбранной папке нет игры (нужен bin/arm64/factorio).	\nThe chosen folder has no game (bin/arm64/factorio is needed).
-FNative — лаунчер Factorio для Android (тест)\nНеофициальный, не одобрен Wube. Бесплатно и некоммерчески.	FNative — Factorio launcher for Android (test)\nUnofficial, not endorsed by Wube. Free and non-commercial.
-\nПапка игры (в ней bin и data) или путь к bin/arm64/factorio:	\nGame folder (with bin and data) or the path to bin/arm64/factorio:
-Выбрать папку игры…	Choose the game folder…
-\nНе открыть выбор папки: 	\nCannot open the folder picker: 
 Разрешить доступ к файлам	Allow file access
 Запустить	Start
-\nПеременные (по одной на строку: ИМЯ=значение; строка с # выключена).\n	\nVariables (one per line: NAME=value; a line with # is off).\n
-Сохраняются в Download/FactorioNative/env.txt при запуске.	Saved to Download/FactorioNative/env.txt on start.
 Разрешение экрана: 	Screen resolution: 
-% — выход 	% — output 
- (растягивает дисплей до 	 (the display stretches it to 
-, бесплатно)	, for free)
  (родное)	 (native)
 Масштаб рендера: 	Render scale: 
-%\nИгра рисует 	%\nThe game draws 
- → GSR/билинейный до 	 → GSR/bilinear to 
  → дисплей до 	 → display to 
-\nРисуется 	\nDrawn: 
-% пикселей от родного экрана	% of the native screen's pixels
-% — апскейл выключен, игра рисует 	% — upscaling off, the game draws 
-\nРазрешение: выход игры (растягивает дисплей) и апскейл внутри него	\nResolution: the game's output (the display stretches it) and upscaling inside it
- (игра рисует меньше, GSR растягивает). Снижает нагрузку на видеокарту;	 (the game draws less, GSR stretches). Lowers the GPU load;
- при апскейле интерфейс игры крупнее.	 with upscaling the game's interface is larger.
 ANGLE (системный, OpenGL ES через Vulkan) — если на телефоне его нет, будет обычный драйвер	ANGLE (system, OpenGL ES over Vulkan) — if the phone has none, the normal driver is used
-Показывать HUD: FPS, UPS, ватты (+ график времени кадра)	Show the HUD: FPS, UPS, watts (+ frame time graph)
 Апскейл включён	Upscaling on
 Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — sharper (≈0.3 ms per frame)
 Билинейный — мягче, дешевле (≈0,15 мс)	Bilinear — softer, cheaper (≈0.15 ms)
-\nНе удалось прочитать env.txt: 	\nCould not read env.txt: 
-\nНе удалось записать env.txt: 	\nCould not write env.txt: 
 Нет доступа к файлам: нажмите «Разрешить доступ к файлам».\n	No file access: press "Allow file access".\n
 Не найден 	Not found: 
 Не найдена папка 	Folder not found: 
-Игра найдена.\n	Game found.\n
-\nСохранения и моды: 	\nSaves and mods: 
-\nЖурнал загрузчика: 	\nLoader log: 
-\nЖурнал игры: 	\nGame log: 
 \nНе удалось записать config.ini: 	\nCould not write config.ini: 
 Не удалось записать config.ini: 	Could not write config.ini: 
 Сохранение: 	Save: 
@@ -137,15 +105,6 @@ Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — sha
 выкл	off
 вкл	on
 \nПеременные: 	\nVariables: 
-\nВидеокарта: 	\nGPU: 
- — BC-сжатие есть (тип Adreno)	 — has BC compression (Adreno type)
- — BC-сжатия нет (тип Mali)	 — no BC compression (Mali type)
-\nКэш ускоряет загрузку со второго запуска. Без BC игра сама сжимает текстуры в ETC2, и кэш атласов игры работает так же, как с BC.	\nThe cache speeds up loading from the second start. Without BC the game itself compresses textures to ETC2, and the game's atlas cache works just as with BC.
-\nЭта версия игры не смогла сжимать в ETC2 сама: кэш атласов выключен, поможет запасной кэш ETC2.	\nThis game version could not compress to ETC2 itself: the atlas cache is off, the fallback ETC2 cache helps.
-Кэш атласов игры — ~0,7 ГБ в папке игры	Game atlas cache — ~0.7 GB in the game folder
-Запасной кэш ETC2 (нет BC, только если игра не сжимает в ETC2 сама) — ~3 ГБ в Download/FactorioNative/etc2-cache	Fallback ETC2 cache (no BC, only if the game does not compress to ETC2 itself) — ~3 GB in Download/FactorioNative/etc2-cache
-Очистить кэши	Clear the caches
-Размер: атласы игры %d МБ, ETC2 %d МБ	Size: game atlases %d MB, ETC2 %d MB
  FPS, UPS, ватты, ЦП и ГП, сама закроется. Итог — файл bench-*.txt в Download/FactorioNative.	 FPS, UPS, watts, CPU and GPU, then closes. The result is a bench-*.txt file in Download/FactorioNative.
  Не трогайте экран во время замера.	 Do not touch the screen during the benchmark.
 Запустить замер	Start the benchmark
@@ -369,7 +328,6 @@ HUD	HUD
 Экранный геймпад вместо клавиш: игра включает своё управление для геймпада.	An on-screen gamepad instead of the keys: the game turns on its own gamepad controls.
 Вибрация геймпада (экранного или подключённого)	Gamepad vibration (on-screen or plugged in)
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Vibration in keyboard and mouse mode (Touch, Cursor)
-Вибрация — от событий игры: взрывы, выстрелы, урон. Сила — в игре: Настройки контроллера → Интенсивность вибрации. В режимах «Тач» и «Курсор» для неё подключается невидимый геймпад без кнопок.	Vibration comes from game events: explosions, shots, damage. Strength is in the game: Controller settings → Vibration intensity. In the “Touch” and “Cursor” modes an unseen gamepad with no buttons is plugged in for it.
 Ограничение FPS: 	FPS limit: 
 нет	none
 Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Fewer frames — less battery use, the same game speed (UPS). 30 frames — about a fifth fewer watts.
@@ -384,7 +342,6 @@ HUD	HUD
 \nРазмер: считаю…	\nSize: counting…
  · вход с твоего подтверждения	 · enters with your approval
  · на одного игрока	 · for one player
-%s\n→ %s\n\n%.2f из %.2f ГБ, %.0f МБ/с\n%s\n\nНе закрывайте приложение. Если перенос прервётся, он продолжится при следующем запуске.	%s\n→ %s\n\n%.2f of %.2f GB, %.0f MB/s\n%s\n\nDo not close the app. If the move is cut off, it goes on at the next start.
 FNative: ответный код	FNative: answer code
 FNative: приглашение в сеть	FNative: network invite
 IPv6 напрямую	IPv6 directly
@@ -392,7 +349,6 @@ PIN из 6 цифр (не в QR, сообщи его отдельно)	6-digit P
 PIN хоста	Host's PIN
 STUN-серверы (через пробел):	STUN servers (separated by spaces):
 UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — random)
-Адреса в QR: 	Addresses in the QR: 
 Без камеры: выбери фото с QR или вставь код	No camera: pick a photo with the QR or paste the code
 Без срока	No time limit
 Без сторонних серверов	No third-party servers
@@ -413,7 +369,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Закрыть камеру	Close camera
 Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Slows down the game itself: at 30 UPS the factory runs half as fast, but the phone uses less power. Do not use it in a network game: the game will fall behind the server.
 Запустить игру	Start the game
-Запустить тест сети	Run network test
 Защита:	Protection:
 Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n	The game will close (save it first), the files will move, then the game starts from the new place.\n\n
 Игра не зависла — пожалуйста, не закрывайте приложение.	The game is not frozen — please do not close the app.
@@ -428,21 +383,18 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Камера	Camera
 Канал к хосту	Link to the host
 Код	Code
-Код повреждён	The code is damaged
 Копировать код	Copy code
 Локальная сеть (одна Wi-Fi)	Local network (one Wi-Fi)
 Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Local network, IPv6 and router, no requests to third-party STUN servers. Will not connect behind the operator's CGNAT.
 Меню: «Управление» (Тач / Курсор, размер курсора, это обучение), «Темы» кнопок, «Производительность» (HUD), «Сеть» (игра по сети).	Menu: «Controls» (Touch / Cursor, cursor size, this tutorial), «Themes» of the keys, «Performance» (HUD), «Network» (network play).
 Мобильный интернет	Mobile internet
 На фото не найден QR-код	No QR code found in the photo
-Настройки сети (для создания)	Network settings (for creating)
 Не сохранено: 	Not saved: 
 Новое приглашение (старое перестанет пускать)	New invite (the old one stops letting players in)
 Новый игрок	New player
 Обновление установлено — перезапускаю игру…	Update installed — restarting the game…
 Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Shared storage (Download/factorio):\n+ visible in file managers and from a computer over USB: mods, saves, replacing the game;\n+ stays when the app is uninstalled; one folder for FNative and FNative Lab (if installed);\n− slower: loading, saving and installing updates go through Android's layer (FUSE).
 Ограничение UPS: 	UPS limit: 
-Один телефон создаёт сеть и показывает QR-приглашение, остальные его сканируют. Чужих серверов нет, всё зашифровано (AES-256-GCM). Игроков может быть сколько угодно (лимит — в настройках).	One phone creates the network and shows a QR invite, the others scan it. No third-party servers, everything is encrypted (AES-256-GCM). Any number of players (the limit is in the settings).
 Одноразовое приглашение (одно на игрока)	One-time invite (one per player)
 Около 7 секунд на пакет, потом игра перезапустится сама.	About 7 seconds per package, then the game restarts by itself.
 Остановить сеть	Stop network
@@ -459,7 +411,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Перенос игры	Moving the game
 Перенос не начат: 	Move not started: 
 Перенос прервался: 	Move cut off: 
-Пинг в HUD: любая сетевая игра (LAN, серверы factorio.com, наша сеть)	Ping in the HUD: any network game (LAN, factorio.com servers, our network)
 Пинг и поддержка связи, с	Ping and keepalive, s
 Повторить	Retry
 Поделиться	Share
@@ -478,8 +429,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Пробивка NAT длится, с	NAT hole punching lasts, s
 Пробивка NAT через STUN	NAT hole punching via STUN
 Проброс порта на роутере (UPnP)	Port forwarding on the router (UPnP)
-Проверяет, как к этому телефону можно подключиться: адреса, IPv6, тип NAT (STUN), проброс порта на роутере (UPnP). Сделай его на телефоне, который будет хостом. Отчёт сохраняется в Download/FactorioNative.	Checks how this phone can be reached: addresses, IPv6, NAT type (STUN), port forwarding on the router (UPnP). Run it on the phone that will be the host. The report is saved in Download/FactorioNative.
-Проверяю… (около 5 секунд)	Checking… (about 5 seconds)
 Пустить	Let in
 Пути подключения:	Connection paths:
 Расположение игры	Game location
@@ -488,8 +437,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Сейчас: внутренняя память приложения	Now: the app's internal storage
 Сейчас: общая память (Download)	Now: shared storage (Download)
 Сеть не запустилась: 	The network did not start: 
-Сеть: выключена	Network: off
-Сеть: жду код приглашения	Network: waiting for an invite code
 Скопировано	Copied
 Собираю адреса… (до 6 с)	Collecting addresses… (up to 6 s)
 Создать сеть	Create network
@@ -498,7 +445,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Срок приглашения, минут (0 — без срока)	Invite lifetime, minutes (0 — no limit)
 Стандарт	Standard
 Строгая защита	Strict protection
-Тест сети	Network test
 Только локальная сеть: телефоны в одной Wi-Fi. Никаких запросов в интернет. Игроки входят без подтверждения.	Local network only: phones on one Wi-Fi. No requests to the internet. Players enter without approval.
 Устанавливается обновление игры	Installing the game update
 Фото с QR-кодом	Photo with a QR code
@@ -516,8 +462,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 пинг –	ping –
 считаю…	counting…
 хочет подключиться к твоей сети.	wants to connect to your network.
-▸ Плюсы и минусы (развернуть)	▸ Pros and cons (expand)
-▾ Плюсы и минусы (свернуть)	▾ Pros and cons (collapse)
 %d %% · %.2f из %.2f ГБ · %.0f МБ/с	%d %% · %.2f of %.2f GB · %.0f MB/s
 Не закрывайте приложение. Если перенос прервётся, он продолжится при следующем запуске.	Do not close the app. If the move is cut off, it goes on at the next start.
 внутренняя память	internal storage
@@ -529,22 +473,9 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 . Интерфейс игры при апскейле крупнее.	. With upscaling the game's interface is larger.
 Графика	Graphics
 Игра рисует 	The game draws 
-Меньше — дисплей растягивает картинку сам (бесплатно для видеокарты).	Lower — the display stretches the picture itself (free for the GPU).
-Меняется сразу, без перезапуска: игра пересоздаёт свои буферы, как при изменении размера окна (короткая заминка). Применяется, когда отпускаешь ползунок.	Changes at once, no restart: the game remakes its buffers as when a window is resized (a short hitch). Applied when you let go of the slider.
 , рендер 	, renderer 
-Рендер Vulkan (эксперимент: на Adreno энергии не экономит; на Mali текстуры переводятся в ETC2). Без подходящего устройства — OpenGL ES	Vulkan renderer (experiment: saves no power on Adreno; on Mali textures are converted to ETC2). Without a suitable device — OpenGL ES
 Шаг   ЦП потока симуляции %.2f мс, ЦП всей игры %.2f мс на шаг (%d шагов)\n\n	Tick  update thread CPU %.2f ms, whole game CPU %.2f ms per tick (%d ticks)\n\n
-Нативный Vulkan (вместе с «Рендер Vulkan»: рендер игры напрямую на Vulkan 1.1, без перевода вызовов OpenGL; первая проба)	Native Vulkan (with “Vulkan renderer”: the game renders straight on Vulkan 1.1, no OpenGL call translation; first try)
-\nОтладка (журналы в Download/FactorioNative; пришлите их вместе с fnative.log):	\nDebugging (logs in Download/FactorioNative; send them with fnative.log):
-Зависания интерфейса — anr.log: где стоит программа, когда Android пишет «не отвечает»	UI freezes — anr.log: where the app is when Android says “not responding”
-Загрузка потоков ЦП — threads.log: каждую секунду ЦП по потокам и частоты ядер	CPU thread load — threads.log: CPU per thread and core frequencies every second
-Профиль ЦП — prof.log: на какие функции игры уходит ЦП и медленные тики (немного замедляет)	CPU profile — prof.log: which game functions use the CPU, and slow ticks (slows down a little)
-\nЭта версия игры не смогла сжимать в ETC2 сама: кэш атласов выключен.	\nThis game version could not compress to ETC2 itself: the atlas cache is off.
-Размер кэша атласов игры: %d МБ	Game atlas cache size: %d MB
-Рендер Vulkan (нативный: игра рисует сама через Vulkan 1.1, без OpenGL; эксперимент). Без подходящего устройства — OpenGL ES	Vulkan renderer (native: the game draws through Vulkan 1.1 itself, no OpenGL; experimental). Without a suitable device — OpenGL ES
-\nРендер и кэш — при следующем запуске игры. Сейчас:	\nRenderer and cache — on the next start of the game. Now:
 OpenGL ES	OpenGL ES
-Vulkan (нативный, эксперимент; без подходящего устройства — OpenGL ES)	Vulkan (native, experimental; without a suitable device — OpenGL ES)
 Кэш атласов игры — быстрая загрузка со второго запуска (~0,7 ГБ в папке игры)	Game atlas cache — fast loading from the second start (~0.7 GB in the game folder)
 Перезапустить игру	Restart the game
 Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт.	Restart the game? The game is not saved: unsaved progress is lost.
@@ -555,7 +486,6 @@ Vulkan (нативный, эксперимент; без подходящего 
 Сбросить	Reset
 Кэш атласов удалён	Atlas cache deleted
 Рендер	Renderer
-Чем игра рисует картинку. Меняется после перезапуска игры. Сейчас:	What the game draws with. Changes after the game restarts. Now:
 Прозрачные кнопки	See-through buttons
 Видимость кнопок: 	Button visibility: 
 OpenGL ES — нативный на 97 %	OpenGL ES — 97 % native
@@ -612,13 +542,10 @@ ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (system, OpenGL ES
 Последнее предупреждение	Last warning
 Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	Really shrink the textures forever? The only way back is uninstalling the app and a new install of the game from scratch (download from factorio.com or unpack the archive).\n\nIt takes a few minutes. The game shows the shrunk textures after a restart.
 Сжать навсегда	Shrink forever
-Сжимаю текстуры: 0%	Shrinking textures: 0%
 Сжимаю текстуры: 	Shrinking textures: 
 Текстуры сжаты	Textures shrunk
 Сжатие закончилось с ошибками	Compression finished with errors
 Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска (кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt	Shrunk %d of %d PNG, %d MB → %d MB. The game shows them after a restart (the atlas cache is built again, the first load takes longer).\nReport: Download/FactorioNative/compression-report.txt
-Автоповорот экрана	Screen auto-rotate
-Выключен — экран остаётся в том положении, в котором он сейчас (книжное, альбомное влево или вправо), как ни поворачивай телефон.	Off — the screen stays the way it is now (portrait, landscape left or right), however you turn the phone.
 Работать в фоне	Run in the background
 Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.	The minimized game does not stop: the factory, the network and the chat go on, no sound plays. A notification stays in the shade. Uses battery.
 Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	OpenGL ES renderer only (“Graphics” → “Renderer”): with native Vulkan the game stops in the background.
@@ -626,14 +553,12 @@ ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (system, OpenGL ES
 FNative работает в фоне	FNative runs in the background
 Игра и сеть не остановлены. Звук выключен. Нажми, чтобы вернуться.	The game and the network are not stopped. Sound is off. Tap to return.
  ГБ	 GB
-RAM в HUD: память игры, как её считает Android (вместе с видеопамятью), раз в 5 с	RAM in the HUD: the game's memory as Android counts it (video memory included), every 5 s
 Клавиатура в стиле игры	Keyboard in the game's style
 Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.	An on-screen keyboard made of the game's buttons instead of the system one: the phone's language layout and English, symbols. Not shown while a keyboard is connected.
 Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Takes effect after a game restart (“Graphics” → “Restart the game”). Turn it off if the game crashes or runs out of memory.
 Ошибка в коде кнопки 	Error in the code of key 
  — подробности в редакторе	 — details in the editor
 Кнопка	Key
-Свойства	Properties
 Копия	Copy
 Удалить	Delete
 Библиотека	Library
@@ -641,8 +566,6 @@ RAM в HUD: память игры, как её считает Android (вмес�
 Сброс	Reset
 Правка	Edit
 Применить	Apply
-Механика	Mechanic
-Шаблон	Template
 Справка	Help
 Консоль (print, ошибки)	Console (print, errors)
 Очистить	Clear
@@ -652,24 +575,16 @@ RAM в HUD: память игры, как её считает Android (вмес�
 Не сохранять	Don't save
 Не удалось сохранить: 	Could not save: 
 Управление сохранено	Controls saved
-Вернуть наше управление по умолчанию? Свои кнопки и правки библиотеки пропадут (после «Готово»).	Bring back our default controls? Your keys and library changes are lost (after “Done”).
 Вернуть	Bring back
 ошибка в коде	error in the code
 Новая кнопка	New key
 Удалить кнопку 	Delete the key 
 Надпись	Label
-Надпись (новая строка — две строки)	Label (a new line — two lines)
-ID (латиница и цифры; по нему кнопку находит код других: button("ctrl"))	ID (Latin letters and digits; other keys' code finds the key by it: button("ctrl"))
 Ширина, dp	Width, dp
 Высота, dp	Height, dp
-Свойства кнопки	Key properties
 ID: латиница, цифры и _, не с цифры	ID: Latin letters, digits and _, not starting with a digit
 Такой ID уже есть	This ID is taken
-Библиотека механик (mech.lua)	Mechanics library (mech.lua)
-Код: 	Code: 
 ✓ работает	✓ works
-Заменить код шаблоном	Replace the code with a template
-Справка: что можно звать из кода кнопки	Help: what a key's code may call
 Клавиша (держать)	Key (hold)
 Касание / удержание	Tap / hold
 Залипание	Latch
@@ -677,35 +592,20 @@ ID: латиница, цифры и _, не с цифры	ID: Latin letters, dig
 Кнопка мыши	Mouse button
 Макрос	Macro
 Свой код	Own code
-Своё управление	Own controls
-Редактор управления	Controls editor
-Свои кнопки: ✎ — двигать, менять размер, добавлять и удалять, у каждой кнопки свой код на Lua. За основу взяты наши кнопки и их механики.	Your own keys: ✎ — move, resize, add and delete them; each key has its own Lua code. Our keys and their mechanics are the starting point.
-Недоступно: в этой сборке нет Lua (libfnlua.so).	Not available: this build has no Lua (libfnlua.so).
-Обучение показывает стандартные кнопки: выключи «Своё управление»	The tutorial shows the standard keys: turn “Own controls” off
 Параметры	Settings
 Параметры кнопки: 	Key settings: 
-К кнопке	To the key
-Доп. справка	More help
 Редактировать	Edit
 Копировать	Copy
 Код скопирован	Code copied
 Библиотека скопирована	Library copied
 Справка скопирована	Help copied
-Справка: функции для кода кнопки	Help: functions for a key's code
  — развернуть	 — open
  — свернуть	 — fold
 Функции	Functions
 Минимальное управление	Minimal controls
 Выберите управление	Choose the controls
 Поменять можно в любой момент: шестерёнка → «Управление».	You can change it any time: gear → "Controls".
-Столбец клавиш и стик слева. Карандаш — свои кнопки и их код на Lua.	Keys column and stick on the left. Pencil: your own keys and their Lua code.
-Столбец клавиш и стик слева.	Keys column and stick on the left.
-Клавиши и стик слева; карандаш — свои кнопки на Lua.	Keys and stick on the left; pencil: your own keys in Lua.
-Клавиши и стик слева.	Keys and stick on the left.
 Обучение	Tutorial
-Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти	ASTC atlas compression — 3–4 times less video memory
-только прозрачные спрайты	transparent sprites only
-Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз).	The first start takes longer: the atlases are re-encoded (once, with the atlas cache).
  — в игре не найдены	 — not found in the game
 (копия)	(copy)
 (пусто)	(empty)
@@ -1113,7 +1013,6 @@ UPnP: роутер отказал в пробросе. 	UPnP: the router refused
 Сжимаю звук: 	Compressing sound: 
 Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Really compress the sound forever? The only way back is uninstalling the app and installing the game again from scratch (download from factorio.com or unpack an archive).\n\nThis takes a few minutes. The game uses the new sound after a restart.
 Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Makes the game's sound files smaller on disk: less space, simpler sound. Forever: cannot be undone.
-ASTC — меньше всего видеопамяти, первая загрузка дольше	ASTC — least video memory, longer first load
 Формат текстур (выбран для этого видеочипа; применится после перезапуска)	Texture format (chosen for this GPU; applies after a restart)
 Формат текстур: этот видеочип работает только с ASTC	Texture format: this GPU works with ASTC only
 Атласы кодируются из исходных картинок игры: в 3–4 раза меньше видеопамяти и меньше нагрузка на память видеочипа (меньше нагрев). Первая загрузка дольше, дальше — из кэша.	The atlases are encoded from the game's source images: 3–4 times less video memory and less load on the GPU's memory (less heat). The first load is longer, then from the cache.

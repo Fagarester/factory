@@ -1,14 +1,9 @@
 # FNative: source (Russian)	translation; \n is a line break
 График времени кадра	Wykres czasu klatki
-ЦП по ядрам	CPU na rdzeń
-Частота ГП	Taktowanie GPU
 ЦП –	CPU –
 ГП –	GPU –
 ЦП 	CPU 
-cpu%d %5s/%-5s МГц %4s	cpu%d %5s/%-5s MHz %4s
-\nигра  %d%% всех ядер	\ngra  %d%% wszystkich rdzeni
 ГП 	GPU 
-%s\nчастота %s/%s МГц\nзагрузка %s	%s\ntaktowanie %s/%s MHz\nobciążenie %s
 зарядка	wczytywanie
 Замер: ждём загрузку карты…	Pomiar: czekam na wczytanie mapy…
  с	 s
@@ -40,8 +35,6 @@ Ctrl\nПКМ	Ctrl\nPPM
  мс	 ms
 Пауза между касаниями, за которую второе касание зажимает левую кнопку: двойной клик или перетаскивание.	Przerwa między dwoma dotknięciami, w której drugie trzyma lewy przycisk: dwuklik lub przeciąganie.
 Начать обучение управлению	Uruchom samouczek sterowania
-HUD сверху: FPS, UPS, ватты, загрузка ЦП и ГП	HUD u góry: FPS, UPS, waty, obciążenie CPU i GPU
-Панели под HUD:	Pola pod HUD:
 Обучение управлению	Samouczek sterowania
 Покажу, что делает каждая кнопка. Полупрозрачный палец повторяет жест. Нажимайте «Далее».	Pokazuję, co robi każdy klawisz. Przezroczysty palec powtarza gest. Dotknij „Dalej”.
 Стик — левая часть экрана	Drążek — lewa część ekranu
@@ -90,44 +83,19 @@ Ctrl → панель предметов	Ctrl → pasek przedmiotów
   ·  кнопку в рамке можно попробовать самому	  ·  klawisz w ramce możesz wypróbować sam
 Далее	Dalej
 Готово	Gotowe
-\nВ выбранной папке нет игры (нужен bin/arm64/factorio).	\nWybrany folder nie zawiera gry (potrzebny jest bin/arm64/factorio).
-FNative — лаунчер Factorio для Android (тест)\nНеофициальный, не одобрен Wube. Бесплатно и некоммерчески.	FNative — launcher Factorio na Androida (test)\nNieoficjalny, niewspierany przez Wube. Darmowy i niekomercyjny.
-\nПапка игры (в ней bin и data) или путь к bin/arm64/factorio:	\nFolder gry (z bin i data) lub ścieżka do bin/arm64/factorio:
-Выбрать папку игры…	Wybierz folder gry…
-\nНе открыть выбор папки: 	\nNie można otworzyć wyboru folderu: 
 Разрешить доступ к файлам	Zezwól na dostęp do plików
 Запустить	Uruchom
-\nПеременные (по одной на строку: ИМЯ=значение; строка с # выключена).\n	\nZmienne (jedna na wiersz: NAZWA=wartość; wiersz z # jest wyłączony).\n
-Сохраняются в Download/FactorioNative/env.txt при запуске.	Zapisywane do Download/FactorioNative/env.txt przy uruchomieniu.
 Разрешение экрана: 	Rozdzielczość ekranu: 
-% — выход 	% — wyjście 
- (растягивает дисплей до 	 (ekran rozciąga do 
-, бесплатно)	, za darmo)
  (родное)	 (natywna)
 Масштаб рендера: 	Skala renderowania: 
-%\nИгра рисует 	%\nGra rysuje 
- → GSR/билинейный до 	 → GSR/dwuliniowo do 
  → дисплей до 	 → ekran do 
-\nРисуется 	\nNarysowano: 
-% пикселей от родного экрана	% pikseli natywnego ekranu
-% — апскейл выключен, игра рисует 	% — skalowanie wyłączone, gra rysuje 
-\nРазрешение: выход игры (растягивает дисплей) и апскейл внутри него	\nRozdzielczość: wyjście gry (ekran je rozciąga) i skalowanie w jego obrębie
- (игра рисует меньше, GSR растягивает). Снижает нагрузку на видеокарту;	 (gra rysuje mniej, GSR rozciąga). Zmniejsza obciążenie GPU;
- при апскейле интерфейс игры крупнее.	 ze skalowaniem interfejs gry jest większy.
 ANGLE (системный, OpenGL ES через Vulkan) — если на телефоне его нет, будет обычный драйвер	ANGLE (systemowy, OpenGL ES przez Vulkan) — gdy go brak w telefonie, używany jest zwykły sterownik
-Показывать HUD: FPS, UPS, ватты (+ график времени кадра)	Pokaż HUD: FPS, UPS, waty (+ wykres czasu klatki)
 Апскейл включён	Skalowanie włączone
 Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — ostrzej (≈0,3 ms na klatkę)
 Билинейный — мягче, дешевле (≈0,15 мс)	Dwuliniowe — łagodniej, taniej (≈0,15 ms)
-\nНе удалось прочитать env.txt: 	\nNie udało się odczytać env.txt: 
-\nНе удалось записать env.txt: 	\nNie udało się zapisać env.txt: 
 Нет доступа к файлам: нажмите «Разрешить доступ к файлам».\n	Brak dostępu do plików: dotknij „Zezwól na dostęp do plików”.\n
 Не найден 	Nie znaleziono: 
 Не найдена папка 	Nie znaleziono folderu: 
-Игра найдена.\n	Znaleziono grę.\n
-\nСохранения и моды: 	\nZapisy i mody: 
-\nЖурнал загрузчика: 	\nLog launchera: 
-\nЖурнал игры: 	\nLog gry: 
 \nНе удалось записать config.ini: 	\nNie udało się zapisać config.ini: 
 Не удалось записать config.ini: 	Nie udało się zapisać config.ini: 
 Сохранение: 	Zapis: 
@@ -137,15 +105,6 @@ Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — ost
 выкл	wył.
 вкл	wł.
 \nПеременные: 	\nZmienne: 
-\nВидеокарта: 	\nGPU: 
- — BC-сжатие есть (тип Adreno)	 — ma kompresję BC (typ Adreno)
- — BC-сжатия нет (тип Mali)	 — brak kompresji BC (typ Mali)
-\nКэш ускоряет загрузку со второго запуска. Без BC игра сама сжимает текстуры в ETC2, и кэш атласов игры работает так же, как с BC.	\nPamięć podręczna przyspiesza ładowanie od drugiego uruchomienia. Bez BC gra sama kompresuje tekstury do ETC2, a pamięć atlasów gry działa tak jak z BC.
-\nЭта версия игры не смогла сжимать в ETC2 сама: кэш атласов выключен, поможет запасной кэш ETC2.	\nTa wersja gry nie mogła sama kompresować do ETC2: pamięć atlasów wyłączona, pomoże zapasowa pamięć ETC2.
-Кэш атласов игры — ~0,7 ГБ в папке игры	Pamięć atlasów gry — ~0,7 GB w folderze gry
-Запасной кэш ETC2 (нет BC, только если игра не сжимает в ETC2 сама) — ~3 ГБ в Download/FactorioNative/etc2-cache	Zapasowa pamięć ETC2 (brak BC, tylko gdy gra nie kompresuje sama do ETC2) — ~3 GB w Download/FactorioNative/etc2-cache
-Очистить кэши	Wyczyść pamięć podręczną
-Размер: атласы игры %d МБ, ETC2 %d МБ	Rozmiar: atlasy gry %d MB, ETC2 %d MB
  FPS, UPS, ватты, ЦП и ГП, сама закроется. Итог — файл bench-*.txt в Download/FactorioNative.	 FPS, UPS, waty, CPU i GPU, po czym się zamyka. Wynik: plik bench-*.txt w Download/FactorioNative.
  Не трогайте экран во время замера.	 Nie dotykaj ekranu podczas pomiaru.
 Запустить замер	Uruchom pomiar
@@ -185,7 +144,6 @@ factorio.com не сообщил размер	factorio.com nie podał rozmiaru
 Экранный геймпад вместо клавиш: игра включает своё управление для геймпада.	Gamepad na ekranie zamiast klawiszy: gra włącza własne sterowanie dla gamepada.
 Вибрация геймпада (экранного или подключённого)	Wibracje gamepada (ekranowego lub podłączonego)
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Wibracje w trybie klawiatury i myszy (Dotyk, Kursor)
-Вибрация — от событий игры: взрывы, выстрелы, урон. Сила — в игре: Настройки контроллера → Интенсивность вибрации. В режимах «Тач» и «Курсор» для неё подключается невидимый геймпад без кнопок.	Wibracje pochodzą ze zdarzeń w grze: wybuchy, strzały, obrażenia. Siła — w grze: Ustawienia kontrolera → Intensywność wibracji. W trybach „Dotyk” i „Kursor” podłączany jest do tego niewidoczny gamepad bez przycisków.
 Ограничение FPS: 	Limit FPS: 
 нет	brak
 Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Mniej klatek — mniejsze zużycie baterii, ta sama prędkość gry (UPS). 30 klatek — około jednej piątej mniej watów.
@@ -193,14 +151,6 @@ factorio.com не сообщил размер	factorio.com nie podał rozmiaru
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Podłączono klawiaturę lub mysz „%s” — sterowanie ekranowe ukryte
 Внешнее управление отключено — экранное управление снова на экране	Zewnętrzne sterowanie odłączone — sterowanie ekranowe wraca
 Распределитель памяти mimalloc (быстрее системного: меньше нагрузка ЦП на шаг игры)	Alokator pamięci mimalloc (szybszy od systemowego: mniej CPU na krok gry)
-Нативный Vulkan (вместе с «Рендер Vulkan»: рендер игры напрямую на Vulkan 1.1, без перевода вызовов OpenGL; первая проба)	Native Vulkan (with “Vulkan renderer”: the game renders straight on Vulkan 1.1, no OpenGL call translation; first try)
-\nОтладка (журналы в Download/FactorioNative; пришлите их вместе с fnative.log):	\nDebugowanie (logi w Download/FactorioNative; wyślij je razem z fnative.log):
-Зависания интерфейса — anr.log: где стоит программа, когда Android пишет «не отвечает»	Zawieszenia interfejsu — anr.log: gdzie stoi aplikacja, gdy Android pisze „nie odpowiada”
-Загрузка потоков ЦП — threads.log: каждую секунду ЦП по потокам и частоты ядер	Obciążenie wątków CPU — threads.log: co sekundę CPU na wątek i częstotliwości rdzeni
-Профиль ЦП — prof.log: на какие функции игры уходит ЦП и медленные тики (немного замедляет)	Profil CPU — prof.log: które funkcje gry zużywają CPU i wolne ticki (trochę spowalnia)
-\nЭта версия игры не смогла сжимать в ETC2 сама: кэш атласов выключен.	\nTa wersja gry nie mogła sama kompresować do ETC2: pamięć atlasów wyłączona.
-Размер кэша атласов игры: %d МБ	Rozmiar pamięci atlasów gry: %d MB
-Рендер Vulkan (нативный: игра рисует сама через Vulkan 1.1, без OpenGL; эксперимент). Без подходящего устройства — OpenGL ES	Renderer Vulkan (natywny: gra rysuje sama przez Vulkan 1.1, bez OpenGL; eksperyment). Bez odpowiedniego urządzenia — OpenGL ES
 Чат	Czat
 Сообщение	Wiadomość
 Отправить	Wyślij
@@ -223,7 +173,6 @@ factorio.com не сообщил размер	factorio.com nie podał rozmiaru
 Сообщения видят все игроки сети. Рация: держи микрофон над шестерёнкой и говори; двойной тап — говорить без удержания, ещё тап — выключить.	Wszyscy gracze sieci widzą wiadomości. Krótkofalówka: przytrzymaj mikrofon nad zębatką i mów; podwójne dotknięcie — mów bez trzymania, kolejne dotknięcie — wyłącz.
 Рация включена без удержания: нажми ещё раз, чтобы выключить	Krótkofalówka włączona bez trzymania: dotknij ponownie, aby wyłączyć
  ГБ	 GB
-RAM в HUD: память игры, как её считает Android (вместе с видеопамятью), раз в 5 с	RAM w HUD: pamięć gry liczona przez Androida (z pamięcią wideo), co 5 s
 Клавиатура в стиле игры	Klawiatura w stylu gry
 Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.	Klawiatura ekranowa z przycisków gry zamiast systemowej: układ języka telefonu i angielski, symbole. Nie pojawia się przy podłączonej klawiaturze.
 \n\nКартинка станет хуже, место на диске освободится. Скорость игры и видеопамять не изменятся.\n\n	\n\nObraz będzie gorszy, zwolni się miejsce na dysku. Szybkość gry i pamięć wideo się nie zmienią.\n\n
@@ -486,7 +435,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Параметры кнопки: 	Ustawienia klawisza: 
 Пароль QR — скажи его игрокам отдельно от QR (голосом, сообщением). Без пароля QR не прочитать.	Hasło QR — przekaż je graczom osobno od QR (głosem, wiadomością). Bez hasła QR nie da się odczytać.
 Пароль приглашения	Hasło zaproszenia
-Первый запуск дольше: атласы перекодируются (с кэшем атласов — один раз).	Pierwsze uruchomienie trwa dłużej: atlasy są ponownie kodowane (raz, z pamięcią podręczną atlasów).
 Перезапустить	Uruchom ponownie
 Перезапустить игру	Uruchom grę ponownie
 Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт.	Uruchomić grę ponownie? Gra nie zostanie zapisana: niezapisany postęp przepadnie.
@@ -602,14 +550,12 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Сетка	Siatka
 Сеть	Sieć
 Сеть не запустилась: 	Sieć się nie uruchomiła: 
-Сжатие атласов ASTC — в 3–4 раза меньше видеопамяти	Kompresja atlasów ASTC — 3–4 razy mniej pamięci wideo
 Сжатие закончилось с ошибками	Kompresja zakończona z błędami
 Сжатие текстур (	Kompresja tekstur (
 Сжатие текстур игры	Kompresja tekstur gry
 Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска (кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt	Zmniejszono %d z %d PNG, %d MB → %d MB. Gra pokaże je po ponownym uruchomieniu (pamięć podręczna atlasów zbuduje się od nowa, pierwsze wczytywanie potrwa dłużej).\nRaport: Download/FactorioNative/compression-report.txt
 Сжать навсегда	Zmniejsz na zawsze
 Сжимаю текстуры: 	Zmniejszanie tekstur: 
-Сжимаю текстуры: 0%	Zmniejszanie tekstur: 0%
 Сила неона, %	Siła neonu, %
 Сила фильтра, % (0 — оригинал, 100 — цвет надписи)	Siła filtra, % (0 — oryginał, 100 — kolor napisu)
 Сила эффекта, %	Siła efektu, %
@@ -756,7 +702,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 стрелки	strzałki
 считаю…	liczę…
 тогда станет видно и форму.	wtedy widoczny będzie też kształt.
-только прозрачные спрайты	tylko przezroczyste sprite’y
 хочет подключиться к твоей сети.	chce połączyć się z twoją siecią.
 это не архив .xz	to nie jest archiwum .xz
 — без значка —	— bez ikony —
@@ -1061,7 +1006,6 @@ UPnP: роутер отказал в пробросе. 	UPnP: router odmówił p
 Сжимаю звук: 	Kompresuję dźwięk: 
 Точно сжать звук навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Новый звук игра возьмёт после перезапуска.	Na pewno skompresować dźwięk na zawsze? Powrót tylko przez odinstalowanie aplikacji i nową instalację gry od zera (pobrać z factorio.com lub rozpakować archiwum).\n\nTo zajmie kilka minut. Nowego dźwięku gra użyje po ponownym uruchomieniu.
 Уменьшает звуковые файлы игры на диске: меньше места, звук проще. Навсегда: вернуть нельзя.	Zmniejsza pliki dźwiękowe gry na dysku: mniej miejsca, prostszy dźwięk. Na zawsze: nie da się cofnąć.
-ASTC — меньше всего видеопамяти, первая загрузка дольше	ASTC — najmniej pamięci wideo, pierwsze wczytanie dłuższe
 Формат текстур (выбран для этого видеочипа; применится после перезапуска)	Format tekstur (wybrany dla tego GPU; zadziała po ponownym uruchomieniu)
 Формат текстур: этот видеочип работает только с ASTC	Format tekstur: ten GPU działa tylko z ASTC
 Атласы кодируются из исходных картинок игры: в 3–4 раза меньше видеопамяти и меньше нагрузка на память видеочипа (меньше нагрев). Первая загрузка дольше, дальше — из кэша.	Atlasy są kodowane z oryginalnych obrazów gry: 3–4 razy mniej pamięci wideo i mniejsze obciążenie pamięci GPU (mniej ciepła). Pierwsze wczytanie dłuższe, potem z pamięci podręcznej.

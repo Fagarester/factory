@@ -315,7 +315,10 @@ static void stall_check(double t) {
   static double since;
   static int dumped;
   static double test_at = -1;  // FN_PROF_STACKS_AT=<s>: one dump at that second (a test of the dump)
-  if (test_at < 0) test_at = getenv("FN_PROF_STACKS_AT") ? atof(getenv("FN_PROF_STACKS_AT")) : 0;
+  if (test_at < 0) {
+    const char *e = getenv("FN_PROF_STACKS_AT");
+    test_at = e ? atof(e) : 0;
+  }
   if (test_at > 0 && t - t0 >= test_at) test_at = 0, stall_dump(t);
   unsigned c = atomic_load(&tick_count);
   if (c != last_count || !c) {
