@@ -961,18 +961,45 @@ static int cached_level(owned *o, GLint level, const uint8_t *data, size_t size)
     return 1;  // not BC either: dropped
   }
   drain(o->name);
-  spool_put(o->name, level, lw, lh, 0, 0, lw, lh, data + sizeof hd, (lw + 7) / 8);
-  if (vk_put) {
-    vk_put(o->name, level, 0, 0, lw, lh, data + sizeof hd, hd.size);
-    st_cached++;
-    return 1;
-  }
+  const uint8_t *blocks = data + sizeof hd;
+  int bw = (lw + 7) / 8;
+  spool_put(o->name, level, lw, lh, 0, 0, lw, lh, blocks, bw);
+  // In pieces of 64 x 64 blocks (512 px), as the first start writes it: one upload of a whole 4096 x 4096 level (16 MB
+  // of ASTC) gave a wrong picture on Adreno 610 in both Vulkan and OpenGL ES, while the blocks read back for the cache
+  // were right (FNative-astc-diag, 2026-12-19). Partial edge blocks go last, in strips that reach the level's corner
+  // (Adreno 830's rule, edge_upload).
+  int fw = lw / 8, fh = lh / 8;
+  uint8_t *piece = malloc((size_t)64 * 64 * 16 > (size_t)(bw + (lh + 7) / 8) * 16 ? (size_t)64 * 64 * 16
+                                                                                  : (size_t)(bw + (lh + 7) / 8) * 16);
+  if (!piece) return 1;
   GLint pbo = 0;
-  r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
-  if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-  r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, 0, 0, lw, lh, ASTC_8X8, (GLsizei)hd.size, data + sizeof hd);
-  edge_note(o, level, lw, lh, 0, 0, lw, lh, data + sizeof hd, (lw + 7) / 8);  // later writes into its edge keep it
-  if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
+  if (!vk_put) {
+    r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
+    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+  }
+  for (int by = 0; by < fh; by += 64)
+    for (int bx = 0; bx < fw; bx += 64) {
+      int cw = bx + 64 > fw ? fw - bx : 64, ch = by + 64 > fh ? fh - by : 64;
+      for (int r = 0; r < ch; r++) memcpy(piece + (size_t)r * cw * 16, blocks + ((size_t)(by + r) * bw + bx) * 16, (size_t)cw * 16);
+      if (vk_put) vk_put(o->name, level, bx * 8, by * 8, cw * 8, ch * 8, piece, (size_t)cw * ch * 16);
+      else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, bx * 8, by * 8, cw * 8, ch * 8, ASTC_8X8, cw * ch * 16, piece);
+    }
+  int bh = (lh + 7) / 8;
+  if (fh < bh) {  // the partial last row, from x 0 to the corner
+    const uint8_t *row = blocks + (size_t)fh * bw * 16;
+    if (vk_put) vk_put(o->name, level, 0, fh * 8, lw, lh - fh * 8, row, (size_t)bw * 16);
+    else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, 0, fh * 8, lw, lh - fh * 8, ASTC_8X8, bw * 16, row);
+  }
+  if (fw < bw) {  // the partial last column, from y 0 to the corner
+    for (int y = 0; y < bh; y++) memcpy(piece + (size_t)y * 16, blocks + ((size_t)y * bw + fw) * 16, 16);
+    if (vk_put) vk_put(o->name, level, fw * 8, 0, lw - fw * 8, lh, piece, (size_t)bh * 16);
+    else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, fw * 8, 0, lw - fw * 8, lh, ASTC_8X8, bh * 16, piece);
+  }
+  free(piece);
+  if (!vk_put) {
+    edge_note(o, level, lw, lh, 0, 0, lw, lh, blocks, bw);  // later writes into its edge keep it
+    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
+  }
   st_cached++;
   return 1;
 }
