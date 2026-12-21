@@ -161,6 +161,6 @@ final class Updates {
                         toast(a, Tr.t("Нет браузера: ") + PAGE);
                     }
                 });
-        w.width(520);
+        w.show().width(520);
     }
 }

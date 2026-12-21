@@ -15,6 +15,9 @@
 #include <pthread.h>
 #include <setjmp.h>
 #include <signal.h>
+#include <stdatomic.h>
+#include <sys/syscall.h>
+#include <sys/uio.h>
 #include <sys/auxv.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -255,18 +258,102 @@ typedef struct {
   void (*restorer)(void);
 } g_sigaction;
 
+// A crash (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT): the fault, the registers and the frame chain into fnative.log
+// (category core) before the game's own handler, which on Android often dies before its stack trace.
+static void (*game_crash[32])(int, siginfo_t *, void *);
+
+static int mem_ok(const void *p, size_t n) {  // readable: process_vm_readv answers EFAULT instead of faulting
+  uint8_t buf[16];
+  struct iovec l = {buf, n}, r = {(void *)p, n};
+  return n <= sizeof buf && syscall(SYS_process_vm_readv, getpid(), &l, 1, &r, 1, 0) == (long)n;
+}
+
+static void crash_where(const char *what, uintptr_t pc) {
+  register uintptr_t x30 __asm__("x30") = pc;  // without the pointer authentication bits
+  __asm__("hint #7" : "+r"(x30));
+  pc = x30;
+  uintptr_t lo = (uintptr_t)fn_img.base;
+  if (pc >= lo && pc < lo + fn_img.span) {
+    const Elf64_Sym *sy = fn_symbol_at(&fn_img, pc);
+    FNLOG(FNLOG_CORE, "crash: %s game+0x%lx %s+0x%lx", what, (unsigned long)(pc - lo),
+          sy ? fn_img.strtab + sy->st_name : "?", sy ? (unsigned long)(pc - lo - sy->st_value) : 0ul);
+    return;
+  }
+  Dl_info d;
+  if (dladdr((void *)pc, &d) && d.dli_fname) {
+    const char *lib = strrchr(d.dli_fname, '/');
+    FNLOG(FNLOG_CORE, "crash: %s %s+0x%lx %s+0x%lx", what, lib ? lib + 1 : d.dli_fname,
+          (unsigned long)(pc - (uintptr_t)d.dli_fbase), d.dli_sname ? d.dli_sname : "?",
+          d.dli_saddr ? (unsigned long)(pc - (uintptr_t)d.dli_saddr) : 0ul);
+  } else {
+    FNLOG(FNLOG_CORE, "crash: %s 0x%lx", what, (unsigned long)pc);
+  }
+}
+
+static void crash_first(int sig, siginfo_t *si, void *ctx) {
+  static atomic_int once;
+  if (!atomic_exchange(&once, 1)) {
+    ucontext_t *uc = ctx;
+    char name[32] = "";
+    pthread_getname_np(pthread_self(), name, sizeof name);
+    FNLOG(FNLOG_CORE, "crash: signal %d code %d at 0x%lx, thread %d %s", sig, si->si_code, (unsigned long)si->si_addr,
+          (int)gettid(), name);
+    const unsigned long *x = (const unsigned long *)uc->uc_mcontext.regs;
+    for (int i = 0; i < 31; i += 4)
+      FNLOG(FNLOG_CORE, "crash: x%d %lx %lx %lx %lx", i, x[i], i + 1 < 31 ? x[i + 1] : 0, i + 2 < 31 ? x[i + 2] : 0,
+            i + 3 < 31 ? x[i + 3] : (unsigned long)uc->uc_mcontext.sp);
+    crash_where("pc", uc->uc_mcontext.pc);
+    crash_where("lr", x[30]);
+    uintptr_t fp = x[29];
+    for (int i = 0; i < 40 && fp && !(fp & 7) && mem_ok((void *)fp, 16); i++) {
+      uintptr_t *rec = (uintptr_t *)fp;
+      if (!rec[1]) break;
+      crash_where("<-", rec[1]);
+      if (rec[0] <= fp) break;
+      fp = rec[0];
+    }
+  }
+  if (game_crash[sig]) game_crash[sig](sig, si, ctx);
+  else signal(sig, SIG_DFL), raise(sig);
+}
+
+static int crash_sig(int sig) { return sig == SIGSEGV || sig == SIGBUS || sig == SIGILL || sig == SIGFPE || sig == SIGABRT; }
+
+// the game sets its crash handler with signal() (glibc: BSD semantics, SA_RESTART)
+static void *s_signal(int sig, void *h) {
+  if (!crash_sig(sig) || (uintptr_t)h <= 1) {
+    if (sig > 0 && sig < 32) game_crash[sig] = NULL;
+    return (void *)signal(sig, (sighandler_t)h);
+  }
+  struct sigaction a, o;
+  memset(&a, 0, sizeof a);
+  a.sa_sigaction = crash_first;
+  a.sa_flags = SA_SIGINFO | SA_RESTART;
+  void *prev = game_crash[sig];
+  if (sigaction(sig, &a, &o)) return SIG_ERR;
+  game_crash[sig] = (void (*)(int, siginfo_t *, void *))h;
+  return o.sa_sigaction == crash_first ? prev : (void *)o.sa_sigaction;
+}
+
 static int s_sigaction(int sig, const g_sigaction *act, g_sigaction *old) {
   struct sigaction a, o;
+  void (*prev_game)(int, siginfo_t *, void *) = sig > 0 && sig < 32 ? game_crash[sig] : NULL;
   if (act) {
     memset(&a, 0, sizeof a);
     a.sa_sigaction = act->handler;
+    if (sig > 0 && sig < 32) game_crash[sig] = NULL;
+    if (crash_sig(sig) && (uintptr_t)act->handler > 1) {  // a one-argument handler takes the three as well (AAPCS64)
+      game_crash[sig] = (void (*)(int, siginfo_t *, void *))act->handler;
+      a.sa_sigaction = crash_first;
+      a.sa_flags |= SA_SIGINFO;
+    }
     memcpy(&a.sa_mask, act->mask, sizeof a.sa_mask);
     a.sa_flags = act->flags & ~0x04000000;  // SA_RESTORER is set by libc itself
   }
   int r = sigaction(sig, act ? &a : NULL, old ? &o : NULL);
   if (r == 0 && old) {
     memset(old, 0, sizeof *old);
-    old->handler = (void *)o.sa_sigaction;
+    old->handler = o.sa_sigaction == crash_first ? (void *)prev_game : (void *)o.sa_sigaction;
     memcpy(old->mask, &o.sa_mask, sizeof o.sa_mask);
     old->flags = (int)o.sa_flags;
   }
@@ -540,6 +627,7 @@ static const struct { const char *name; void *fn; } shims[] = {
   S("makecontext", fn_makecontext),
   // signals
   S("sigaction", s_sigaction),
+  S("signal", s_signal),
   // netdb / resolver
   S("getaddrinfo", s_getaddrinfo),
   S("freeaddrinfo", s_freeaddrinfo),

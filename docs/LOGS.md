@@ -12,7 +12,7 @@ the check boxes. A category that is off costs one test of a global bit (`common/
 
 | Name | What it writes |
 |---|---|
-| core | loader: loading, hooks, settings of the start |
+| core | loader: loading, hooks, settings of the start; on a crash (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) "crash:" lines — signal, fault address, registers, pc, lr and the frame chain by library or game symbol — before the game's own handler |
 | game | the game's own stdout (many lines; `factorio-current.log` is written by the game anyway) |
 | sdl | window, text input, background run, screenshots |
 | audio | the game's audio devices, volume while the walkie-talkie talks |

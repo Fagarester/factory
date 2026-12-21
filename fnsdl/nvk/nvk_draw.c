@@ -824,6 +824,19 @@ static VkPipeline pipeline(nvk_pso *p) {
   key[2] = (uint64_t)spec.mode | (uint64_t)(uint32_t)spec.w << 8 | (uint64_t)(uint32_t)spec.h << 36;
   for (size_t i = 0; i < p->npipes; i++)
     if (!memcmp(p->pipes[i].key, key, sizeof key)) return p->pipes[i].pipe;
+  // The game's GPU block compression (TextureProcessor: draws into RGBA32UI / RG32UI, then copies the texels into a
+  // BC texture) never works without BC in Vulkan: the copy into a texture held as ETC2 is skipped (nvk_copy_image_sub),
+  // its self-test fails and the game compresses on the CPU. There its pipelines are not made: one of its shaders
+  // (program 4/19, into RGBA32UI) crashed the shader compiler of the Adreno 660 driver (libllvm-glnext.so,
+  // Snapdragon 888, 2026-12-21). Its draws are skipped; the self-test fails as before. With BC: as before.
+  for (int i = 0; !vk.has_bc && i < S.t.ncolor && i < 2; i++)
+    if (S.t.color[i]->format == VK_FORMAT_R32G32B32A32_UINT || S.t.color[i]->format == VK_FORMAT_R32G32_UINT) {
+      FNLOG(FNLOG_VKPIPE, "pipeline for program %u/%u into a block target (fmt %d): not made, the GPU block "
+            "compression's draw skipped", p->prog->vs, p->prog->fs, (int)S.t.color[i]->format);
+      p->pipes = realloc(p->pipes, (p->npipes + 1) * sizeof *p->pipes);
+      p->pipes[p->npipes++] = (pipe_entry){{key[0], key[1], key[2]}, VK_NULL_HANDLE};
+      return VK_NULL_HANDLE;
+    }
   static const VkSpecializationMapEntry spec_map[3] = {{100, 0, 4}, {101, 4, 4}, {102, 8, 4}};
   VkSpecializationInfo si = {3, spec_map, sizeof spec, &spec};
   VkPipelineShaderStageCreateInfo st[2] = {
@@ -890,6 +903,8 @@ static VkPipeline pipeline(nvk_pso *p) {
   ci.layout = p->prog->layout;
   ci.renderPass = S.compat;
   VkPipeline pipe = VK_NULL_HANDLE;
+  FNLOG(FNLOG_VKPIPE, "pipeline %llu: program %u/%u, %u colour (fmt %d), being made", (unsigned long long)n_pipe_built + 1,
+        p->prog->vs, p->prog->fs, (unsigned)S.t.ncolor, S.t.ncolor ? (int)S.t.color[0]->format : -1);
   double t0 = ms_now();
   VkResult r = vkCreateGraphicsPipelines(vk.dev, pcache, 1, &ci, NULL, &pipe);
   double dt = ms_now() - t0;

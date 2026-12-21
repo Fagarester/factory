@@ -1,7 +1,7 @@
 # FNative — текущее состояние (2026-12-21), начать отсюда
 
 Рабочая копия /root/factorio-native, ветка master → origin main (github.com/Fagarester/factory). Последний релиз
-**v0.445** (2026-12-21; FNative-0.445.apk). APK: out/FNative-<версия>-native-test.apk (копия в /sdcard/Download), подпись — ключ
+**v0.446** (2026-12-21; FNative-0.446.apk). APK: out/FNative-<версия>-native-test.apk (копия в /sdcard/Download), подпись — ключ
 /root/factorio-native-keys (не печатать, не коммитить). Push и релиз — только по команде пользователя.
 История по версиям: docs/history/ (до 12-01, 12-01…12-04, 12-04…12-16). Уроки: LEARNING.md (указатель по темам).
 
@@ -34,6 +34,9 @@ android/app/build.gradle). Тесты на ПК: `tests/pads/run.sh`, `tests/lua
 - Диагностика кэша ASTC (AstcDiag, FN_ASTC_DIAG; в master выключена): сборка x-astc-diag сама делает два запуска и
   сравнивает все уровни атласов в видеочипе с первым запуском (docs/LOGS.md «ASTC atlas cache diagnosis»).
 - Не проверено после исправления кэша: Adreno 610, лава Вулкана.
+- **v0.446**: окно обновления снова показывается (не было show()); Vulkan без BC — конвейеры сжатия видеочипом не
+  строятся (вылет компилятора драйвера Adreno 660); свой отчёт о вылете в fnative.log (core). Проверено на Snapdragon
+  888 и 8 Elite; на Dimensity 9300+ и Snapdragon 865 — ещё не запускалась (0.445 там работает).
 - Зависания 0.419–0.426 (поток звука в VORBIS_decode): подозреваются звуки ×5 с половинной частотой; после
   переустановки игры не повторялись (не доказано).
 - Выбор формата текстур с Turnip на Mi 10T — не проверен.
