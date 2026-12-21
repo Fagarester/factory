@@ -112,11 +112,11 @@ final class AstcDiag {
         StringBuilder sb = new StringBuilder();
         int bad = 0;
         for (String l : r.split("\n")) {
-            if (l.startsWith("idle:")) sb.append(l).append('\n');
+            if (l.startsWith("idle:") || l.startsWith("start:")) sb.append(l).append('\n');
             else if (l.contains("differ") && bad++ < 5) sb.append(l).append('\n');
         }
-        int first = r.indexOf("idle:");
-        boolean checked = first >= 0 && !r.startsWith("checked 0 levels", r.indexOf("checked", first));
+        // checked: any level compared at all (its line comes after the first "idle", once the game saves the cache)
+        boolean checked = r.contains(" written blocks right") || r.contains(" differ (");
         String head = r.contains(" differ (")
                 ? "Кэш читается из видеочипа с ошибками (подробности ниже). В кэш записаны верные блоки — посмотрите, "
                   + "правильная ли сейчас картинка.\n\n"

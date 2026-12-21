@@ -564,7 +564,7 @@ static void diag_init(void) {
   snprintf(path, sizeof path, "%s/astc-diag.txt", d);
   diag_f = fopen(path, "a");
   if (diag_f) setvbuf(diag_f, NULL, _IOLBF, 0);
-  if (diag_f) fprintf(diag_f, "start: spool %s\n", diag_fd >= 0 ? "on" : "FAILED");
+  if (diag_f) fprintf(diag_f, "start: spool %s\n", diag_fd >= 0 ? "on" : sp && !atoi(sp) ? "off (start from the cache)" : "FAILED");
 }
 
 void tex_astc_diag_note(const char *fmt, ...) {
