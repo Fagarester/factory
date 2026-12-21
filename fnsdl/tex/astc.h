@@ -25,8 +25,10 @@ void tex_astc_source_add(const tex_src_block *b, size_t n, int bytes);
 extern unsigned long long tex_src_compress_ns;
 
 // ---- the Vulkan renderer (nvk_res.c): ASTC atlases there, the blocks put by nvk
-// put(name, level, x, y, w, h, blocks, size): ASTC 8x8 blocks of that region (partial blocks only at the level's edge)
-void tex_astc_vk_init(void (*put)(unsigned, int, int, int, int, int, const uint8_t *, size_t));
+// put(name, level, x, y, w, h, blocks, size): ASTC 8x8 blocks of that region (partial blocks only at the level's edge);
+// get(name, level, blocks, size): a whole level read back (the diagnosis), 1 = done
+void tex_astc_vk_init(void (*put)(unsigned, int, int, int, int, int, const uint8_t *, size_t),
+                      int (*get)(unsigned, int, uint8_t *, size_t));
 // 1: the BC1 / BC3 texture being made is an atlas to hold as ASTC (Atlas::createBitmap up the call chain)
 int tex_astc_vk_atlas(int bc3);
 void tex_astc_vk_new(unsigned name, int bc3, int w, int h);

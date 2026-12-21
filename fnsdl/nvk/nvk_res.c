@@ -73,9 +73,20 @@ static void astc_put(unsigned name, int level, int x, int y, int w, int h, const
             ((uint32_t)h + 7) & ~7u);
 }
 
+static int astc_get(unsigned name, int level, uint8_t *blocks, size_t size) {
+  nvk_tex *t = nvk_tex_get(name);
+  if (!t || !t->img || (uint32_t)level >= t->img->levels) return 0;
+  uint32_t w = t->img->w >> level, h = t->img->h >> level;
+  if (!w) w = 1;
+  if (!h) h = 1;
+  if (size < tex_astc_vk_level_blocks((int)w, (int)h)) return 0;
+  vk_download(t->img, (uint32_t)level, 0, 0, 0, w, h, blocks, size);
+  return 1;
+}
+
 void nvk_res_astc(void) {
   if (vk.has_astc) {
-    tex_astc_vk_init(astc_put);
+    tex_astc_vk_init(astc_put, astc_get);
   } else if (getenv("FN_ASTC")) {
     // the atlas cache holds ASTC blocks (the launcher keeps one cache for ASTC): read into BC / ETC2 textures they
     // would be garbage. FN_ATLAS_CACHE (the launcher): it goes before the game reads it, the game makes it again.
@@ -299,6 +310,14 @@ static int tex_read_raw(nvk_tex *t, uint8_t *out, size_t size, int raw) {
   if (t->bc && tex_direct_active()) {
     vk_download(t->img, 0, 0, 0, 0, t->img->w, t->img->h, out, size);
     return 1;
+  }
+  if (raw && (t->bc == 0x8DBB || t->bc == 0x8DBD)) {  // BC4 / BC5 held as EAC: made BC again (fngl_tex.c)
+    size_t blocks = (size_t)((t->img->w + 3) / 4) * ((t->img->h + 3) / 4);
+    if (size >= blocks * (t->bc == 0x8DBB ? 8 : 16)) {
+      vk_download(t->img, 0, 0, 0, 0, t->img->w, t->img->h, out, blocks * (t->bc == 0x8DBB ? 8 : 16));
+      fngl_tex_eac_to_bc(t->bc, out, blocks);
+      return 1;
+    }
   }
   if (compressed(t->fmt) && !bc_readback) {
     memset(out, 0, size);

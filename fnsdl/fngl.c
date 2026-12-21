@@ -430,8 +430,10 @@ static void a_glGetTexLevelParameteriv(GLenum target, GLint level, GLenum pname,
 static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
   GLenum bc = fngl_tex_emulated(target);
   // converted: the BC bytes no longer exist, zeros (the GPU compression self-test then fails). The game's own
-  // ETC2 blocks (tex/direct.c) are read back below as they are (its sprite atlas cache).
-  if (bc && !fngl_tex_direct(target)) {
+  // ETC2 blocks (tex/direct.c) are read back below as they are (its sprite atlas cache); BC4 / BC5 held as EAC are
+  // read back and made BC again (fngl_tex.c: the shadow and mask atlases in the game's atlas cache).
+  GLenum back = bc == 0x8DBB || bc == 0x8DBD ? bc : 0;
+  if (bc && !fngl_tex_direct(target) && !back) {
     GLint w = 0, h = 0, d = 1, pack = 0;
     r_glGetTexLevelParameteriv(target, level, GL_TEXTURE_WIDTH, &w);
     r_glGetTexLevelParameteriv(target, level, GL_TEXTURE_HEIGHT, &h);
@@ -504,6 +506,7 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
   size_t n = (size_t)bw * bh, size = n * bb;
   if (bb == 8)
     for (size_t i = 0; i < n; i++) { px[i * 2] = px[i * 4]; px[i * 2 + 1] = px[i * 4 + 1]; }
+  if (back && !fngl_tex_direct(target)) fngl_tex_eac_to_bc(back, px, n);
   if (pack_buf) {
     glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)pack_buf);
     glBufferSubData(GL_PIXEL_PACK_BUFFER, (GLintptr)img, (GLsizeiptr)size, px);

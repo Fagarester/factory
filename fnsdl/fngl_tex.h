@@ -18,3 +18,5 @@ int fngl_tex_level_size(GLenum bc, GLint w, GLint h, GLint d);
 // Vulkan renderer on GPUs without BC: ETC2/EAC GL format for a BC one (0: none), and the conversion
 // (malloc'd blocks, *n bytes).
 void *fngl_tex_to_etc2(unsigned bc, const void *src, int bw, int bh, int d, size_t *n);
+// The game's atlas cache: n EAC R11 / RG11 blocks read back made BC4 / BC5 (bc) in place; 0: not such a format.
+int fngl_tex_eac_to_bc(unsigned bc, void *blocks, size_t n);

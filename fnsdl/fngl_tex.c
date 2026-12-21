@@ -668,3 +668,68 @@ void *fngl_tex_to_etc2(unsigned bc, const void *src, int bw, int bh, int d, size
   if (!dst) return NULL;
   return convert(&targets[0], bc, dst, src, bw, bh, d, n);
 }
+
+// ---------------------------------------------------------------- the game's atlas cache of converted BC4 / BC5
+// Without BC and without the game's own ETC2 (ASTC atlases switch tex/direct.c off) the shadow and mask atlases are
+// held as EAC R11 / RG11 converted from the game's BC4 / BC5. Their readback for the game's atlas cache gave zeros: a
+// start from the cache drew them empty (hard squares at terrain transitions, blocky lava edges, a dark plate under
+// the logo on Mali-G720 and Adreno 610, 2026-12-21). Now the EAC blocks read back are made BC4 / BC5 again.
+
+static void bc4_encode(const uint8_t v[16], uint8_t out[8]) {
+  int mn = 255, mx = 0, imn = 255, imx = 0;  // all values; the ones strictly inside 0..255
+  for (int i = 0; i < 16; i++) {
+    if (v[i] < mn) mn = v[i];
+    if (v[i] > mx) mx = v[i];
+    if (v[i] > 0 && v[i] < imn) imn = v[i];
+    if (v[i] < 255 && v[i] > imx) imx = v[i];
+  }
+  uint8_t best[8];
+  long best_err = -1;
+  for (int mode = 0; mode < 2; mode++) {  // 0: eight values from mx to mn; 1: six from imn to imx, then 0 and 255
+    uint8_t b[8] = {0};
+    if (mode == 0) {
+      if (mx == mn) {  // one value: 6-value mode, index 0 everywhere
+        b[0] = b[1] = (uint8_t)mx;
+        memcpy(out, b, 8);
+        return;
+      }
+      b[0] = (uint8_t)mx, b[1] = (uint8_t)mn;
+    } else {
+      if (imn > imx) imn = imx = 0;  // only 0 and 255
+      b[0] = (uint8_t)imn, b[1] = (uint8_t)imx;  // b[0] <= b[1]: the 6-value mode
+    }
+    uint8_t p[8];
+    p[0] = b[0], p[1] = b[1];
+    if (p[0] > p[1]) {
+      for (int i = 1; i < 7; i++) p[i + 1] = (uint8_t)(((7 - i) * p[0] + i * p[1]) / 7);
+    } else {
+      for (int i = 1; i < 5; i++) p[i + 1] = (uint8_t)(((5 - i) * p[0] + i * p[1]) / 5);
+      p[6] = 0, p[7] = 255;
+    }
+    uint64_t bits = 0;
+    long err = 0;
+    for (int i = 0; i < 16; i++) {
+      int bi = 0, bd = 1 << 30;
+      for (int k = 0; k < 8; k++) {
+        int d = (v[i] - p[k]) * (v[i] - p[k]);
+        if (d < bd) bd = d, bi = k;
+      }
+      bits |= (uint64_t)bi << (3 * i);
+      err += bd;
+    }
+    for (int i = 0; i < 6; i++) b[2 + i] = (uint8_t)(bits >> (8 * i));
+    if (best_err < 0 || err < best_err) best_err = err, memcpy(best, b, 8);
+  }
+  memcpy(out, best, 8);
+}
+
+int fngl_tex_eac_to_bc(unsigned bc, void *blocks, size_t n) {
+  int ch = bc == BC4 ? 1 : bc == BC5 ? 2 : 0;
+  if (!ch) return 0;
+  uint8_t *b = blocks, v[16];
+  for (size_t i = 0; i < n * ch; i++, b += 8) {
+    tex_direct_decode_r11(b, v);
+    bc4_encode(v, b);
+  }
+  return 1;
+}

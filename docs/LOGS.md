@@ -53,10 +53,13 @@ the check boxes. A category that is off costs one test of a global bit (`common/
 
 ## ASTC atlas cache diagnosis
 
-`FN_ASTC_DIAG=<dir>` (libfnsdl tex/astc.c; the diagnostic build 0.431-astc-diag sets it itself, AstcDiag.java): every
-ASTC block given to the GPU is also kept in `<dir>/astc-spool.bin`; the atlas cache readback is checked against it
-block by block (OpenGL ES: three other reads tried), differing blocks are logged in `<dir>/astc-diag.txt` and the
-right ones cached. `FN_ASTC_DIAG_SPOOL=0`: no spool, only the "idle" lines (atlas work done).
+`FN_ASTC_DIAG=<dir>` (libfnsdl tex/astc.c; a diagnostic build with `AstcDiag.ON` sets it itself): every ASTC block
+given to the GPU is also kept in `<dir>/astc-spool.bin`; the atlas cache readback is checked against it block by
+block (OpenGL ES: three other reads tried), differing blocks are logged in `<dir>/astc-diag.txt` and the right ones
+cached. At each "idle" line (atlas work done) every level of every atlas, the mips too, is read back from the GPU
+and compared with this start's uploads; the first start also writes `astc-spool.idx`. `FN_ASTC_DIAG_SPOOL=2` (the
+start from the cache): its own spool in `astc-spool2.bin`, and the GPU levels compared with the first start's too
+(atlases matched by creation order). `FN_ASTC_DIAG_SPOOL=0`: no spool, only the "idle" lines.
 
 ## proot
 

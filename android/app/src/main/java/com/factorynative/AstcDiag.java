@@ -60,7 +60,7 @@ final class AstcDiag {
             setStep(s = 1);
         }
         env.add("FN_ASTC_DIAG=" + Dirs.work().getAbsolutePath());
-        if (s == 2) env.add("FN_ASTC_DIAG_SPOOL=0");
+        if (s == 2) env.add("FN_ASTC_DIAG_SPOOL=2");  // its own truth, start 1's kept aside
     }
 
     /** The game: waits for the atlases (libfnsdl's "idle" line), then restarts (start 1) or shows the result (start 2). */
@@ -70,6 +70,7 @@ final class AstcDiag {
         if (s != 1 && s != 2) return;
         Thread t = new Thread(() -> {
             long lastSize = -1;
+            int idles = 0, still = 0;
             for (int i = 0; i < 1800; i++) {  // an hour at most
                 try {
                     Thread.sleep(2000);
@@ -87,10 +88,20 @@ final class AstcDiag {
                         continue;
                     }
                     setStep(2);
-                    Dirs.work("astc-spool.bin").delete();
                     a.runOnUiThread(a::restartThroughLauncher);
                 } else {
+                    // the game makes the mip levels again after the cache (on the stand 12 s later): the last check
+                    // after a minute without new "idle" lines
+                    int n = r.split("\nidle:", -1).length;
+                    if (n != idles) {
+                        idles = n;
+                        still = 0;
+                        continue;
+                    }
+                    if (++still < 30) continue;
                     setStep(3);
+                    for (String f : new String[] {"astc-spool.bin", "astc-spool2.bin", "astc-spool.idx"})
+                        Dirs.work(f).delete();
                     a.runOnUiThread(() -> show(a));
                 }
                 return;
@@ -108,24 +119,44 @@ final class AstcDiag {
         }
     }
 
-    /** The lines that say the most: the two "idle" summaries and the first differing levels. */
+    /** The lines that say the most: the summaries and the first differing levels. */
     private static String summary(String r) {
         StringBuilder sb = new StringBuilder();
-        int bad = 0;
+        String verify2 = null, lastBad = "";
+        boolean upload2 = false, data2 = false, up = false, data = false;
+        StringBuilder seg = new StringBuilder();  // the differing levels before a "verify" line
+        int start = 0, segBad = 0;
         for (String l : r.split("\n")) {
-            if (l.startsWith("idle:") || l.startsWith("start:")) sb.append(l).append('\n');
-            else if (l.contains("differ") && bad++ < 5) sb.append(l).append('\n');
+            if (l.startsWith("start:")) start = l.startsWith("start: 2") ? 2 : 1;
+            if (l.startsWith("idle:") || l.startsWith("start") || l.startsWith("verify:")) sb.append(l).append('\n');
+            if (l.contains(" differ (")) {
+                if (segBad++ < 8) seg.append(l).append('\n');
+                if (start == 2 && l.startsWith("GPU now vs start 2")) up = true;
+                if (start == 2 && l.startsWith("GPU now vs start 1")) data = true;
+            }
+            if (l.startsWith("verify:") || l.startsWith("idle:")) {
+                if (segBad > 0) lastBad = seg.toString();
+                if (l.startsWith("verify: start 2")) {  // the last check counts
+                    verify2 = l;
+                    upload2 = up;
+                    data2 = data;
+                    if (segBad == 0) lastBad = "";
+                }
+                up = data = false;
+                seg.setLength(0);
+                segBad = 0;
+            }
         }
-        // checked: any level compared at all (its line comes after the first "idle", once the game saves the cache)
-        boolean checked = r.contains(" written blocks right") || r.contains(" differ (");
-        String head = r.contains(" differ (")
-                ? "Кэш читается из видеочипа с ошибками (подробности ниже). В кэш записаны верные блоки — посмотрите, "
-                  + "правильная ли сейчас картинка.\n\n"
-                : checked
-                ? "Чтение кэша из видеочипа совпало с тем, что было загружено. Если картинка сейчас неправильная, "
-                  + "ошибка при загрузке из кэша, а не при записи.\n\n"
-                : "Кэш не проверен: игра не читала атласы из видеочипа (нет строк проверки).\n\n";
-        return head + sb;
+        String head = verify2 == null
+                ? "Второй запуск не проверен (нет строки verify: start 2).\n\n"
+                : upload2
+                ? "После запуска из кэша видеочип хранит не то, что в него загрузили: ошибка заливки в видеочип.\n\n"
+                : data2
+                ? "Видеочип хранит то, что загрузили, но при запуске из кэша загружено не то же, что при первом "
+                  + "запуске: ошибка в данных.\n\n"
+                : "Все уровни атласов в видеочипе совпали с первым запуском. Если картинка неправильная, причина не "
+                  + "в содержимом атласов.\n\n";
+        return head + sb + (lastBad.isEmpty() ? "" : "\nПоследние расхождения:\n" + lastBad);
     }
 
     private static void show(GameActivity a) {
