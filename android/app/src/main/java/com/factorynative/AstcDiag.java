@@ -24,7 +24,8 @@ final class AstcDiag {
 
     private AstcDiag() {}
 
-    private static File stepFile() { return Dirs.work("astc-diag-step"); }
+    // per build: a new diagnostic build starts its own round
+    private static File stepFile() { return Dirs.work("astc-diag-step-" + BuildConfig.VERSION_CODE); }
 
     static File report() { return Dirs.work("astc-diag.txt"); }
 
