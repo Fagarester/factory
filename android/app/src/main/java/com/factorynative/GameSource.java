@@ -48,7 +48,7 @@ final class GameSource {
 
     /** The unpacked game: its Linux arm64 program and its data. */
     static boolean isGameFolder(File dir) {
-        return dir != null && new File(dir, "bin/arm64/factorio").isFile() && new File(dir, "data/core").isDirectory();
+        return dir != null && SteamUpdate.program(dir).isFile() && new File(dir, "data/core").isDirectory();
     }
 
     /** The folder itself or one of the folders right in it (the player picked the folder around "factorio"). */

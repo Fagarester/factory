@@ -37,8 +37,10 @@ public final class DepotTest {
             File big = null;
             for (File x : walk(dir)) if (big == null || x.length() > big.length()) big = x;
             byte[] was = java.nio.file.Files.readAllBytes(big.toPath()), bad = was.clone();
+            check(SteamUpdate.planLocal(dir, all, p -> true).load.isEmpty(), "Steam's sums of the files are ours");
             bad[bad.length / 2] ^= 1;
             java.nio.file.Files.write(big.toPath(), bad);
+            check(SteamUpdate.planLocal(dir, all, p -> true).load.size() == 1, "the changed file is found");
             long fix = run(d, all, dir, new AtomicBoolean());
             check(fix > 0 && fix < first && Arrays.equals(was, java.nio.file.Files.readAllBytes(big.toPath())), "one piece repaired (" + fix + " bytes)");
             java.nio.file.Files.write(big.toPath(), Arrays.copyOf(was, was.length / 3));

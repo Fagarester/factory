@@ -525,6 +525,8 @@ public class LauncherActivity extends Activity {
             env.addAll(VkDrivers.env(this, prefs, getIntent().getStringExtra(EXTRA_VK_DRIVER)));
         }
         env.add("FN_PROF_DIR=" + Dirs.work().getAbsolutePath());  // the profiler's files, nvk's caches
+        env.add("FN_WRITE_DIR=" + gameDir().getAbsolutePath());  // the player's key to factorio.com: not in the shared storage
+        env.add("FN_PRIVATE_DIR=" + FactorioLogin.own(this).getAbsolutePath());  // (loader/private.c)
         env.add("FN_ETC2_DIRECT_STATUS=" + etc2DirectStatus().getAbsolutePath());
         env.add("FN_ETC2_DIRECT_KEY=" + gameKey());
         if (prefs.getBoolean("upscaleOn", false)) {
@@ -553,6 +555,7 @@ public class LauncherActivity extends Activity {
      */
     void launchGame(Measure m) {
         GameSource.ensureNoMedia(gameDir());
+        SteamUpdate.setAside(gameDir());
         FactorioLogin.apply(this, gameDir());  // the game's own sign-in, got by Steam
         Dirs.work("vk-status.txt").delete();  // the last start's: the gear menu waits for this start's
         VkGuard.starting(this, renderer(m) == RENDER_VULKAN);
@@ -592,13 +595,17 @@ public class LauncherActivity extends Activity {
             GameConfig.writePaths(config, new File(gameDir(), "data").getAbsolutePath(), write.getAbsolutePath(),
                     (prefs.getBoolean("atlasCache", true) || AstcDiag.forcing()) && !directFailed, locale);
             prefs.edit().putString("gameLocaleOurs", ours).apply();
+            if (prefs.getBoolean("updatesOff", false)) {  // 0.474 had switched the game's updates off
+                GameConfig.set(config, "[other]", "check-updates", null);
+                prefs.edit().remove("updatesOff").apply();
+            }
         } catch (IOException e) {
             if (tests != null) tests.status(Tr.t("\nНе удалось записать config.ini: ") + e);
             else android.widget.Toast.makeText(this, Tr.t("Не удалось записать config.ini: ") + e, android.widget.Toast.LENGTH_LONG).show();
             return;
         }
         List<String> argList = new ArrayList<>();
-        argList.add(new File(gameDir(), "bin/arm64/factorio").getAbsolutePath());
+        argList.add(SteamUpdate.program(gameDir()).getAbsolutePath());
         argList.add(new File(ext, "fnative.log").getAbsolutePath());
         argList.addAll(settingArgs(m));
         argList.add("-c");
@@ -688,7 +695,7 @@ public class LauncherActivity extends Activity {
 
     /** The game binary as "size-mtime": libfnsdl writes back whether the game wrote ETC2 itself with it. */
     private String gameKey() {
-        File b = new File(gameDir(), "bin/arm64/factorio");
+        File b = SteamUpdate.program(gameDir());
         return b.length() + "-" + b.lastModified();
     }
 

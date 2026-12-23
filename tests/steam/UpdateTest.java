@@ -53,6 +53,28 @@ public final class UpdateTest {
         g = game(); write(new File(g, ".steam-update/data/a.png"), "half"); SteamUpdate.drop(g); is(new File(g, ".steam-update").exists(), false, "dropped"); is(read(new File(g, "data/a.png")), "a1", "the game whole");
         g = game(); write(new File(g, ".steam-update/x"), "x"); SteamUpdate.ready(g, List.of("../out", "/etc/x")); File out = new File(g.getParentFile(), "out"); write(out, "o"); SteamUpdate.finish(g); is(out.exists(), true, "nothing outside goes"); out.delete();
 
+        // Steam's program under its own name (FNative up to 0.447 does not see such a folder); factorio.com's keeps the usual one
+        String usual = "bin/arm64/factorio", steam = "bin/arm64/factorio-steam";
+        g = game(); SteamUpdate.setAside(g); is(read(new File(g, usual)), "bin1", "factorio.com's stays"); is(SteamUpdate.program(g), new File(g, usual), "its program");
+        write(new File(g, "bin/arm64/libsteam_api.so"), "s"); SteamUpdate.setAside(g); is(new File(g, usual).exists(), false, "not under the usual name"); is(read(SteamUpdate.program(g)), "bin1", "Steam's program");
+        SteamUpdate.setAside(g); is(read(SteamUpdate.program(g)), "bin1", "twice: the same");
+        SteamUpdate.copyOld(g, Set.of(usual)); is(read(new File(g, ".steam-update/" + usual)), "bin1", "an update starts from it");
+        write(new File(g, ".steam-update/" + usual), "bin2"); SteamUpdate.ready(g, List.of()); SteamUpdate.finish(g); is(read(new File(g, steam)), "bin2", "updated"); is(new File(g, usual).exists(), false, "again under its own name");
+        write(new File(g, usual), "bin3"); is(read(SteamUpdate.program(g)), "bin3", "cut short: the newer one"); SteamUpdate.setAside(g); is(read(SteamUpdate.program(g)), "bin3", "and set aside"); is(new File(g, usual).exists(), false, "one is left");
+
+        // factorio.com's game into Steam's: by the files on the disk
+        g = game(); write(new File(g, "data/base/more.png"), "gone in Steam's"); write(new File(g, "data/mine/x.txt"), "mine"); write(new File(g, "data/server.json"), "mine"); write(new File(g, "fnative-texture-compression.txt"), "x");
+        List<SteamDepot.Files> st = List.of(depot("data/a.png", "a1", "data/same.png", "s", "data/base/info.json", "{\"version\": \"2.1.28\"}", usual, "binS", "bin/arm64/libsteam_api.so", "api", "bin/x64/factorio", "x"),
+                depot("data/space-age/info.json", "sa", "data/elevated-rails/info.json", "er"));
+        p = SteamUpdate.planLocal(g, st, w);
+        is(p.load, Set.of("data/same.png", "data/base/info.json", usual, "bin/arm64/libsteam_api.so", "data/space-age/info.json", "data/elevated-rails/info.json"), "what differs or is not there");
+        is(new HashSet<>(p.gone), Set.of("data/base/more.png", "fnative-texture-compression.txt"), "only the game's own go");
+        SteamUpdate.copyOld(g, p.load); is(read(new File(g, ".steam-update/" + usual)), "bin1", "pieces of the old program");
+        for (String[] x : new String[][] {{"data/same.png", "s"}, {"data/base/info.json", "{\"version\": \"2.1.28\"}"}, {usual, "binS"}, {"bin/arm64/libsteam_api.so", "api"}, {"data/space-age/info.json", "sa"}, {"data/elevated-rails/info.json", "er"}}) write(new File(g, ".steam-update/" + x[0]), x[1]);
+        SteamUpdate.ready(g, p.gone); is(SteamUpdate.finish(g), true, "switched"); is(SteamUpdate.fromSteam(g), true, "Steam's now"); is(read(new File(g, steam)), "binS", "its program aside"); is(SteamUpdate.spaceAge(g), true, "with Space Age");
+        is(read(new File(g, "data/mine/x.txt")) + read(new File(g, "data/server.json")) + read(new File(g, "saves/x.zip")) + read(new File(g, "mods/m.zip")), "mineminemine" + "mod", "the player's stay");
+        p = SteamUpdate.planLocal(g, st, w); is(p.load.size() + p.gone.size(), 0, "nothing more to do");
+
         // the room an update takes: the changed files only, less what is loaded already
         g = game(); List<SteamDepot.Files> a = List.of(depot("data/a", "aa", "data/b", "bb")), b = List.of(depot("data/a", "aa", "data/b", "bbbb", "data/c", "c"));
         is(SteamUpdate.bytes(b, SteamUpdate.plan(a, b, x -> true)), 5L, "changed and new");
@@ -69,6 +91,15 @@ public final class UpdateTest {
         write(f, "{\n  \"a\": 1.50,\n  \"service-username\": \"\",\n  \"service-token\": \"\",\n  \"z\": [1,2]\n}\n"); GameFile.put(f, "me", "ff"); is(read(f), "{\n  \"a\": 1.50,\n  \"service-username\": \"me\",\n  \"service-token\": \"ff\",\n  \"z\": [1,2]\n}\n", "only the two change");
         write(f, "{\"a\": 1}"); GameFile.put(f, "me", "ff"); is(new org.json.JSONObject(read(f)).getInt("a"), 1, "the rest kept"); is(GameFile.signedIn(g), true, "signed in");
         try { GameFile.put(f, "a\"b", "ff"); throw new AssertionError("a quote"); } catch (IOException e) { n++; }
+        // the sign-in out of the game folder into the app's own
+        g = game(); File own = new File(g.getParentFile(), g.getName() + "-own"), there = new File(g, "player-data.json"), here = new File(own, "player-data.json");
+        String in = "{\"service-token\": \"%s\"}";
+        GameFile.takeIn(g, own); is(here.exists(), false, "nothing to take");
+        write(there, String.format(in, "aa")); GameFile.takeIn(g, own); is(there.exists(), false, "gone from the folder"); is(GameFile.signedIn(own), true, "signed in"); is(GameFile.signedIn(g), false, "the folder is not");
+        write(there, String.format(in, "")); GameFile.takeIn(g, own); is(read(here), String.format(in, "aa"), "a folder not signed in changes nothing"); is(there.exists(), false, "and is cleared");
+        write(there, String.format(in, "bb")); there.setLastModified(here.lastModified() - 10000); GameFile.takeIn(g, own); is(read(here), String.format(in, "aa"), "an older one neither");
+        write(there, String.format(in, "cc")); there.setLastModified(here.lastModified() + 10000); GameFile.takeIn(g, own); is(read(here), String.format(in, "cc"), "a newer one is taken"); is(there.exists(), false, "cleared");
+        write(here, String.format(in, "")); write(there, String.format(in, "dd")); there.setLastModified(here.lastModified() - 10000); GameFile.takeIn(g, own); is(read(here), String.format(in, "dd"), "signed in before not");
         System.out.println("ALL OK (" + n + " checks)");
     }
 }

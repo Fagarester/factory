@@ -98,6 +98,28 @@ int fn_tls_patch(fn_image *img, uint8_t *text, uintptr_t lo, uintptr_t hi);
 // sound.c: the short sounds' unused buffers
 void fn_sound_init(fn_image *img);
 
+// private.c: the player's data (the key to factorio.com) in the app's own storage
+#include <sys/stat.h>
+void fn_private_init(void);
+const char *fn_private_path(const char *p, char *buf);  // buf: PATH_MAX
+int fn_p_openat(int dir, const char *p, int flags, ...);
+int fn_p_stat(const char *p, struct stat *st);
+int fn_p_lstat(const char *p, struct stat *st);
+int fn_p_access(const char *p, int mode);
+int fn_p_rename(const char *p, const char *to);
+int fn_p_remove(const char *p);
+int fn_p_unlink(const char *p);
+int fn_p_truncate(const char *p, off_t n);
+int fn_p_chmod(const char *p, mode_t m);
+int fn_p_fchmodat(int dir, const char *p, mode_t m, int flags);
+int fn_p_chown(const char *p, uid_t u, gid_t g);
+int fn_p_utimensat(int dir, const char *p, const struct timespec t[2], int flags);
+
+// update.c: the game's own update without the expansion's data
+void fn_update_init(const char *program);
+void fn_update_open(const char *path);  // before the game opens a file to read
+int fn_update_trim(char *json, const char *const *gone, int n);
+
 // steam.c: the game from Steam, without Steam
 uint64_t fn_steam_none(void);
 int fn_steam_init_api(const char *versions, char *err);

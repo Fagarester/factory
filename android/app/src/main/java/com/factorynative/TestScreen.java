@@ -102,7 +102,7 @@ final class TestScreen {
             sb.append(Tr.t("Нет доступа к файлам: нажмите «Разрешить доступ к файлам».\n"));
             ok = false;
         }
-        File bin = new File(act.gameDir(), "bin/arm64/factorio");
+        File bin = SteamUpdate.program(act.gameDir());
         File data = new File(act.gameDir(), "data");
         if (ok && !bin.canRead()) {
             sb.append(Tr.t("Не найден ")).append(bin).append('\n');

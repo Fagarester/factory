@@ -14,14 +14,35 @@ final class GameFile {
 
     private static final Pattern NAME = Pattern.compile("(\"service-username\"\\s*:\\s*)\"([^\"]*)\""), KEY = Pattern.compile("(\"service-token\"\\s*:\\s*)\"([^\"]*)\"");
 
-    /** Whether the game in this folder is signed in. */
-    static boolean signedIn(File game) {
+    static final String NAME_OF = "player-data.json";
+
+    /** Whether the game with its data in this folder is signed in. */
+    static boolean signedIn(File dir) {
         try {
-            Matcher m = KEY.matcher(read(new File(game, "player-data.json")));
+            Matcher m = KEY.matcher(read(new File(dir, NAME_OF)));
             return m.find() && !m.group(2).isEmpty();
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /**
+     * The player's data out of the game folder (open to other apps) into the app's own: the one signed in, of two such
+     * the newer. The folder's file goes only when the own one is whole.
+     */
+    static void takeIn(File game, File own) throws IOException {
+        File there = new File(game, NAME_OF), here = new File(own, NAME_OF);
+        if (!there.isFile() || game.equals(own)) return;
+        Files.createDirectories(own.toPath());
+        boolean better = !here.isFile() || signedIn(game) && (!signedIn(own) || there.lastModified() > here.lastModified());
+        if (better) {
+            File t = new File(own, NAME_OF + ".fnative");
+            byte[] b = Files.readAllBytes(there.toPath());
+            Files.write(t.toPath(), b);
+            if (!java.util.Arrays.equals(b, Files.readAllBytes(t.toPath()))) throw new IOException("not copied whole");
+            Files.move(t.toPath(), here.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        Files.delete(there.toPath());
     }
 
     private static String read(File f) throws IOException {

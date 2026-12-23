@@ -44,6 +44,27 @@ final class SteamUpdate {
         return new File(game, "bin/arm64/libsteam_api.so").isFile();
     }
 
+    static final String PROGRAM = "bin/arm64/factorio", STEAM_PROGRAM = "bin/arm64/factorio-steam";
+
+    /** The game's program. Steam's one has a name of its own (setAside); with both there the usual name is the newer one. */
+    static File program(File game) {
+        File usual = new File(game, PROGRAM), steam = new File(game, STEAM_PROGRAM);
+        return usual.isFile() || !steam.isFile() ? usual : steam;
+    }
+
+    /**
+     * Steam's program under its own name: FNative up to 0.447 takes a folder with the usual one for a game it can run and
+     * ends at the first call of Steam. Without it such a version does not see the folder and asks for a game.
+     */
+    static void setAside(File game) {
+        if (!fromSteam(game) || !new File(game, PROGRAM).isFile()) return;
+        try {
+            Files.move(new File(game, PROGRAM).toPath(), new File(game, STEAM_PROGRAM).toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            // it stays under the usual name and runs all the same
+        }
+    }
+
     static boolean spaceAge(File game) {
         return new File(game, "data/space-age/info.json").isFile();
     }
@@ -69,6 +90,50 @@ final class SteamUpdate {
         for (Map.Entry<String, byte[]> e : now.entrySet()) if (!Arrays.equals(e.getValue(), was.get(e.getKey()))) p.load.add(e.getKey());
         for (String s : was.keySet()) if (!now.containsKey(s)) p.gone.add(s);
         return p;
+    }
+
+    private static final Pattern OURS = Pattern.compile("data/(base|core|elevated-rails|quality|recycler|space-age)/.*");
+
+    /**
+     * The game from factorio.com into the one from Steam: by the files themselves, whatever they are. Its own files that
+     * Steam's version has not got go; everything else in the folder stays.
+     */
+    static Plan planLocal(File game, List<SteamDepot.Files> to, SteamDepot.Wanted w) throws IOException {
+        Map<String, FileData> now = new HashMap<>();
+        for (SteamDepot.Files d : to)
+            for (FileData f : d.list.getFiles()) {
+                String p = SteamDepot.path(f);
+                if (SteamDepot.file(f) && w.want(p)) now.put(p, f);
+            }
+        Plan p = new Plan();
+        byte[] buffer = new byte[1 << 18];
+        for (Map.Entry<String, FileData> e : now.entrySet()) {
+            File f = e.getKey().equals(PROGRAM) ? program(game) : new File(game, e.getKey());
+            if (f.length() != e.getValue().getTotalSize() || !f.isFile() || !Arrays.equals(sha1(f, buffer), e.getValue().getFileHash())) p.load.add(e.getKey());
+        }
+        gone(new File(game, "data"), "data/", now.keySet(), p.gone);
+        for (String mark : new String[] {"fnative-texture-compression.txt", "fnative-sound-compression.txt"})  // the compressors' MARKER
+            if (new File(game, mark).isFile()) p.gone.add(mark);  // the files come anew, not compressed
+        return p;
+    }
+
+    private static void gone(File dir, String path, Set<String> keep, List<String> out) {
+        File[] all = dir.listFiles();
+        if (all != null) for (File f : all) {
+            String p = path + f.getName();
+            if (f.isDirectory()) gone(f, p + "/", keep, out);
+            else if (OURS.matcher(p).matches() && !keep.contains(p)) out.add(p);
+        }
+    }
+
+    private static byte[] sha1(File f, byte[] buffer) throws IOException {
+        try (java.io.InputStream in = Files.newInputStream(f.toPath())) {
+            java.security.MessageDigest d = java.security.MessageDigest.getInstance("SHA-1");
+            for (int n; (n = in.read(buffer)) > 0; ) d.update(buffer, 0, n);
+            return d.digest();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
     }
 
     private static Map<String, byte[]> hashes(List<SteamDepot.Files> depots, SteamDepot.Wanted w) throws IOException {
@@ -108,7 +173,7 @@ final class SteamUpdate {
     /** The files there are, copied beside: of a big one only the changed pieces come over the network. */
     static void copyOld(File game, Set<String> load) throws IOException {
         for (String p : load) {
-            File old = new File(game, p), to = new File(beside(game), p);
+            File old = p.equals(PROGRAM) ? program(game) : new File(game, p), to = new File(beside(game), p);
             if (!old.isFile() || to.exists()) continue;
             Files.createDirectories(to.getParentFile().toPath());
             Files.copy(old.toPath(), to.toPath());
@@ -133,6 +198,7 @@ final class SteamUpdate {
             for (File d = f.getParentFile(); !d.equals(game) && d.delete(); ) d = d.getParentFile();
         }
         delete(b);  // the mark goes last: its folder with it
+        setAside(game);
         return true;
     }
 

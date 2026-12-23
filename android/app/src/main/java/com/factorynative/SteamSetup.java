@@ -591,9 +591,10 @@ final class SteamSetup implements SteamSignIn.View {
                 SteamDepot d = new SteamDepot(l);
                 KeyValue info = d.info(GAME);
                 ui(of, () -> state.setText(Tr.t("Получаю список файлов…")));
-                List<SteamDepot.Files> now = depots(d, info, version, spaceAge), was = depots(d, info, have, had);
+                List<SteamDepot.Files> now = depots(d, info, version, spaceAge);
                 if (!SteamDepot.has(now, BINARY)) throw new IOException(Tr.t("В этой версии нет сборки arm64."));
-                SteamUpdate.Plan p = SteamUpdate.plan(was, now, SteamSetup::wanted);
+                if (!SteamUpdate.fromSteam(dir)) ui(of, () -> state.setText(Tr.t("Сверяю файлы игры…")));
+                SteamUpdate.Plan p = plan(d, info, dir, now);
                 SteamDepot.Wanted w = p.load::contains;
                 long lack = SteamUpdate.lack(dir, SteamUpdate.bytes(now, p));
                 if (lack > 0) {
@@ -636,7 +637,12 @@ final class SteamSetup implements SteamSignIn.View {
     /** What the update of the game in dir takes, known before anything is loaded. */
     static long updateBytes(SteamDepot d, KeyValue info, File dir, String version, boolean spaceAge) throws IOException {
         List<SteamDepot.Files> now = depots(d, info, version, spaceAge);
-        return SteamUpdate.bytes(now, SteamUpdate.plan(depots(d, info, SteamUpdate.installed(dir), SteamUpdate.spaceAge(dir)), now, SteamSetup::wanted));
+        return SteamUpdate.bytes(now, plan(d, info, dir, now));
+    }
+
+    private static SteamUpdate.Plan plan(SteamDepot d, KeyValue info, File dir, List<SteamDepot.Files> now) throws IOException {
+        if (!SteamUpdate.fromSteam(dir)) return SteamUpdate.planLocal(dir, now, SteamSetup::wanted);
+        return SteamUpdate.plan(depots(d, info, SteamUpdate.installed(dir), SteamUpdate.spaceAge(dir)), now, SteamSetup::wanted);
     }
 
     static String freeMore(long lack) {
@@ -728,6 +734,7 @@ final class SteamSetup implements SteamSignIn.View {
                 return;
             }
             SteamAccount.prefs(a).edit().remove("load").putString("version", version).putBoolean("spaceAge", spaceAge).commit();
+            SteamUpdate.setAside(game);
             ready.set(game);
             try {
                 if (!stop.get()) SteamService.gameLogin(a, l, game);  // before the first start: no restart for it

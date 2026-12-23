@@ -31,7 +31,7 @@ final class SteamSection {
         boolean in = SteamAccount.signedIn(a);
         long last = SteamAccount.prefs(a).getLong("lastSync", 0);
         String error = SteamAccount.prefs(a).getString("lastError", null);
-        boolean game = FactorioLogin.signedIn(a.gameDir());
+        boolean game = FactorioLogin.signedIn(a, a.gameDir());
         String version = SteamAccount.prefs(a).getString("newVersion", null), gameError = SteamAccount.prefs(a).getString("gameError", null);
         String now = game + "|" + version + "|" + gameError + "|" + in + "|" + last + "|" + error + "|" + SteamAccount.name(a);
         if (now.equals(shown)) return;
@@ -70,6 +70,7 @@ final class SteamSection {
             }
             if (SteamUpdate.fromSteam(a.gameDir()))
                 button(Tr.t("Версия игры: ") + SteamUpdate.installed(a.gameDir()) + (SteamUpdate.spaceAge(a.gameDir()) ? " + Space Age" : ""), v -> a.steam.versions());
+            else button(Tr.t("Перейти на версию из Steam"), v -> a.steam.versions());
             check(Tr.t("Синхронизировать сохранения"), SteamAccount.prefs(a).getBoolean("sync", true), on -> {
                 SteamAccount.prefs(a).edit().putBoolean("sync", on).commit();
                 if (on) a.steam.start();

@@ -19,7 +19,7 @@ import okhttp3.Response;
  * The game's own sign-in (its updates, mods, online games) by the Steam account, as the Steam version of the game does
  * it (AuthServerConnector::steamLogin): a ticket from Steam made out to factorio.com, which answers with the name and
  * the key the game keeps in player-data.json. The game reads that file at its start and writes it over at its end: it is
- * put there before a start.
+ * put there before a start. The file is in the app's own storage, not in the game folder.
  */
 final class FactorioLogin {
     private static final int GAME = 427520;
@@ -72,18 +72,25 @@ final class FactorioLogin {
         }
     }
 
-    /** Before the game's start: the sign-in kept from Steam into the game's file, when the game has none of its own. */
+    /** The app's own folder for the game's player-data.json: other apps cannot open it (loader/private.c sends the game there). */
+    static File own(Context c) {
+        return new File(c.getFilesDir(), "player");
+    }
+
+    /** Before the game's start: its data in the app's own folder, and the sign-in kept from Steam into it, when it has none. */
     static void apply(Context c, File game) {
-        String[] k = SteamAccount.game(c);
-        if (k == null || signedIn(game)) return;
+        File own = own(c);
         try {
-            GameFile.put(new File(game, "player-data.json"), k[0], k[1]);
+            if (!own.isDirectory() && !own.mkdirs()) throw new IOException("no folder");
+            GameFile.takeIn(game, own);
+            String[] k = SteamAccount.game(c);
+            if (k != null && !GameFile.signedIn(own)) GameFile.put(new File(own, GameFile.NAME_OF), k[0], k[1]);
         } catch (IOException e) {
             android.util.Log.w("FNative", "player-data.json: " + e);
         }
     }
 
-    static boolean signedIn(File game) {
-        return GameFile.signedIn(game);
+    static boolean signedIn(Context c, File game) {
+        return GameFile.signedIn(own(c)) || GameFile.signedIn(game);  // the game's folder: until the next start
     }
 }

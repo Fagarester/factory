@@ -2,6 +2,7 @@
 // Rule: an import goes straight to bionic unless its ABI differs. Only
 // differing structures, constants and missing functions get a shim here.
 #define _GNU_SOURCE
+#include <limits.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <dlfcn.h>
@@ -469,9 +470,14 @@ static int s_open(const char *p, int flags, ...) {
     mode = va_arg(ap, int);
     va_end(ap);
   }
-  return open(is_self_exe(p) ? img->path : p, flags, mode);
+  char own[PATH_MAX];
+  return open(is_self_exe(p) ? img->path : fn_private_path(p, own), flags, mode);
 }
-static FILE *s_fopen(const char *p, const char *m) { return fopen(is_self_exe(p) ? img->path : p, m); }
+static FILE *s_fopen(const char *p, const char *m) {
+  char own[PATH_MAX];
+  if (m && m[0] == 'r') fn_update_open(p);
+  return fopen(is_self_exe(p) ? img->path : fn_private_path(p, own), m);
+}
 static char *s_realpath(const char *p, char *out) { return realpath(is_self_exe(p) ? img->path : p, out); }
 
 // ---------------------------------------------------------------- table
@@ -574,6 +580,19 @@ static const struct { const char *name; void *fn; } shims[] = {
   S("fopen", s_fopen),
   S("fopen64", s_fopen),
   S("realpath", s_realpath),
+  // the player's data (private.c)
+  S("openat", fn_p_openat),
+  S("stat", fn_p_stat),
+  S("lstat", fn_p_lstat),
+  S("access", fn_p_access),
+  S("rename", fn_p_rename),
+  S("remove", fn_p_remove),
+  S("unlink", fn_p_unlink),
+  S("truncate", fn_p_truncate),
+  S("chmod", fn_p_chmod),
+  S("fchmodat", fn_p_fchmodat),
+  S("chown", fn_p_chown),
+  S("utimensat", fn_p_utimensat),
 };
 #undef S
 
@@ -592,6 +611,8 @@ void *fn_bionic_lookup(const char *name) {
 }
 
 void fn_shim_init(const fn_image *image) {
+  fn_private_init();
+  fn_update_init(image->path);
   img = image;
   h_libc = dlopen("libc.so", RTLD_NOW | RTLD_NOLOAD);
   h_libm = dlopen("libm.so", RTLD_NOW);

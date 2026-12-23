@@ -1143,3 +1143,7 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 32 — как в игре, больше памяти. 16 — на слух то же, памяти вдвое меньше. 8 — меньше всего, но в тихих местах может шипеть. Меняется сразу, файлы игры не трогаются.	32: wie im Spiel, mehr Speicher. 16: klingt gleich, halber Speicher. 8: am wenigsten, leise Stellen können rauschen. Wirkt sofort, die Spieldateien bleiben unberührt.
 Звук	Ton
 Сжатие внутренних файлов	Komprimierung der internen Dateien
+Сверяю файлы игры…	Spieldateien werden verglichen…
+Перейти на версию из Steam	Zur Steam-Version wechseln
+На этом аккаунте Steam это не куплено.	Dieses Steam-Konto besitzt das nicht.
+Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными.	Das Spiel von factorio.com wird zur Steam-Version und hier aktualisiert. Spielstände, Mods und Einstellungen bleiben. Komprimierte Texturen und Töne werden wieder normal.

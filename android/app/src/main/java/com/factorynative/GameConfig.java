@@ -144,4 +144,26 @@ final class GameConfig {
             f.write((String.join("\n", head) + "\n").getBytes(StandardCharsets.UTF_8));
         }
     }
+
+    /** One key of one section; null: the line goes, the game takes its own default. */
+    static void set(File config, String section, String key, String value) throws IOException {
+        List<String> out = new ArrayList<>();
+        String at = "";
+        boolean put = value == null;
+        for (String line : Files.readAllLines(config.toPath(), StandardCharsets.UTF_8)) {
+            String t = line.trim();
+            if (t.startsWith("[")) at = t;
+            else if (at.equals(section) && t.startsWith(key + "=")) continue;
+            out.add(line);
+            if (!put && t.equals(section)) {
+                out.add(key + "=" + value);
+                put = true;
+            }
+        }
+        if (!put) {
+            out.add(section);
+            out.add(key + "=" + value);
+        }
+        Files.write(config.toPath(), (String.join("\n", out) + "\n").getBytes(StandardCharsets.UTF_8));
+    }
 }

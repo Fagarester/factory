@@ -119,7 +119,7 @@ final class SteamSign {
 
     /** The game reads its sign-in at the start only. */
     private void askRestart() {
-        if (a.isFinishing() || FactorioLogin.signedIn(a.gameDir())) return;
+        if (a.isFinishing() || FactorioLogin.signedIn(a, a.gameDir())) return;
         new PadDialog(a, Tr.t("Вход в Factorio готов")).message(Tr.t("Steam подтвердил покупку: в игре будут работать обновления, моды и игра по сети. Вход подействует после перезапуска игры. Несохранённая игра пропадёт."))
                 .button(Tr.t("Позже"), null).button(Tr.t("Перезапустить"), a::restartThroughLauncher).show();
     }
@@ -196,7 +196,7 @@ final class SteamSign {
         }
         lit.run();
         w.content(l).button(Tr.t("Отмена"), null).button(Tr.t("Дальше"), () -> {
-            if (!pick[0].equals(have) || dlc.isChecked() != had) count(pick[0], dlc.isChecked());
+            if (!SteamUpdate.fromSteam(a.gameDir()) || !pick[0].equals(have) || dlc.isChecked() != had) count(pick[0], dlc.isChecked());
         }).show();
         lit.run();  // after the window's own look of its rows
     }
@@ -219,7 +219,7 @@ final class SteamSign {
     private void change(String version, boolean spaceAge, long bytes) {
         String have = SteamUpdate.installed(a.gameDir()), name = "Factorio " + version + (spaceAge ? " + Space Age" : "");
         if (bytes < 0) {
-            new PadDialog(a, name).message(Tr.t("Нет связи со Steam")).button("OK", null).show();
+            new PadDialog(a, name).message(bytes == SteamService.NOT_OWNED ? Tr.t("На этом аккаунте Steam это не куплено.") : Tr.t("Нет связи со Steam")).button("OK", null).show();
             return;
         }
         boolean older = have != null && SteamSetup.compare(version, have) < 0, without = !spaceAge && SteamUpdate.spaceAge(a.gameDir());
@@ -227,6 +227,7 @@ final class SteamSign {
         PadDialog d = new PadDialog(a, name).message(String.format(java.util.Locale.ROOT, Tr.t("Для замены нужно %.1f ГБ, свободно %.1f ГБ."), bytes / 1e9, a.gameDir().getUsableSpace() / 1e9)
                 + (lack > 0 ? " " + SteamSetup.freeMore(lack) : "")
                 + (older ? "\n\n" + String.format(Tr.t("Это откат: сохранения, сделанные в %s, старая версия не откроет. Они останутся целы."), have) : "")
+                + (SteamUpdate.fromSteam(a.gameDir()) ? "" : "\n\n" + Tr.t("Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными."))
                 + (without ? "\n\n" + Tr.t("Без Space Age не откроются сохранения, которые с ним начаты.") : "")
                 + (lack > 0 ? "" : "\n\n" + Tr.t("Моды останутся как есть. Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт.")));
         d.button(Tr.t("Отмена"), null);

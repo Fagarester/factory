@@ -51,6 +51,8 @@ public final class SteamService extends Service {
         }
     }
 
+    static final long NOT_OWNED = -2;  // in the place of the bytes: the account has not bought it
+
     /** What another version of the game would take: told by PLAN. */
     static void plan(Context c, String version, boolean spaceAge) {
         try {
@@ -166,6 +168,8 @@ public final class SteamService extends Service {
                 link.logOn(key);
                 SteamDepot d = new SteamDepot(link);
                 bytes = SteamSetup.updateBytes(d, d.info(SteamCloudFiles.APP), saves(this).getParentFile(), version, spaceAge);
+            } catch (SteamDepot.NotOwned e) {
+                bytes = NOT_OWNED;
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 android.util.Log.w("FNative", "Steam plan: " + e);
             }
@@ -240,7 +244,7 @@ public final class SteamService extends Service {
     /** The game's own sign-in by this account, when it has none (at most once a day); true: it is new. */
     static boolean gameLogin(Context c, SteamLink link, File game) {
         android.content.SharedPreferences p = SteamAccount.prefs(c);
-        if (FactorioLogin.signedIn(game) || System.currentTimeMillis() - p.getLong("gameKeyAt", 0) < 24 * 3600 * 1000L && SteamAccount.game(c) != null) return false;
+        if (FactorioLogin.signedIn(c, game) || System.currentTimeMillis() - p.getLong("gameKeyAt", 0) < 24 * 3600 * 1000L && SteamAccount.game(c) != null) return false;
         String name = p.getString("gameWantName", null);  // chosen in the menu: the account has none yet
         try {
             SteamAccount.keepGame(c, name != null ? FactorioLogin.create(link, name) : FactorioLogin.fetch(link));
@@ -263,8 +267,8 @@ public final class SteamService extends Service {
             String have = SteamUpdate.installed(game), now = SteamUpdate.newest(info);
             boolean newer = SteamUpdate.fromSteam(game) && have != null && now != null && SteamSetup.compare(now, have) > 0;
             android.content.SharedPreferences p = SteamAccount.prefs(this);
-            if (SteamUpdate.fromSteam(game))  // for the menu's choice of one
-                p.edit().putString("versions", String.join(",", SteamSetup.versions(info))).putString("newest", now).putBoolean("ownsSpaceAge", SteamSetup.ownsSpaceAge(d)).commit();
+            // for the menu's choice of one
+            p.edit().putString("versions", String.join(",", SteamSetup.versions(info))).putString("newest", now).putBoolean("ownsSpaceAge", SteamSetup.ownsSpaceAge(d)).commit();
             String pair = have + ">" + now + (SteamUpdate.spaceAge(game) ? "+" : "");
             if (newer && !pair.equals(p.getString("newVersionPair", null)))  // the lists of files are loaded once a version
                 p.edit().putLong("newVersionBytes", SteamSetup.updateBytes(d, info, game, now, SteamUpdate.spaceAge(game))).putString("newVersionPair", pair).commit();

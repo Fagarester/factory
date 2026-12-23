@@ -50,10 +50,12 @@ straight through the phone's graphics driver.
 - Optional compression of the game's textures and sounds to save storage
 - A performance test on the first start that picks the graphics settings
 
-**Steam** *(in the source now, coming with the next release)*
+**Steam and factorio.com**
 - Download the game you own from Steam, choose its version, add or remove Space Age
+- The build from factorio.com updates itself in its own menu, or becomes the Steam version with one button
 - Saves synchronised with Steam Cloud, with a copy of every save that gets replaced
 - Sign-in with a password or a QR code. The password is not stored; the sign-in key is encrypted by Android Keystore
+- The key to factorio.com is kept inside the app, not in the game folder
 
 The interface is available in 14 languages.
 
@@ -71,8 +73,8 @@ The interface is available in 14 languages.
 1. Download the APK from [Releases](../../releases/latest) and install it.
 2. Start it and allow access to files: the game runs from its folder on the phone's storage.
 3. Choose the game: a folder, or the `.tar.xz` archive of the Linux ARM64 build from
-   [factorio.com](https://www.factorio.com/download). To look first, download the free demo from the app.
-4. Play. The gear on the screen opens controls, graphics, performance, network and chat.
+   [factorio.com](https://www.factorio.com/download), or sign in to Steam and download it there. To look first, download the free demo from the app.
+4. Play. The gear on the screen opens controls, graphics, performance, network, chat and Steam.
 
 ## How it works
 
