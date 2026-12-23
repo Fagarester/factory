@@ -75,7 +75,6 @@ Ctrl вниз — Ctrl + ПКМ	Ctrl down — Ctrl + RMB
 Ctrl → панель предметов	Ctrl → item panel
 Свайп вправо — снизу по центру поднимается панель быстрого доступа с иконками (поверх панели игры). Касание слота — взять предмет, касание мимо — закрыть.	Swipe right — the quick bar panel with icons rises at the bottom centre (over the game's bar). Tap a slot to take the item, tap elsewhere to close.
 Шестерёнка	Gear
-Меню: «Управление» (Тач / Курсор, размер курсора, это обучение), «Темы» кнопок, «Производительность» (HUD).	Menu: "Controls" (Touch / Cursor, cursor size, this tutorial), key "Themes", "Performance" (HUD).
 Кнопка «Назад» Android	The Android "Back" button
 Жест или кнопка «Назад» — это Esc: меню игры, закрыть окно. Обучение пройдено!	The "Back" gesture or button is Esc: the game menu, close a window. Tutorial complete!
 Выйти	Quit
@@ -84,12 +83,10 @@ Ctrl → панель предметов	Ctrl → item panel
 Далее	Next
 Готово	Done
 Разрешить доступ к файлам	Allow file access
-Запустить	Start
 Разрешение экрана: 	Screen resolution: 
  (родное)	 (native)
 Масштаб рендера: 	Render scale: 
  → дисплей до 	 → display to 
-ANGLE (системный, OpenGL ES через Vulkan) — если на телефоне его нет, будет обычный драйвер	ANGLE (system, OpenGL ES over Vulkan) — if the phone has none, the normal driver is used
 Апскейл включён	Upscaling on
 Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — sharper (≈0.3 ms per frame)
 Билинейный — мягче, дешевле (≈0,15 мс)	Bilinear — softer, cheaper (≈0.15 ms)
@@ -356,18 +353,14 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Вернуть игру в общую память (Download)	Move the game back to shared storage (Download)
 Внутренняя память приложения (личная папка FNative, не сам APK):\n+ без прослойки FUSE — должна быть быстрее (на телефонах ещё не замерено);\n+ другие приложения её не видят;\n− удаляется вместе с приложением и при «Очистить данные» — вместе с сохранениями и модами!\n− файловый менеджер её не видит: моды и сохранения класть труднее;\n− FNative Lab (если установлена) перестанет находить игру: у каждого приложения своя внутренняя память.	App's internal storage (FNative's private folder, not the APK itself):\n+ no FUSE layer — should be faster (not measured on phones yet);\n+ other apps cannot see it;\n− deleted with the app and by «Clear data» — together with saves and mods!\n− file managers cannot see it: adding mods and saves is harder;\n− FNative Lab (if installed) will no longer find the game: each app has its own internal storage.
 Вручную	Manual
-Все пути: локальная сеть, IPv6, роутер (UPnP), пробивка NAT через STUN. Хост подтверждает новых игроков. Приглашение действует 30 минут.	All paths: local network, IPv6, router (UPnP), NAT hole punching via STUN. The host approves new players. The invite is valid for 30 minutes.
 Вставить код	Paste code
 Действует до 	Valid until 
-Для сотовой сети: IPv6 и пробивка NAT, долгая пробивка (5 минут). Чаще всего понадобится ответный QR гостя.	For mobile networks: IPv6 and NAT hole punching, long punching (5 minutes). The guest's answer QR is needed most of the time.
 Дом (одна Wi-Fi)	Home (one Wi-Fi)
 Если гость не может подключиться, он покажет ответный QR — отсканируй его:	If a guest cannot connect, they will show an answer QR — scan it:
 Ещё не соединён.	Not connected yet.
 Жду закрытия игры…	Waiting for the game to close…
-Журнал	Log
 Заблокировать	Block
 Закрыть камеру	Close camera
-Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Slows down the game itself: at 30 UPS the factory runs half as fast, but the phone uses less power. Do not use it in a network game: the game will fall behind the server.
 Запустить игру	Start the game
 Защита:	Protection:
 Игра закроется (сохрани её перед этим), файлы переместятся, затем игра запустится с нового места.\n\n	The game will close (save it first), the files will move, then the game starts from the new place.\n\n
@@ -386,7 +379,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Копировать код	Copy code
 Локальная сеть (одна Wi-Fi)	Local network (one Wi-Fi)
 Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Local network, IPv6 and router, no requests to third-party STUN servers. Will not connect behind the operator's CGNAT.
-Меню: «Управление» (Тач / Курсор, размер курсора, это обучение), «Темы» кнопок, «Производительность» (HUD), «Сеть» (игра по сети).	Menu: «Controls» (Touch / Cursor, cursor size, this tutorial), «Themes» of the keys, «Performance» (HUD), «Network» (network play).
 Мобильный интернет	Mobile internet
 На фото не найден QR-код	No QR code found in the photo
 Не сохранено: 	Not saved: 
@@ -394,7 +386,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 Новый игрок	New player
 Обновление установлено — перезапускаю игру…	Update installed — restarting the game…
 Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Shared storage (Download/factorio):\n+ visible in file managers and from a computer over USB: mods, saves, replacing the game;\n+ stays when the app is uninstalled; one folder for FNative and FNative Lab (if installed);\n− slower: loading, saving and installing updates go through Android's layer (FUSE).
-Ограничение UPS: 	UPS limit: 
 Одноразовое приглашение (одно на игрока)	One-time invite (one per player)
 Около 7 секунд на пакет, потом игра перезапустится сама.	About 7 seconds per package, then the game restarts by itself.
 Остановить сеть	Stop network
@@ -476,7 +467,6 @@ UDP-порт туннеля (0 — случайный)	Tunnel UDP port (0 — ra
 , рендер 	, renderer 
 Шаг   ЦП потока симуляции %.2f мс, ЦП всей игры %.2f мс на шаг (%d шагов)\n\n	Tick  update thread CPU %.2f ms, whole game CPU %.2f ms per tick (%d ticks)\n\n
 OpenGL ES	OpenGL ES
-Кэш атласов игры — быстрая загрузка со второго запуска (~0,7 ГБ в папке игры)	Game atlas cache — fast loading from the second start (~0.7 GB in the game folder)
 Перезапустить игру	Restart the game
 Перезапустить игру? Игра не сохраняется: несохранённый прогресс пропадёт.	Restart the game? The game is not saved: unsaved progress is lost.
 Перезапустить	Restart
@@ -488,7 +478,7 @@ OpenGL ES	OpenGL ES
 Рендер	Renderer
 Прозрачные кнопки	See-through buttons
 Видимость кнопок: 	Button visibility: 
-OpenGL ES — нативный на 97 %	OpenGL ES — 97 % native
+OpenGL ES — нативный на 100 %	OpenGL ES — 100 % native
 Vulkan — нативный на 100 %	Vulkan — 100 % native
 ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (system, OpenGL ES over Vulkan)
 Кэш атласов игры — быстрая загрузка со второго запуска	Game atlas cache — fast loading from the second start
@@ -507,7 +497,6 @@ ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (system, OpenGL ES
 Сообщение	Message
 Отправить	Send
 Чат работает, когда в сети есть другой игрок (вкладка «Сеть»).	Chat works when another player is in the network (the “Network” tab).
-Сообщения видят все игроки сети. Рация: держи микрофон над шестерёнкой и говори.	All players of the network see the messages. Walkie-talkie: hold the mic above the gear and speak.
 Чат и рация работают, когда в сети есть другой игрок (вкладка «Сеть»).	Chat and walkie-talkie work when another player is in the network (the “Network” tab).
 Рация работает, когда в сети есть другой игрок.	The walkie-talkie works when another player is in the network.
 Микрофон не открылся	The microphone did not open
@@ -563,7 +552,6 @@ FNative работает в фоне	FNative runs in the background
 Удалить	Delete
 Библиотека	Library
 Проба	Try
-Сброс	Reset
 Правка	Edit
 Применить	Apply
 Справка	Help
@@ -575,7 +563,6 @@ FNative работает в фоне	FNative runs in the background
 Не сохранять	Don't save
 Не удалось сохранить: 	Could not save: 
 Управление сохранено	Controls saved
-Вернуть	Bring back
 ошибка в коде	error in the code
 Новая кнопка	New key
 Удалить кнопку 	Delete the key 
@@ -592,7 +579,6 @@ ID: латиница, цифры и _, не с цифры	ID: Latin letters, dig
 Кнопка мыши	Mouse button
 Макрос	Macro
 Свой код	Own code
-Параметры	Settings
 Параметры кнопки: 	Key settings: 
 Редактировать	Edit
 Копировать	Copy
@@ -656,7 +642,6 @@ Vulkan-рендер не подходит к этой версии игры	The 
 Готовое	Ready-made
 Градиент	Gradient
 График времени кадра — под полосой, по центру, её ширины	Frame time graph — under the bar, centred, as wide as it
-Две кнопки	Two buttons
 Движение мыши	Mouse movement
 Держать и вести	Hold and slide
 Держи ☑ и касайся других элементов	Hold ☑ and touch other elements
@@ -685,7 +670,6 @@ Vulkan-рендер не подходит к этой версии игры	The 
 Ищу файлы .fnp в Download и Download/FNative-profiles, новые сверху.	Looking for .fnp files in Download and Download/FNative-profiles, newest first.
 К меню	To the menu
 К родительской кнопке	To the parent button
-Капсула	Capsule
 Касание	Touch
 Касание в зоне ставит стик под палец, им и управляешь.	A touch in the zone puts the stick under the finger, and you steer with it.
 Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	A touch in the zone puts the stick under the finger, and you steer with it; a short touch — a click there.
@@ -709,11 +693,9 @@ Vulkan-рендер не подходит к этой версии игры	The 
 Край экрана	Screen edge
 Край, % (сплошной от края внутрь)	Edge, % (solid from the edge inwards)
 Крестовина	D-pad
-Круг	Circle
 Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Circle — this element: touch inside it and pull outwards — the car drives after the finger, forward or in reverse. The circle's size — below.
 Круговой	Radial
 Лента	Strip
-Лента (вести)	Strip (slide)
 Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Strip: slide your finger. A tall strip scrolls up and down, a wide one left and right («Layers» tab).
 Машина и танк	Car and tank
 Машина и танк: коснись середины экрана и тяни — едет за пальцем, вперёд или задом.	Car and tank: touch the middle of the screen and pull — it drives after the finger, forward or in reverse.
@@ -776,7 +758,6 @@ Vulkan-рендер не подходит к этой версии игры	The 
 Профиль геймпада	Gamepad profile
 Профиль ▾	Profile ▾
 Профиль: 	Profile: 
-Прямоугольник	Rectangle
 Пузыри	Bubbles
 Радиальное меню	Radial menu
 Размер значка, %	Icon size, %
@@ -792,7 +773,6 @@ Vulkan-рендер не подходит к этой версии игры	The 
 Редактор с помощью кода	Editor with code
 Режим следования (центр тянется за пальцем)	Follow mode (the centre follows the finger)
 Ручка	Knob
-Ручка (крутить)	Knob (turn)
 Ручка вдоль края, % (0 — середина)	Handle along the edge, % (0 — middle)
 Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	The handle at the edge opens and closes the drawer. Move the drawer along the edge.
 Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	The handle can be moved when the drawer is longer than the handle along the edge: at the top and bottom — as a row, at the side — as a column (or a wider grid).
@@ -1033,3 +1013,134 @@ UPnP: роутер отказал в пробросе. 	UPnP: the router refused
 Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	The game starts with no sound at all: sounds are not loaded into memory (about 0.6 GB and 0.4 W on a big base). Applies after the game restarts.
 \nЗамер производительности: игра загрузит сохранение и 60 с запишет	\nBenchmark: the game loads a save and records for 60 s
 \nЗамер: %d с\n\n	\nMeasured: %d s\n\n
+, апскейл 	, upscale 
+Без звука	No sound
+Завод работает, измеряю…	The factory is running, measuring…
+Изменить можно в «Графика».	You can change it in “Graphics”.
+Мощный видеочип: родное разрешение 	Powerful GPU: native resolution 
+Не удалось измерить: настройки остаются обычными.	Could not measure: the settings stay as usual.
+Разрешение 	Resolution 
+Слабое устройство: запускать игру без звука? Так быстрее и меньше памяти (включить снова — «Производительность»).	Weak device: start the game without sound? Faster and less memory (turn it back on in “Performance”).
+Со звуком	With sound
+Строим завод…	Building the factory…
+Тест производительности	Performance test
+Дроны разбирают завод…	Robots are taking the factory down…
+Vulkan: сбой при загрузке	Vulkan: crash while loading
+Прошлый запуск с Vulkan оборвался, пока игра загружалась. Запустить с OpenGL ES? Вернуть Vulkan можно в «Графика».	The last start with Vulkan crashed while the game was loading. Start with OpenGL ES? You can switch back to Vulkan in “Graphics”.
+Ещё раз Vulkan	Vulkan again
+Видеочип перестал отвечать	The GPU stopped responding
+Картинка остановилась, но игра ещё работает: можно подождать автосохранения. Продолжить можно только после перезапуска.	The picture has stopped, but the game is still running: you can wait for an autosave. To go on, a restart is needed.
+Подождать	Wait
+Перезапустить с OpenGL ES	Restart with OpenGL ES
+Жуки атакуют!	Biters are attacking!
+На аккаунте %s не куплена Factorio. Если она куплена на factorio.com, выбери архив с сайта.	The account %s does not own Factorio. If you bought it at factorio.com, choose the archive from the site.
+(не куплено)	(not owned)
+Factorio нет на этом аккаунте	No Factorio on this account
+Steam прислал код на почту 	Steam sent a code to 
+Steam просит войти снова.	Steam asks you to sign in again.
+Steam просит подождать: слишком много попыток входа.	Steam asks you to wait: too many sign-in attempts.
+Steam: войди снова (шестерёнка → «Steam»)	Steam: sign in again (gear → “Steam”)
+Автосохранения и по мобильной сети (большие)	Autosaves over mobile data too (big)
+Аккаунт: 	Account: 
+В Steam нет версий для arm64.	Steam has no arm64 versions.
+В облаке Steam: 	In Steam Cloud: 
+В этой версии нет сборки arm64.	This version has no arm64 build.
+Введи код из приложения Steam.	Enter the code from the Steam app.
+Версия игры	Game version
+Версия: 	Version: 
+Войти	Sign in
+Войти в Steam	Sign in to Steam
+Вход в Steam	Steam sign-in
+Вход по QR-коду	Sign in with a QR code
+Выйти из Steam	Sign out of Steam
+Выйти из Steam на этом телефоне? Сохранения останутся и здесь, и в облаке.	Sign out of Steam on this phone? The saves stay both here and in the cloud.
+Другой аккаунт	Another account
+Замещённое сохранение останется копией в папке saves-before-steam.	The replaced save stays as a copy in the folder saves-before-steam.
+Из облака	The cloud's
+Какое сохранение оставить?	Which save to keep?
+Код Steam Guard	Steam Guard code
+Код не подошёл, попробуй ещё раз.	The code did not work, try again.
+МБ	MB
+Можно свернуть приложение: скачивание продолжится. Если прервётся, продолжится с этого места.	You can leave the app: the download goes on. If it is cut short, it continues from here.
+На ПК и на телефоне нужна одна версия: старая не откроет сохранение из новой.	The PC and the phone need the same version: an older game cannot open a save from a newer one.
+На телефоне: 	On the phone: 
+Неверный логин или пароль.	Wrong name or password.
+Нет связи со Steam	No connection to Steam
+Оба	Both
+Остановить	Stop
+Открой приложение Steam и разреши вход для «FNative».	Open the Steam app and allow the sign-in for “FNative”.
+Открой приложение Steam на другом телефоне: Steam Guard → «Сканировать QR-код».	Open the Steam app on another phone: Steam Guard → “Scan a QR code”.
+Пароль	Password
+По QR-коду	With a QR code
+Повторю, когда будет сеть.	I will try again when there is a network.
+Получаю список файлов…	Getting the list of files…
+Последняя синхронизация: 	Last sync: 
+Проверяю код…	Checking the code…
+Проверяю, что уже скачано…	Checking what is already downloaded…
+С телефона	The phone's
+Связываюсь со Steam…	Connecting to Steam…
+Синхронизации ещё не было.	No sync yet.
+Синхронизация сохранений	Syncing saves
+Синхронизировать сейчас	Sync now
+Синхронизировать сохранения	Sync saves
+Скачанное сохранено, «Повторить» продолжит с этого места.	What was downloaded is kept, “Retry” continues from here.
+Скачивание прервалось	The download was cut short
+Скачиваю Factorio из Steam	Downloading Factorio from Steam
+Скачиваю…	Downloading…
+Сохранение «%s» изменилось и на телефоне, и на другом компьютере.	The save “%s” changed both on the phone and on another computer.
+Узнаю, какие версии игры есть…	Finding out which game versions there are…
+Что скачать?	What to download?
+Steam подтвердил покупку: в игре будут работать обновления, моды и игра по сети. Вход подействует после перезапуска игры. Несохранённая игра пропадёт.	Steam confirmed the purchase: updates, mods and online games will work in the game. The sign-in takes effect after the game restarts. An unsaved game will be lost.
+В Steam вышла версия %s, установлена %s.	Version %s is out on Steam, %s is installed.
+В Steam нет версии 	Steam does not have version 
+Вход в Factorio готов	Signed in to Factorio
+Вход в Factorio не получился: 	Factorio sign-in failed: 
+Вход в Factorio: есть (обновления, моды, игра по сети).	Factorio sign-in: yes (updates, mods, online games).
+Вход в Factorio: ещё не проверен.	Factorio sign-in: not checked yet.
+Вход в Factorio: подействует после перезапуска игры.	Factorio sign-in: takes effect after the game restarts.
+Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт. На ПК должна быть та же версия.	The game will close, download the changes and start again. An unsaved game will be lost. The PC must have the same version.
+Игра осталась прежней. «Повторить» продолжит с этого места.	The game is as it was. “Retry” continues from here.
+Качаются только изменившиеся файлы. Пока всё не скачано, игра остаётся прежней.	Only the changed files are downloaded. Until all is there, the game stays as it is.
+Логин и пароль	Name and password
+Не обновлять	Do not update
+Обновить	Update
+Обновить Factorio до 	Update Factorio to 
+Обновление не удалось поставить: 	The update could not be installed: 
+Одни и те же сохранения на телефоне и на ПК, обновления игры, вход в Factorio для модов и игры по сети. Игра должна быть куплена в Steam.	The same saves on the phone and the PC, game updates, the Factorio sign-in for mods and online games. The game must be bought on Steam.
+Подтвердить	Confirm
+Пропустить эту	Skip this one
+С FNative эта версия ещё не проверена: часть кнопок и панелей может не работать.	This version has not been tested with FNative yet: some buttons and panels may not work.
+Скачать до %.1f ГБ, займёт до %.1f ГБ. На телефоне свободно %.1f ГБ.	Download up to %.1f GB, takes up to %.1f GB. Free on the phone: %.1f GB.
+Не хватает места: освободи ещё %.1f ГБ.	Not enough room: free %.1f GB more.
+не хватает места, освободи ещё %d МБ	not enough room, free %d MB more
+Не хватает места	Not enough room
+Проверить снова	Check again
+Игра осталась прежней.	The game is as it was.
+Для обновления нужно %.1f ГБ, свободно %.1f ГБ.	The update needs %.1f GB, free: %.1f GB.
+Factorio занимает около 2,4 ГБ, со Space Age — около 7,7 ГБ. На телефоне свободно %.1f ГБ.	Factorio takes about 2.4 GB, with Space Age about 7.7 GB. Free on the phone: %.1f GB.
+Серверы Steam не отвечают. Проверь интернет.	The Steam servers do not answer. Check the internet.
+Логин	Login
+Синхронизация со Steam…	Syncing with Steam…
+Вход в Factorio: у этого аккаунта Steam ещё нет имени в Factorio. Оно нужно для модов и игры по сети.	Factorio sign-in: this Steam account has no Factorio name yet. Mods and online games need one.
+Игра из Steam: обновляется здесь.	The game is from Steam: it is updated here.
+Игра с factorio.com: обновляется сама, в своём меню.	The game is from factorio.com: it updates itself, in its own menu.
+Выбрать имя в Factorio	Choose a Factorio name
+Имя в Factorio (его видят другие игроки)	Factorio name (other players see it)
+Связь со Steam прервалась.	The connection to Steam was cut off.
+Синхронизация: %d из %d · %.0f из %.0f МБ	Sync: %d of %d · %.0f of %.0f MB
+Последняя проверка, почти готово…	A last check, almost done…
+Список версий ещё не получен. Попробуй через минуту.	The list of versions is not here yet. Try in a minute.
+(установлена)	(installed)
+Дальше	Next
+Узнаю у Steam, сколько нужно скачать…	Asking Steam how much to download…
+Для замены нужно %.1f ГБ, свободно %.1f ГБ.	The change needs %.1f GB, free: %.1f GB.
+Это откат: сохранения, сделанные в %s, старая версия не откроет. Они останутся целы.	This is an older version: it will not open saves made in %s. They stay whole.
+Без Space Age не откроются сохранения, которые с ним начаты.	Saves started with Space Age will not open without it.
+Моды останутся как есть. Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт.	Mods stay as they are. The game closes, downloads the changes and starts again. An unsaved game is lost.
+Поставить	Install
+Версия игры: 	Game version: 
+Точность звуков в памяти	Precision of the sounds in memory
+бит	bit
+32 — как в игре, больше памяти. 16 — на слух то же, памяти вдвое меньше. 8 — меньше всего, но в тихих местах может шипеть. Меняется сразу, файлы игры не трогаются.	32: as in the game, more memory. 16: sounds the same, half the memory. 8: the least, but quiet parts may hiss. Changes at once; the game's files are not touched.
+Звук	Sound
+Сжатие внутренних файлов	Compression of internal files

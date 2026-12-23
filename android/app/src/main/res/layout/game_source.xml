@@ -96,7 +96,7 @@
                 android:orientation="horizontal">
 
                 <FrameLayout
-                    android:id="@+id/BTPickFolder"
+                    android:id="@+id/BTSteam"
                     android:layout_width="210dp"
                     android:layout_height="150dp"
                     android:layout_marginLeft="0dp"
@@ -109,7 +109,44 @@
                         android:layout_height="match_parent"
                         android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="12dp">
+                        android:padding="8dp">
+
+                        <ImageView
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:background="@drawable/source_icon_box"
+                            android:padding="13dp"
+                            android:src="@drawable/ic_cloud_down"
+                            android:tint="#FFF29A1F"
+                            android:contentDescription="@null" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center"
+                            android:textSize="16sp"
+                            android:textStyle="bold"
+                            android:textColor="#FFFFFFFF"
+                            android:text="@string/game_source_steam" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/BTPickFolder"
+                    android:layout_width="210dp"
+                    android:layout_height="150dp"
+                    android:layout_marginLeft="16dp"
+                    android:background="@drawable/source_card"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="8dp">
 
                         <ImageView
                             android:layout_width="56dp"
@@ -156,7 +193,7 @@
                         android:layout_height="match_parent"
                         android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="12dp">
+                        android:padding="8dp">
 
                         <ImageView
                             android:layout_width="56dp"
@@ -203,7 +240,7 @@
                         android:layout_height="match_parent"
                         android:gravity="center"
                         android:orientation="vertical"
-                        android:padding="12dp">
+                        android:padding="8dp">
 
                         <ImageView
                             android:layout_width="56dp"

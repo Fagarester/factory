@@ -155,10 +155,6 @@ final class GamepadView extends FrameLayout {
         attached = false;
     }
 
-    boolean isAttached() {
-        return attached;
-    }
-
     void axis(int a, float v) {
         if (attached) SDLControllerManager.fnVirtualPadAxis(DEVICE_ID, a, Math.max(-1f, Math.min(1f, v)));
     }

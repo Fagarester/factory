@@ -1,19 +1,7 @@
 package com.factorynative;
 
 import static com.factorynative.KeyStyles.*;
-import com.factorynative.KeyStyles.KeyStyle;
-import android.graphics.Color;
-import java.io.File;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
-import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 /** Wheel drawing for the wheel key: ridges follow the finger. */
 final class Wheel extends View {

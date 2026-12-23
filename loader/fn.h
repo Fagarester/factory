@@ -49,6 +49,7 @@ void fn_run_init(fn_image *img, int argc, char **argv, char **envp);
 // hook.c: changes to the game's code (see there). 0 when done.
 int fn_insn_pc_relative(uint32_t w);
 int fn_hook_call(fn_image *img, const char *symbol, void (*cb)(void));      // cb() at the function's start
+int fn_hook_bl(fn_image *img, uint32_t *site, void *to);  // one bl of the game (while it is loaded) calls [to] instead
 int fn_hook_counter(fn_image *img, const char *symbol, volatile uint64_t *counter);
 int fn_hook_store(fn_image *img, const char *symbol, int reg, volatile uint64_t *dst);  // keeps argument x<reg>
 // keeps n argument registers (x0..x15) in dsts[i] at each call, then counts the call in *counter (if not NULL,
@@ -59,8 +60,8 @@ void fn_hooks_seal(void);  // fn_load is done: later patches keep the pages exec
 
 // stats.c, tick.c
 extern volatile uint64_t fn_tick_count;
-int fn_tick_hook(fn_image *img, const char *symbol);  // UPS counter and the UPS limit
-void fn_set_ups_limit(int n);
+int fn_tick_hook(fn_image *img, const char *symbol);  // UPS counter
+void fn_scene_init(fn_image *img);  // scene.c: the menu's scenes under the FPS limit
 void fn_stats_read(float *fps, float *ups, float *frames, int n);
 // netping.c: the game's sendto, watched for the HUD's multiplayer ping
 #include <sys/socket.h>
@@ -93,6 +94,15 @@ int fn_run(const char *game, int argc, char **argv);
 void fn_tls_setup(const fn_image *img);
 void *fn_tls_current(void);
 int fn_tls_patch(fn_image *img, uint8_t *text, uintptr_t lo, uintptr_t hi);
+
+// sound.c: the short sounds' unused buffers
+void fn_sound_init(fn_image *img);
+
+// steam.c: the game from Steam, without Steam
+uint64_t fn_steam_none(void);
+int fn_steam_init_api(const char *versions, char *err);
+void *fn_steam_context(void **data);
+void fn_steam_patch(fn_image *img);
 
 // shim.c
 void *fn_shim_lookup(const char *name);

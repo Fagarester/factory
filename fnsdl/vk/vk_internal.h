@@ -79,6 +79,11 @@ typedef struct vk_image {
   VkImageAspectFlags pending;
   VkClearValue clear;
   int keep_depth;  // depth/stencil content was loaded by a pass once: always stored
+  // Uploads since the last barrier into TRANSFER_DST: the box around them (one level). One that overlaps it needs a
+  // barrier of its own, else the order of the two writes is open.
+  int up_level;  // -1: anything may have been written
+  int32_t up0[3], up1[3];
+  uint64_t sampled;  // the last pass that sampled it (nvk_draw.c pass numbers)
 } vk_image;
 vk_image *vk_image_create(VkFormat fmt, VkImageViewType type, uint32_t w, uint32_t h, uint32_t d, uint32_t layers,
                           uint32_t levels);
@@ -94,12 +99,21 @@ void vk_flush_dirty(vk_image *except[], int n);  // all written images -> SHADER
 // new command buffer (bound state must be set again).
 extern uint64_t vk_frame_serial, vk_cmd_epoch;
 VkCommandBuffer vk_cmd(void);   // current frame's command buffer (recording)
+// Two new command buffers after the current one, submitted in this order: an early one and the current one from now
+// on. vk_cmd_early(1) records into the early one until vk_cmd_early(0): work that must run before what the current
+// one holds already (nvk_draw.c: small passes put before the big one they would interrupt). 0: no memory, no split.
+int vk_cmd_split(void);
+void vk_cmd_early(int on);
 void vk_end_frame(void);        // submit; waits for the frame FNVK_FRAMES back
 // Semaphores for the next submit only (presenting): wait before `stage`, signal when done.
 void vk_submit_wait(VkSemaphore wait, VkPipelineStageFlags stage);
 void vk_submit_signal(VkSemaphore signal);
 unsigned vk_frame_slot(void);   // 0..FNVK_FRAMES-1, the frame being recorded
 void vk_finish(void);           // submit and wait for the GPU (readbacks, glFinish)
+// The device is lost, or the GPU gave no answer for 30 s: nothing is submitted or presented any more, no wait hangs, the
+// game itself goes on. Told to the app once: <FN_PROF_DIR>/vk-lost.txt.
+extern int vk_lost;
+void vk_set_lost(const char *where, VkResult r);
 uint64_t vk_staged_bytes(void); // staging used in this frame
 // A descriptor set valid for the frame being recorded (devices without push descriptors).
 VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout dsl);

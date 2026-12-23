@@ -1,5 +1,5 @@
 // Vulkan in proot: system loader first, then the vendor ICD directly (HAL module "HMI").
-// Build: $NDK/.../aarch64-linux-android29-clang -o vkprobe tests/vkprobe.c -ldl
+// Build: $NDK/.../aarch64-linux-android29-clang -o vkprobe tests/probes/vkprobe.c -ldl
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
 #include <dlfcn.h>

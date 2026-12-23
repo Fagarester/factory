@@ -109,7 +109,14 @@ __attribute__((visibility("default"))) jint Java_com_factorynative_GameActivity_
 // this many frames a second are drawn; 0 none. Measured in FNative Lab: FPS 30 on a megabase, about a fifth less power
 // for the same UPS.
 static volatile int fps_limit;
-__attribute__((visibility("default"))) int fn_fps_limit(void) { return fps_limit; }
+__attribute__((visibility("default"))) int fn_fps_limit(void) {
+  static int env = -1;  // FN_FPS_LIMIT=N: the tests in proot
+  if (env < 0) {
+    const char *e = getenv("FN_FPS_LIMIT");
+    env = e ? atoi(e) : 0;
+  }
+  return fps_limit ? fps_limit : env;
+}
 #ifdef __ANDROID__
 #include <jni.h>
 __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSetFpsLimit(JNIEnv *env, jclass cls, jint n) {

@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative 从手机存储中的游戏文件夹运行游戏，并在其中写入存档和模组。点击“允许”并打开“允许访问所有文件”——无需其他权限。</string>
     <string name="storage_permission_allow">允许</string>
     <string name="cancel">取消</string>
+    <string name="game_source_steam">通过 Steam 登录</string>
 </resources>

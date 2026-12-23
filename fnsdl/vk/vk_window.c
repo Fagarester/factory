@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #define GL_QUERY_RESULT_AVAILABLE_ 0x8867
 #define GL_CONTEXT_PROFILE_MASK_ 0x9126
@@ -648,6 +649,7 @@ static void chain_maintain(void) {
 
 static vk_image *sc_target(void) {
   if (sc.frame_idx >= 0) return sc.wrap[sc.frame_idx];
+  if (vk_lost) return NULL;
   uint32_t lw = sc.rot & 1 ? sc.h : sc.w, lh = sc.rot & 1 ? sc.w : sc.h;  // as the game sees it
   if (!sc.chain || sc.stale || lw != win.w || lh != win.h || sc.format != VK_FORMAT_R8G8B8A8_UNORM) return NULL;
   VkSemaphore acq = sc.acquired[vk_frame_slot()];
@@ -659,6 +661,7 @@ static vk_image *sc_target(void) {
   vks.acquires++;
   swaplog("acquire (slot %u): %s, image %u, %.2f ms", vk_frame_slot(), vk_result_name(r), idx, dt / 1e6);
   if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1, vks.out_of_date++;
+  if (r == VK_ERROR_DEVICE_LOST) vk_set_lost("vkAcquireNextImageKHR", r);
   if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) return NULL;
   // the next submit (end of frame, or an earlier finish) waits for the image before writing it
   vk_submit_wait(acq, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT);
@@ -668,6 +671,7 @@ static vk_image *sc_target(void) {
 }
 
 static void queue_present(uint32_t idx) {
+  if (vk_lost) return;  // the image was not drawn, its semaphore never signals
   VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &sc.done[idx], 1, &sc.chain, &idx, NULL};
   uint64_t t0 = vk_now_ns();
   VkResult r = vkQueuePresentKHR(vk.queue, &pi);
@@ -699,6 +703,7 @@ static void queue_present(uint32_t idx) {
     vks.out_of_date++;
     fnvk_log("present: %s: a new swapchain", vk_result_name(r));
   }
+  if (r == VK_ERROR_DEVICE_LOST) vk_set_lost("vkQueuePresentKHR", r);
 }
 
 // End of frame. Returns 1 when the frame was submitted (with a present).
@@ -724,7 +729,7 @@ static int present(void) {
     return 1;
   }
   // the offscreen window image (render scale, or no swapchain image this frame): the upscale pass draws it
-  if (!present_on || !sc.chain || sc.stale || !win.color || !up_ensure(sc.format)) return 0;
+  if (vk_lost || !present_on || !sc.chain || sc.stale || !win.color || !up_ensure(sc.format)) return 0;
   VkSemaphore acq = sc.acquired[vk_frame_slot()];
   uint32_t idx = 0;
   uint64_t t0 = vk_now_ns();
@@ -735,6 +740,7 @@ static int present(void) {
   swaplog("acquire for the upscale pass (slot %u): %s, image %u, %.2f ms; window image %ux%u -> %ux%u turned %d",
           vk_frame_slot(), vk_result_name(r), idx, dt / 1e6, win.w, win.h, sc.w, sc.h, sc.rot);
   if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1, vks.out_of_date++;
+  if (r == VK_ERROR_DEVICE_LOST) vk_set_lost("vkAcquireNextImageKHR", r);
   if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) return 0;
   if (!up.fb[idx]) {
     VkFramebufferCreateInfo fi = {VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO, NULL, 0, up.rp, 1,
@@ -839,11 +845,25 @@ vk_image *fnvk_window_target(int *flip, int *rot, vk_image **depth, uint32_t *w,
   return sci ? sci : win.color;
 }
 
+void fnvk_window_size(uint32_t *w, uint32_t *h) { *w = win.w, *h = win.h; }
+
 void fnvk_present_frame(void) {
   if (vk_end_pass_hook) vk_end_pass_hook();
   if (!sc.chain) up_fake();
   if (!present()) vk_end_frame();
   vks.frames++;
+  if (vk_lost) {  // nothing paces the game now
+    usleep(16000);
+    return;
+  }
+  static double test_at = -1;  // NVK_TEST_LOST=<s>: as if the device were lost at that second
+  static uint64_t t0;
+  if (test_at < 0) {
+    const char *e = getenv("NVK_TEST_LOST");
+    test_at = e ? atof(e) : 0;
+    t0 = vk_now_ns();
+  }
+  if (test_at > 0 && vk_now_ns() - t0 > test_at * 1e9) vk_set_lost("NVK_TEST_LOST", VK_ERROR_DEVICE_LOST);
   chain_maintain();
 }
 

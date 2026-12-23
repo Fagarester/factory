@@ -2,18 +2,6 @@ package com.factorynative;
 
 import static com.factorynative.KeyStyles.*;
 import com.factorynative.KeyStyles.KeyStyle;
-import android.graphics.Color;
-import java.io.File;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
-import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
-import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 /** Round key: the largest circle in the bounds, gradient fill, edge, light arc on top. */
 final class CircleBg extends android.graphics.drawable.Drawable {

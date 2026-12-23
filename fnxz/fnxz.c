@@ -97,3 +97,33 @@ JNIEXPORT void JNICALL FN(nClose)(JNIEnv *env, jclass cls, jlong handle) {
     lzma_end(&d->strm);
     free(d);
 }
+
+/* One raw LZMA stream (a piece of a Steam download: com.factorynative.SteamPieces) in one call: in[inOff .. inOff + inLen)
+ * into the first `size` bytes of out. props: the properties byte (lc, lp, pb). Returns 0 or -lzma_ret. */
+JNIEXPORT jint JNICALL FN(nLzma)(JNIEnv *env, jclass cls, jbyteArray in, jint inOff, jint inLen, jint props, jint window,
+                                 jbyteArray out, jint size) {
+    (void)cls;
+    lzma_options_lzma o = {0};
+    if (props < 0 || props >= 9 * 5 * 5) return -(jint)LZMA_OPTIONS_ERROR;
+    o.lc = (uint32_t)props % 9;
+    o.lp = (uint32_t)props / 9 % 5;
+    o.pb = (uint32_t)props / 45;
+    o.dict_size = (uint32_t)window;
+    o.ext_flags = LZMA_LZMA1EXT_ALLOW_EOPM;
+    lzma_set_ext_size(o, (uint64_t)size);
+    lzma_filter filters[2] = {{LZMA_FILTER_LZMA1EXT, &o}, {LZMA_VLI_UNKNOWN, NULL}};
+    /* not critical regions: this takes tens of milliseconds on several threads, the collector would wait. Arrays this
+     * big are not moved by Android, so nothing is copied */
+    jbyte *src = (*env)->GetByteArrayElements(env, in, NULL);
+    if (!src) return -(jint)LZMA_MEM_ERROR;
+    jbyte *dst = (*env)->GetByteArrayElements(env, out, NULL);
+    if (!dst) {
+        (*env)->ReleaseByteArrayElements(env, in, src, JNI_ABORT);
+        return -(jint)LZMA_MEM_ERROR;
+    }
+    size_t took = 0, made = 0;
+    lzma_ret r = lzma_raw_buffer_decode(filters, NULL, (const uint8_t *)src + inOff, &took, (size_t)inLen, (uint8_t *)dst, &made, (size_t)size);
+    (*env)->ReleaseByteArrayElements(env, out, dst, 0);
+    (*env)->ReleaseByteArrayElements(env, in, src, JNI_ABORT);
+    return r == LZMA_OK && made == (size_t)size ? 0 : -(jint)(r == LZMA_OK ? LZMA_DATA_ERROR : r);
+}

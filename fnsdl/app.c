@@ -22,6 +22,10 @@ void app_init(void) {
   GET(app_background, "fn_app_background");
   GET(background_run, "fn_background_run");
   GET(game_volume, "fn_game_volume");
+  GET(sound_bits, "fn_sound_bits");
+  GET(sound_samples, "fn_sound_samples");
+  GET(sound_samples_done, "fn_sound_samples_done");
+  GET(sound_file, "fn_sound_file");
   GET(graphics_seq, "fn_graphics_seq");
   GET(graphics_scale, "fn_graphics_scale");
   GET(graphics_gsr, "fn_graphics_gsr");

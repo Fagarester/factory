@@ -29,4 +29,5 @@
     <string name="storage_permission_needed">FNative запускает игру из её папки в памяти телефона и пишет туда сохранения и моды. Нажмите «Разрешить» и включите переключатель «Доступ ко всем файлам» — больше разрешений не нужно.</string>
     <string name="storage_permission_allow">Разрешить</string>
     <string name="cancel">Отмена</string>
+    <string name="game_source_steam">Вход в Steam</string>
 </resources>

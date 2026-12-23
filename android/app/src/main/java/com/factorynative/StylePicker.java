@@ -1,19 +1,11 @@
 package com.factorynative;
 
 import static com.factorynative.KeyStyles.*;
-import com.factorynative.KeyStyles.KeyStyle;
-import android.graphics.Color;
-import java.io.File;
-import android.os.Bundle;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 /** The key themes (the gear menu → Управление → «Темы», a window): tabs that scroll sideways (a swipe on the list goes to the next tab) and the styles of a tab, each with a sample key. */
 final class StylePicker {

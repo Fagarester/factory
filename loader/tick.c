@@ -1,20 +1,8 @@
-// The game tick (Scenario::update or its successor): counted for the HUD's UPS, and the UPS limit (gear menu,
-// "Производительность"; FN_UPS_LIMIT at start): the update thread sleeps so the game runs N/60 as fast — the
-// simulation slows down (fewer watts on weak phones), unlike the FPS limit. Measured in FNative Lab (2026-11-20).
-#include <errno.h>
-#include <stdatomic.h>
-#include <stdlib.h>
+// The game tick (Scenario::update or its successor): counted for the HUD's UPS.
 #include <time.h>
 #include <unistd.h>
 
 #include "fn.h"
-
-static atomic_int ups_limit;  // 0 = none
-
-void fn_set_ups_limit(int n) {
-  if (n < 0 || n >= 60) n = 0;
-  if (atomic_exchange(&ups_limit, n) != n) fn_log("UPS limit: %d", n);
-}
 
 static long long now_ns(void) {
   struct timespec t;
@@ -44,7 +32,7 @@ __attribute__((visibility("default"))) int fn_tick_times(uint64_t *out, int max)
 }
 
 static void tick(void) {
-  static long long next, last_cpu, last_proc;
+  static long long last_cpu, last_proc;
   tick_ring[tick_ring_n % 64] = (uint64_t)now_ns();
   tick_ring_n++;
   static pid_t tick_tid;
@@ -60,33 +48,15 @@ static void tick(void) {
   tick_tid = tid;  // another thread's clock: no difference to take this time
   last_cpu = cpu;
   last_proc = proc;
-  int limit = atomic_load(&ups_limit);
-  if (!limit) {
-    next = 0;
-    return;
-  }
-  long long period = 1000000000LL / limit, now = now_ns();
-  if (!next || now - next > period) next = now;  // a new limit, a slow tick or a pause: no burst to catch up
-  next += period;
-  if (next > now) {
-    struct timespec ts = {next / 1000000000LL, next % 1000000000LL};
-    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {}
-  }
 }
 
 // Hooks the tick; 0 when hooked.
 int fn_tick_hook(fn_image *img, const char *symbol) {
-  const char *env = getenv("FN_UPS_LIMIT");
-  if (env) fn_set_ups_limit(atoi(env));
   return fn_hook_call(img, symbol, tick);
 }
 
 #ifdef __ANDROID__
 #include <jni.h>
-__attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSetUpsLimit(JNIEnv *env, jclass cls, jint n) {
-  fn_set_ups_limit(n);
-}
-
 // {ticks, update thread CPU ns, game CPU ns} so far
 __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeTickCpu(JNIEnv *env, jclass cls, jlongArray out) {
   jlong v[3] = {(jlong)acc_ticks, (jlong)acc_thread_ns, (jlong)acc_proc_ns};

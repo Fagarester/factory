@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative lance le jeu depuis son dossier dans la mémoire du téléphone et y écrit les sauvegardes et les mods. Appuie sur « Autoriser » et active « Accès à tous les fichiers » — aucune autre autorisation n\'est nécessaire.</string>
     <string name="storage_permission_allow">Autoriser</string>
     <string name="cancel">Annuler</string>
+    <string name="game_source_steam">Se connecter à Steam</string>
 </resources>

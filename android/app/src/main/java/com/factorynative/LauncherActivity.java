@@ -27,11 +27,13 @@ public class LauncherActivity extends Activity {
     static final String EXTRA_OPEN_SETTINGS = "open_settings";
     // from the game after its own update (GameActivity.restartTick): start it again once its process has ended
     static final String EXTRA_RESTART_GAME = "restart_game";
+    static final String EXTRA_STEAM_VERSION = "steam_version";  // the game: this version from Steam over it
+    static final String EXTRA_STEAM_SPACE_AGE = "steam_space_age";  // with it: with Space Age or without (as it is)
     /** The Vulkan driver chosen in the game's menu, handed over by its restart (VkDrivers: id, "" the system's). */
     static final String EXTRA_VK_DRIVER = "vk_driver";
     // from the game's gear menu: move the game folder "internal" (the app's storage) or "shared" (Download), then start it
     static final String EXTRA_MOVE_GAME = "move_game";
-    private static final String DEFAULT_PATH = "/storage/emulated/0/Download/factorio";
+    static final String DEFAULT_PATH = "/storage/emulated/0/Download/factorio";
     private static final int REQ_ACCESS = 1;
     SharedPreferences prefs;
     private TestScreen tests;  // the "Тесты" shortcut's screen, or null
@@ -84,10 +86,38 @@ public class LauncherActivity extends Activity {
                 return;
             }
         }
-        // a normal start: the game known and in place starts right away, nothing of this screen shows
+        if (hasAccess() && GameSource.isGameFolder(gameDir())) {  // a version from Steam: asked for in the game, or cut short
+            String version = getIntent().getStringExtra(EXTRA_STEAM_VERSION);
+            try {
+                SteamUpdate.finish(gameDir());
+            } catch (IOException e) {
+                android.widget.Toast.makeText(this, Tr.t("Обновление не удалось поставить: ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+            }
+            if (version != null) {
+                View cover = new View(this);
+                cover.setBackgroundResource(R.drawable.loading_background);
+                setContentView(cover);
+                Runnable go = () -> play(false);
+                whenGameGone(System.currentTimeMillis(), () -> new SteamSetup(this, dir -> go.run(), go).update(gameDir(), version, getIntent().getBooleanExtra(EXTRA_STEAM_SPACE_AGE, SteamUpdate.spaceAge(gameDir()))));
+                return;
+            }
+        }
+        // a normal start: the game known and in place starts right away, nothing of this screen shows — the first
+        // time with the resolution never set, after the GPU test (GpuBench; the debug build: extra "gpu_bench" too)
         if (hasAccess() && GameSource.isGameFolder(gameDir())) {
-            launchGame(null);
-            finish();
+            if (VkGuard.crashedLoading(this)) {
+                setContentView(VkGuard.question(this, gameDir(), () -> {
+                    prefs.edit().putBoolean("vulkan", false).commit();
+                    launchGame(null);
+                    finish();
+                }, () -> {
+                    launchGame(null);
+                    finish();
+                }));
+                hideSystemBars();
+                return;
+            }
+            play(BuildConfig.DEBUG && getIntent().getBooleanExtra("gpu_bench", false));
             return;
         }
         // the logo for the screens below: from the app's files, or downloading while the questions are on screen
@@ -99,6 +129,30 @@ public class LauncherActivity extends Activity {
         firstRun = new FirstRun(this);
         if (hasAccess()) firstRun.start();
         else requestAccess(() -> firstRun.start());  // refused: the screen asks again on a choice
+    }
+
+    /** The game, after the GPU test when that was never made (or test: made again). */
+    private void play(boolean test) {
+        if ((test || GpuBench.needed(prefs)) && GpuBench.possible(gameDir())) {
+            gpuBench();
+            return;
+        }
+        launchGame(null);
+        finish();
+    }
+
+    private GpuBench bench;
+
+    /** The GPU test on screen (landscape, as the game), its settings saved, then the game. */
+    private void gpuBench() {
+        setRequestedOrientation(GameActivity.DEFAULT_ORIENTATION);  // as the game's default: keys on top
+        bench = new GpuBench(this, gameDir(), r -> {
+            GpuBench.apply(prefs, r);
+            launchGame(null);
+            finish();
+        });
+        setContentView(bench.view());
+        hideSystemBars();
     }
 
     /** Waits (up to 5 s) for the game's process to end (after its update, before a move), then `then`. */
@@ -318,9 +372,19 @@ public class LauncherActivity extends Activity {
 
     /** The game found or chosen (FirstRun): remembered, hidden from the gallery, started; this screen closes. */
     void useGame(File dir) {
-        prefs.edit().putString("gamePath", dir.getAbsolutePath()).apply();
-        launchGame(null);
-        finish();
+        prefs.edit().putString("gamePath", dir.getAbsolutePath()).commit();  // the Steam service reads it too
+        firstRun = null;
+        play(false);
+    }
+
+    /** For the screens of FirstRun and SteamSetup: no status and navigation bars; the screen on. */
+    void fullScreen() {
+        hideSystemBars();
+    }
+
+    void keepOn(boolean on) {
+        if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override
@@ -347,6 +411,13 @@ public class LauncherActivity extends Activity {
         // the game's "Графика" page (another process) may have changed settings: read them again
         prefs = launcherPrefs();
         if (tests != null) tests.onResume();
+        if (bench != null) bench.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (bench != null) bench.pause();
     }
 
     @Override
@@ -444,6 +515,7 @@ public class LauncherActivity extends Activity {
         // 4 sound pieces of 20 ms buffered instead of 2 (patches/sdl3-android-audio-pieces.patch): no stutter on a slow
         // CPU. (The freezes of 0.419-0.426 were the x5 sounds with the halved rate, not this.)
         if (prefs.getBoolean("smoothAudio", true)) env.add("FN_AUDIO_PIECES=4");
+        env.add("FN_SOUND_BITS=" + prefs.getInt("soundBits", 16));  // the decoded sounds (loader/sound.c)
         env.add("FN_RENDERER=" + (r == RENDER_VULKAN ? "nvk" : "gles"));  // one Vulkan renderer: nvk
         int astc = astcMode(r);  // the sprite atlases as ASTC 8x8 (libfnsdl tex/astc.c), all of them
         if (astc > 0) env.add("FN_ASTC=8x8");
@@ -464,6 +536,9 @@ public class LauncherActivity extends Activity {
         // the logs of the test screen (all off by default)
         env.add("FN_LOG=" + LogSettings.nativeCategories(prefs));
         env.addAll(LogSettings.profilerEnv(prefs));
+        // the test build over adb: --es fn_env "NAME=VALUE NAME=VALUE" for this start only
+        String extra = BuildConfig.DEBUG ? getIntent().getStringExtra("fn_env") : null;
+        if (extra != null) env.addAll(java.util.Arrays.asList(extra.trim().split("\\s+")));
         List<String> args = new ArrayList<>();
         for (String e : env) {
             args.add("--fn-env");
@@ -478,7 +553,9 @@ public class LauncherActivity extends Activity {
      */
     void launchGame(Measure m) {
         GameSource.ensureNoMedia(gameDir());
+        FactorioLogin.apply(this, gameDir());  // the game's own sign-in, got by Steam
         Dirs.work("vk-status.txt").delete();  // the last start's: the gear menu waits for this start's
+        VkGuard.starting(this, renderer(m) == RENDER_VULKAN);
         // The game's atlas cache holds BC (GPU with BC) or the ETC2 blocks the game wrote itself (no BC: libfnsdl
         // tex/direct.c). Dropped when that changes, and without BC when the last start with this game binary could not
         // make the game write ETC2: that cache was written from textures that cannot be read back.
@@ -490,6 +567,7 @@ public class LauncherActivity extends Activity {
         if (!cacheFormat.equals(prefs.getString("atlasCacheFormat", cacheFormat)) || directFailed) {
             File old = atlasCacheFile();
             if (old.isFile()) old.delete();
+            new File(gameDir(), "atlas-mips.dat").delete();
         }
         prefs.edit().putString("atlasCacheFormat", cacheFormat).apply();
         File ext = Dirs.work();

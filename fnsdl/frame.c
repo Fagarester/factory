@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "fngl.h"
+#include "fngl_fast.h"
 #include "fngl_mem.h"
 #include "tex/astc.h"
 #include <zlib.h>
@@ -465,6 +466,7 @@ bool SDLCALL fn_GL_SwapWindow(SDL_Window *win) {
   if (fngl_prof_enabled()) fngl_prof_swap_end();
   if (up_w) fn_upscale_restore_state();
   if (win || vk_win) graphics_live(win ? win : vk_win, vulkan);  // live render scale (Vulkan: values only)
+  if (!vulkan) fngl_fast_frame();
   if (!vulkan) limit_frames_in_flight();
   // work time of this frame: from the end of the previous swap to this one
   adpf_frame(last_swap_end, work_end);

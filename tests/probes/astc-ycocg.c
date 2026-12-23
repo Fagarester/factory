@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../../factorio-native/fnsdl/tex/astc_enc.h"
-#include "../../factorio-native/fnsdl/tex/etc2.h"
+#include "../../fnsdl/tex/astc_enc.h"
+#include "../../fnsdl/tex/etc2.h"
 static void rgb(const uint8_t *p, float *o) {
   float Y = p[3] / 255.f, s = 1.f / (31.875f * (p[2] / 255.f) + 1.f), Co = (p[0] / 255.f - 0.50196f) * s, Cg = (p[1] / 255.f - 0.50196f) * s;
   o[0] = Y + Co - Cg; o[1] = Y + Cg; o[2] = Y - Co - Cg;

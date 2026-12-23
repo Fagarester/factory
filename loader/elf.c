@@ -275,7 +275,10 @@ int fn_load(fn_image *img, const char *path) {
   for (size_t i = 0; !forced && !hooked && i < sizeof tick_symbols / sizeof tick_symbols[0]; i++)
     hooked = fn_tick_hook(img, tick_symbols[i]) == 0;
   if (!hooked) fn_log("UPS counter: no known tick function in this game version");
+  fn_scene_init(img);  // the menu's scenes under the FPS limit (scene.c)
   fn_quickbar_init(img);
+  fn_sound_init(img);  // the sounds' unused buffers (sound.c)
+  fn_steam_patch(img);  // no notice about Steam (steam.c)
   fn_vehicle_init(img);  // the driving keys' vehicle (vehicle.c)
   fn_vibrate_init(img);
   fn_inputmethod_init(img);

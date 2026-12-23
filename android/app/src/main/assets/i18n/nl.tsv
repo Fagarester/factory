@@ -75,7 +75,6 @@ Ctrl вниз — Ctrl + ПКМ	Ctrl omlaag — Ctrl + RMK
 Ctrl → панель предметов	Ctrl → itembalk
 Свайп вправо — снизу по центру поднимается панель быстрого доступа с иконками (поверх панели игры). Касание слота — взять предмет, касание мимо — закрыть.	Veeg naar rechts — onderaan in het midden schuift de snelbalk met iconen omhoog (boven de balk van het spel). Tik op een vak pakt het item, ernaast tikken sluit.
 Шестерёнка	Tandwiel
-Меню: «Управление» (Тач / Курсор, размер курсора, это обучение), «Темы» кнопок, «Производительность» (HUD).	Menu: „Besturing” (Aanraken / Cursor, cursorgrootte, deze uitleg), toets-„Thema’s”, „Prestaties” (HUD).
 Кнопка «Назад» Android	De Android-knop „Terug”
 Жест или кнопка «Назад» — это Esc: меню игры, закрыть окно. Обучение пройдено!	Het gebaar of de knop „Terug” is Esc: spelmenu, vensters sluiten. Uitleg voltooid!
 Выйти	Afsluiten
@@ -84,12 +83,10 @@ Ctrl → панель предметов	Ctrl → itembalk
 Далее	Volgende
 Готово	Klaar
 Разрешить доступ к файлам	Bestandstoegang toestaan
-Запустить	Starten
 Разрешение экрана: 	Schermresolutie: 
  (родное)	 (native)
 Масштаб рендера: 	Renderschaal: 
  → дисплей до 	 → scherm naar 
-ANGLE (системный, OpenGL ES через Vulkan) — если на телефоне его нет, будет обычный драйвер	ANGLE (systeem, OpenGL ES via Vulkan) — ontbreekt het op de telefoon, dan wordt het gewone stuurprogramma gebruikt
 Апскейл включён	Opschalen aan
 Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — scherper (≈0,3 ms per frame)
 Билинейный — мягче, дешевле (≈0,15 мс)	Bilineair — zachter, goedkoper (≈0,15 ms)
@@ -155,7 +152,6 @@ factorio.com не сообщил размер	factorio.com gaf de grootte niet o
 Сообщение	Bericht
 Отправить	Versturen
 Чат работает, когда в сети есть другой игрок (вкладка «Сеть»).	De chat werkt als er een andere speler in het netwerk is (tabblad „Netwerk”).
-Сообщения видят все игроки сети. Рация: держи микрофон над шестерёнкой и говори.	Alle spelers van het netwerk zien de berichten. Walkietalkie: houd de microfoon boven het tandwiel vast en praat.
 Чат и рация работают, когда в сети есть другой игрок (вкладка «Сеть»).	Chat en walkietalkie werken als er een andere speler in het netwerk is (tabblad „Netwerk”).
 Рация работает, когда в сети есть другой игрок.	De walkietalkie werkt als er een andere speler in het netwerk is.
 Микрофон не открылся	De microfoon ging niet open
@@ -203,7 +199,7 @@ FNative: приглашение в сеть	FNative: netwerkuitnodiging
 HUD сверху	HUD bovenaan
 ID: латиница, цифры и _, не с цифры	ID: Latijnse letters, cijfers en _, niet beginnend met een cijfer
 IPv6 напрямую	IPv6 direct
-OpenGL ES — нативный на 97 %	OpenGL ES — voor 97 % native
+OpenGL ES — нативный на 100 %	OpenGL ES — voor 100 % native
 PIN из 6 цифр (не в QR, сообщи его отдельно)	Pincode van 6 cijfers (niet in de QR, apart doorgeven)
 PIN хоста	Pincode van de host
 STUN-серверы (через пробел):	STUN-servers (gescheiden door spaties):
@@ -266,7 +262,6 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Градиент	Verloop
 График времени кадра — под полосой, по центру, её ширины	Grafiek van de frametijd — onder de balk, gecentreerd, even breed
 Графика	Grafisch
-Две кнопки	Twee knoppen
 Движение мыши	Muisbeweging
 Действует до 	Geldig tot 
 Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Werkt na een herstart van het spel („Grafisch” → „Spel herstarten”). Zet het uit als het spel crasht of geheugen tekortkomt.
@@ -288,7 +283,6 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Закрыть камеру	Camera sluiten
 Заливка	Vulling
 Залипание (касание — нажать, ещё касание — отпустить)	Vergrendelen (tikken — indrukken, nog eens tikken — loslaten)
-Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Vertraagt het spel zelf: bij 30 UPS draait de fabriek half zo snel, maar de telefoon verbruikt minder energie. Niet gebruiken in een netwerkspel: het spel loopt dan achter op de server.
 Запустить игру	Spel starten
 Защита:	Beveiliging:
 Знак 	Teken 
@@ -318,7 +312,6 @@ Vulkan-рендер не подходит к этой версии игры	De V
 К родительской кнопке	Naar de bovenliggende knop
 Камера	Camera
 Канал к хосту	Verbinding met de host
-Капсула	Capsule
 Касание	Aanraking
 Касание в зоне ставит стик под палец, им и управляешь.	Een aanraking in de zone zet de stick onder de vinger, en daarmee stuur je.
 Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	Een aanraking in de zone zet de stick onder de vinger, en daarmee stuur je; een korte aanraking — een klik op die plek.
@@ -351,14 +344,12 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Край экрана	Schermrand
 Край, % (сплошной от края внутрь)	Rand, % (vol van de rand naar binnen)
 Крестовина	Richtingskruis
-Круг	Cirkel
 Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Cirkel — dit element: tik erin en trek naar buiten — de auto rijdt achter de vinger aan, vooruit of achteruit. De grootte van de cirkel — hieronder.
 Круговой	Radiaal
 Кэш атласов игры — быстрая загрузка со второго запуска	Atlascache van het spel — snel laden vanaf de tweede start
 Кэш атласов удалён	Atlascache gewist
 Кэша атласов нет.	Er is geen atlascache.
 Лента	Strook
-Лента (вести)	Strook (slepen)
 Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Strook: schuif met de vinger. Een hoge strook scrolt op en neer, een brede links en rechts (tabblad «Lagen»).
 Локальная сеть (одна Wi-Fi)	Lokaal netwerk (één wifi)
 Лёгкое ×2\nпочти без потери качества	Licht ×2\nnauwelijks kwaliteitsverlies
@@ -408,7 +399,6 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Gedeelde opslag (Download/factorio):\n+ zichtbaar in bestandsbeheerders en vanaf een computer via USB: mods, saves, het spel vervangen;\n+ blijft bij het verwijderen van de app; één map voor FNative en FNative Lab (indien geïnstalleerd);\n− langzamer: laden, opslaan en updates installeren gaan via de laag van Android (FUSE).
 Общий размер, %	Algemene grootte, %
 Обычные сектора (без своего вида кнопок)	Gewone sectoren (zonder eigen knopuiterlijk)
-Ограничение UPS: 	UPS-limiet: 
 Одноразовое приглашение (одно на игрока)	Eenmalige uitnodiging (één per speler)
 Около 7 секунд на пакет, потом игра перезапустится сама.	Ongeveer 7 seconden per pakket, daarna herstart het spel vanzelf.
 Окружность	Ring
@@ -497,7 +487,6 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Профиль геймпада	Gamepadprofiel
 Профиль ▾	Profiel ▾
 Профиль: 	Profiel: 
-Прямоугольник	Rechthoek
 Пузыри	Bellen
 Пустить	Binnenlaten
 Пути подключения:	Verbindingswegen:
@@ -520,7 +509,6 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Режим следования (центр тянется за пальцем)	Volgmodus (het midden volgt de vinger)
 Рендер	Renderer
 Ручка	Draaiknop
-Ручка (крутить)	Draaiknop (draaien)
 Ручка вдоль края, % (0 — середина)	Handgreep langs de rand, % (0 — midden)
 Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	De handgreep aan de rand opent en sluit de lade. Verschuif de lade langs de rand.
 Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	De handgreep kan verschoven worden als de lade langs de rand langer is dan de handgreep: boven en onder — als rij, aan de zijkant — als kolom (of een breder raster).
@@ -730,9 +718,7 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Без сторонних серверов	Zonder externe servers
 Строгая защита	Strenge beveiliging
 Вручную	Handmatig
-Все пути: локальная сеть, IPv6, роутер (UPnP), пробивка NAT через STUN. Хост подтверждает новых игроков. Приглашение действует 30 минут.	Alle wegen: lokaal netwerk, IPv6, router (UPnP), NAT-doorbraak via STUN. De host keurt nieuwe spelers goed. De uitnodiging geldt 30 minuten.
 Только локальная сеть: телефоны в одной Wi-Fi. Никаких запросов в интернет. Игроки входят без подтверждения.	Alleen lokaal netwerk: telefoons op hetzelfde wifi. Geen verzoeken naar internet. Spelers komen zonder goedkeuring binnen.
-Для сотовой сети: IPv6 и пробивка NAT, долгая пробивка (5 минут). Чаще всего понадобится ответный QR гостя.	Voor mobiel netwerk: IPv6 en NAT-doorbraak, lange doorbraak (5 minuten). Meestal is de antwoord-QR van de gast nodig.
 Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Lokaal netwerk, IPv6 en router, zonder externe STUN-servers. Achter de CGNAT van de provider lukt geen verbinding.
 Как «Стандарт», плюс PIN (сообщи его голосом), приглашение на 10 минут и на одного игрока.	Zoals «Standaard», plus pincode (mondeling doorgeven), uitnodiging van 10 minuten en voor één speler.
 Свои настройки ниже.	Eigen instellingen hieronder.
@@ -1026,3 +1012,134 @@ UPnP: роутер отказал в пробросе. 	UPnP: de router weigerde
 Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Het spel start helemaal zonder geluid: geluiden worden niet in het geheugen geladen (ongeveer 0,6 GB en 0,4 W op een grote basis). Geldt na een herstart van het spel.
 \nЗамер производительности: игра загрузит сохранение и 60 с запишет	\nPrestatiemeting: het spel laadt een opslag en meet 60 s
 \nЗамер: %d с\n\n	\nMeting: %d s\n\n
+, апскейл 	, upscaling 
+Без звука	Zonder geluid
+Завод работает, измеряю…	De fabriek draait, meten…
+Изменить можно в «Графика».	Te wijzigen onder „Grafisch”.
+Мощный видеочип: родное разрешение 	Krachtige GPU: eigen resolutie 
+Не удалось измерить: настройки остаются обычными.	Meten mislukt: de instellingen blijven zoals gewoonlijk.
+Разрешение 	Resolutie 
+Слабое устройство: запускать игру без звука? Так быстрее и меньше памяти (включить снова — «Производительность»).	Zwak apparaat: het spel zonder geluid starten? Sneller en minder geheugen (weer aanzetten onder „Prestaties”).
+Со звуком	Met geluid
+Строим завод…	De fabriek wordt gebouwd…
+Тест производительности	Prestatietest
+Дроны разбирают завод…	Robots breken de fabriek af…
+Vulkan: сбой при загрузке	Vulkan: crash tijdens het laden
+Прошлый запуск с Vulkan оборвался, пока игра загружалась. Запустить с OpenGL ES? Вернуть Vulkan можно в «Графика».	De laatste start met Vulkan crashte tijdens het laden van het spel. Starten met OpenGL ES? Vulkan zet je weer aan onder „Grafisch”.
+Ещё раз Vulkan	Nogmaals Vulkan
+Видеочип перестал отвечать	De GPU reageert niet meer
+Картинка остановилась, но игра ещё работает: можно подождать автосохранения. Продолжить можно только после перезапуска.	Het beeld staat stil, maar het spel draait nog: je kunt wachten op het automatisch opslaan. Doorgaan kan pas na een herstart.
+Подождать	Wachten
+Перезапустить с OpenGL ES	Herstarten met OpenGL ES
+Жуки атакуют!	De bijters vallen aan!
+На аккаунте %s не куплена Factorio. Если она куплена на factorio.com, выбери архив с сайта.	Het account %s bezit Factorio niet. Gekocht op factorio.com? Kies dan het archief van de site.
+(не куплено)	(niet gekocht)
+Factorio нет на этом аккаунте	Geen Factorio op dit account
+Steam прислал код на почту 	Steam stuurde een code naar 
+Steam просит войти снова.	Steam vraagt opnieuw in te loggen.
+Steam просит подождать: слишком много попыток входа.	Steam vraagt te wachten: te veel inlogpogingen.
+Steam: войди снова (шестерёнка → «Steam»)	Steam: log opnieuw in (tandwiel → “Steam”)
+Автосохранения и по мобильной сети (большие)	Autosaves ook via mobiel netwerk (groot)
+Аккаунт: 	Account: 
+В Steam нет версий для arm64.	Steam heeft geen arm64-versies.
+В облаке Steam: 	In Steam Cloud: 
+В этой версии нет сборки arm64.	Deze versie heeft geen arm64-build.
+Введи код из приложения Steam.	Voer de code uit de Steam-app in.
+Версия игры	Spelversie
+Версия: 	Versie: 
+Войти	Inloggen
+Войти в Steam	Inloggen bij Steam
+Вход в Steam	Steam-login
+Вход по QR-коду	Inloggen met QR-code
+Выйти из Steam	Uitloggen bij Steam
+Выйти из Steam на этом телефоне? Сохранения останутся и здесь, и в облаке.	Op deze telefoon uitloggen bij Steam? De saves blijven hier en in de cloud.
+Другой аккаунт	Ander account
+Замещённое сохранение останется копией в папке saves-before-steam.	De vervangen save blijft als kopie in de map saves-before-steam.
+Из облака	Uit de cloud
+Какое сохранение оставить?	Welke save houden?
+Код Steam Guard	Steam Guard-code
+Код не подошёл, попробуй ещё раз.	De code klopt niet, probeer opnieuw.
+МБ	MB
+Можно свернуть приложение: скачивание продолжится. Если прервётся, продолжится с этого места.	Je kunt de app verlaten: het downloaden gaat door. Bij onderbreking gaat het hier verder.
+На ПК и на телефоне нужна одна версия: старая не откроет сохранение из новой.	Pc en telefoon hebben dezelfde versie nodig: een ouder spel opent geen nieuwere save.
+На телефоне: 	Op de telefoon: 
+Неверный логин или пароль.	Onjuiste naam of wachtwoord.
+Нет связи со Steam	Geen verbinding met Steam
+Оба	Beide
+Остановить	Stoppen
+Открой приложение Steam и разреши вход для «FNative».	Open de Steam-app en sta de login voor “FNative” toe.
+Открой приложение Steam на другом телефоне: Steam Guard → «Сканировать QR-код».	Open de Steam-app op een andere telefoon: Steam Guard → “QR-code scannen”.
+Пароль	Wachtwoord
+По QR-коду	Met QR-code
+Повторю, когда будет сеть.	Ik probeer het opnieuw zodra er netwerk is.
+Получаю список файлов…	Bestandslijst ophalen…
+Последняя синхронизация: 	Laatste synchronisatie: 
+Проверяю код…	Code controleren…
+Проверяю, что уже скачано…	Controleren wat al gedownload is…
+С телефона	Van de telefoon
+Связываюсь со Steam…	Verbinden met Steam…
+Синхронизации ещё не было.	Nog geen synchronisatie.
+Синхронизация сохранений	Saves synchroniseren
+Синхронизировать сейчас	Nu synchroniseren
+Синхронизировать сохранения	Saves synchroniseren
+Скачанное сохранено, «Повторить» продолжит с этого места.	Wat gedownload is blijft, “Opnieuw” gaat hier verder.
+Скачивание прервалось	Download onderbroken
+Скачиваю Factorio из Steam	Factorio downloaden van Steam
+Скачиваю…	Downloaden…
+Сохранение «%s» изменилось и на телефоне, и на другом компьютере.	De save “%s” is op de telefoon en op een andere computer veranderd.
+Узнаю, какие версии игры есть…	Spelversies opvragen…
+Что скачать?	Wat downloaden?
+Steam подтвердил покупку: в игре будут работать обновления, моды и игра по сети. Вход подействует после перезапуска игры. Несохранённая игра пропадёт.	Steam bevestigde de aankoop: updates, mods en online spelen werken straks in het spel. De login geldt na een herstart van het spel. Een niet-opgeslagen spel gaat verloren.
+В Steam вышла версия %s, установлена %s.	Op Steam is versie %s uit, %s is geïnstalleerd.
+В Steam нет версии 	Steam heeft geen versie 
+Вход в Factorio готов	Ingelogd bij Factorio
+Вход в Factorio не получился: 	Factorio-login mislukt: 
+Вход в Factorio: есть (обновления, моды, игра по сети).	Factorio-login: ja (updates, mods, online spelen).
+Вход в Factorio: ещё не проверен.	Factorio-login: nog niet gecontroleerd.
+Вход в Factorio: подействует после перезапуска игры.	Factorio-login: geldt na een herstart van het spel.
+Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт. На ПК должна быть та же версия.	Het spel sluit, downloadt de wijzigingen en start opnieuw. Een niet-opgeslagen spel gaat verloren. De pc moet dezelfde versie hebben.
+Игра осталась прежней. «Повторить» продолжит с этого места.	Het spel is ongewijzigd. “Opnieuw” gaat hier verder.
+Качаются только изменившиеся файлы. Пока всё не скачано, игра остаётся прежней.	Alleen gewijzigde bestanden worden gedownload. Tot alles er is, blijft het spel zoals het is.
+Логин и пароль	Naam en wachtwoord
+Не обновлять	Niet bijwerken
+Обновить	Bijwerken
+Обновить Factorio до 	Factorio bijwerken naar 
+Обновление не удалось поставить: 	De update kon niet worden geïnstalleerd: 
+Одни и те же сохранения на телефоне и на ПК, обновления игры, вход в Factorio для модов и игры по сети. Игра должна быть куплена в Steam.	Dezelfde saves op telefoon en pc, spelupdates, de Factorio-login voor mods en online spelen. Het spel moet op Steam gekocht zijn.
+Подтвердить	Bevestigen
+Пропустить эту	Deze overslaan
+С FNative эта версия ещё не проверена: часть кнопок и панелей может не работать.	Deze versie is nog niet met FNative getest: sommige knoppen en panelen werken misschien niet.
+Скачать до %.1f ГБ, займёт до %.1f ГБ. На телефоне свободно %.1f ГБ.	Download tot %.1f GB, neemt tot %.1f GB in. Vrij op de telefoon: %.1f GB.
+Не хватает места: освободи ещё %.1f ГБ.	Te weinig ruimte: maak nog %.1f GB vrij.
+не хватает места, освободи ещё %d МБ	te weinig ruimte, maak nog %d MB vrij
+Не хватает места	Te weinig ruimte
+Проверить снова	Opnieuw controleren
+Игра осталась прежней.	Het spel is ongewijzigd.
+Для обновления нужно %.1f ГБ, свободно %.1f ГБ.	De update heeft %.1f GB nodig, vrij: %.1f GB.
+Factorio занимает около 2,4 ГБ, со Space Age — около 7,7 ГБ. На телефоне свободно %.1f ГБ.	Factorio neemt ongeveer 2,4 GB in, met Space Age ongeveer 7,7 GB. Vrij op de telefoon: %.1f GB.
+Серверы Steam не отвечают. Проверь интернет.	De Steam-servers antwoorden niet. Controleer het internet.
+Логин	Gebruikersnaam
+Синхронизация со Steam…	Synchroniseren met Steam…
+Вход в Factorio: у этого аккаунта Steam ещё нет имени в Factorio. Оно нужно для модов и игры по сети.	Factorio-login: dit Steam-account heeft nog geen Factorio-naam. Die is nodig voor mods en online spelen.
+Игра из Steam: обновляется здесь.	Het spel is van Steam: het wordt hier bijgewerkt.
+Игра с factorio.com: обновляется сама, в своём меню.	Het spel is van factorio.com: het werkt zichzelf bij in zijn eigen menu.
+Выбрать имя в Factorio	Factorio-naam kiezen
+Имя в Factorio (его видят другие игроки)	Factorio-naam (andere spelers zien die)
+Связь со Steam прервалась.	De verbinding met Steam is verbroken.
+Синхронизация: %d из %d · %.0f из %.0f МБ	Synchronisatie: %d van %d · %.0f van %.0f MB
+Последняя проверка, почти готово…	Laatste controle, bijna klaar…
+Список версий ещё не получен. Попробуй через минуту.	De versielijst is er nog niet. Probeer het over een minuut.
+(установлена)	(geïnstalleerd)
+Дальше	Verder
+Узнаю у Steam, сколько нужно скачать…	Steam vragen hoeveel er te downloaden is…
+Для замены нужно %.1f ГБ, свободно %.1f ГБ.	De wissel heeft %.1f GB nodig, vrij: %.1f GB.
+Это откат: сохранения, сделанные в %s, старая версия не откроет. Они останутся целы.	Dit is een oudere versie: saves uit %s opent die niet. Ze blijven heel.
+Без Space Age не откроются сохранения, которые с ним начаты.	Saves die met Space Age zijn begonnen, openen niet zonder.
+Моды останутся как есть. Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт.	Mods blijven zoals ze zijn. Het spel sluit, downloadt de wijzigingen en start opnieuw. Een niet-opgeslagen spel gaat verloren.
+Поставить	Installeren
+Версия игры: 	Spelversie: 
+Точность звуков в памяти	Precisie van de geluiden in het geheugen
+бит	bit
+32 — как в игре, больше памяти. 16 — на слух то же, памяти вдвое меньше. 8 — меньше всего, но в тихих местах может шипеть. Меняется сразу, файлы игры не трогаются.	32: zoals in het spel, meer geheugen. 16: klinkt hetzelfde, half zoveel geheugen. 8: het minst, maar zachte delen kunnen ruisen. Werkt meteen; de spelbestanden blijven gelijk.
+Звук	Geluid
+Сжатие внутренних файлов	Compressie van interne bestanden

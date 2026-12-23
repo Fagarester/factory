@@ -1,4 +1,4 @@
-// Build: $NDK/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android29-clang tests/astcedge.c -lEGL -lGLESv3; run in proot (real GPU).
+// Build: $NDK/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android29-clang tests/probes/astcedge.c -lEGL -lGLESv3; run in proot (real GPU).
 // ASTC 8x8 glCompressedTexSubImage2D at the bottom/right edge of a texture whose size is not a multiple of 8
 #include <EGL/egl.h>
 #include <GLES3/gl32.h>

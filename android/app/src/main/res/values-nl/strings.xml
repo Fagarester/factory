@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative start het spel vanuit zijn map in het telefoongeheugen en schrijft daar opslagen en mods. Tik op „Toestaan” en zet „Toegang tot alle bestanden” aan — andere rechten zijn niet nodig.</string>
     <string name="storage_permission_allow">Toestaan</string>
     <string name="cancel">Annuleren</string>
+    <string name="game_source_steam">Inloggen met Steam</string>
 </resources>

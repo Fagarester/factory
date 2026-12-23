@@ -224,6 +224,7 @@ static void gen_mips(vk_image *img) {
   b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
   vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &b);
   img->layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+  img->up_level = -1;
   vk_mark_dirty(img);
 }
 

@@ -12,6 +12,7 @@
 //    writes on 2m_final; the BC is decoded only where none were kept), then uploaded on the GL thread: when the game binds such a
 //    texture with work pending, the work is finished first. "8x8a": only BC3 (sprites with alpha), BC1 (ground,
 //    opaque) stays.
+//    Their mipmaps on disk: astc_mips.c; the diagnosis of the game's cache: astc_diag.c.
 // Everything else passes through unchanged.
 #include "astc.h"
 
@@ -31,8 +32,9 @@
 
 #include "../../common/fnlog.h"
 #include "../app.h"
-#include "../fngl.h"
+#include "../fngl_fast.h"
 #include "astc_enc.h"
+#include "astc_internal.h"
 #include "direct.h"
 #include "etc2.h"
 
@@ -47,8 +49,8 @@ static int align = 4;
 static int mode;  // 0 off, 1 BC1 and BC3, 2 BC3 only
 static int src_on;  // the game's compressions keep their source pixels (tex/direct.c)
 // The Vulkan renderer (nvk) puts the blocks itself: the GL calls of this file are not made then
-static void (*vk_put)(unsigned name, int level, int x, int y, int w, int h, const uint8_t *blocks, size_t size);
-static int (*vk_get)(unsigned name, int level, uint8_t *blocks, size_t size);  // the diagnosis: a level read back
+void (*astc_vk_put)(unsigned name, int level, int x, int y, int w, int h, const uint8_t *blocks, size_t size);
+int (*astc_vk_get)(unsigned name, int level, uint8_t *blocks, size_t size);  // the diagnosis: a level read back
 static int preset = -1;  // astcenc search (astc_enc.cpp): -1 the leanest (12 Mpx/s a core), 0 fastest (0.5)
 
 int tex_astc_align(void) { return align; }
@@ -93,7 +95,6 @@ static int patch_packer(int step) {
 }
 
 static uintptr_t create_a, create_e;  // Atlas::createBitmap
-static void diag_init(void);
 
 void tex_astc_init(void) {
   static int done;
@@ -114,7 +115,8 @@ void tex_astc_init(void) {
   if (want && !mode) FNLOG(FNLOG_TEX, "astc: off (the game is not as known)");
   if (mode) FNLOG(FNLOG_TEX, "astc: atlases in ASTC 8x8 (%s)", mode == 1 ? "BC1 and BC3" : "BC3 only");
   if (mode) src_on = tex_direct_astc_source();  // encoded from the game's source pixels where they are kept
-  if (mode) diag_init();
+  if (mode) astc_diag_init();
+  if (mode) astc_mips_init();
 }
 
 // ---------------------------------------------------------------- 2. the atlases
@@ -147,21 +149,13 @@ static void (*n_glCopyImageSubData)(GLuint, GLenum, GLint, GLint, GLint, GLint, 
                                     GLint, GLsizei, GLsizei, GLsizei);
 
 // the atlases held as ASTC: few (30 on 2m_final), looked up by name
-#define MAX_OWNED 256
-typedef struct {
-  GLuint name;
-  GLenum bc;      // the game's format
-  int w, h;       // level 0
-  int pending;    // writes not uploaded yet
-  int seq;        // the how-many-th atlas of the run (the diagnosis matches atlases of two starts by it)
-  uint8_t *edge[16][2];  // a level's last block row [0] / column [1] when partial (edge_upload), GL thread
-} owned;
-static owned own[MAX_OWNED];
-static int nown, own_seq;
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+astc_atlas astc_own[MAX_OWNED];
+int astc_nown;
+static int own_seq;
+pthread_mutex_t astc_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t work_cv = PTHREAD_COND_INITIALIZER, done_cv = PTHREAD_COND_INITIALIZER,
                       room_cv = PTHREAD_COND_INITIALIZER;
-static atomic_int pending_all;  // writes queued or encoded, not uploaded
+atomic_int astc_pending;  // writes queued or encoded, not uploaded
 
 // every other texture made in a BC format (the game's GPU compression test among them): copies into them are skipped
 // in ASTC mode, as on Mali: the test fails and the game compresses on the CPU, through uploads we see
@@ -185,9 +179,9 @@ static int bc_has(GLuint name) {  // under lock
 }
 static int is_bc(GLenum f) { return (f >= 0x83F0 && f <= 0x83F3) || (f >= 0x8C4C && f <= 0x8C4F) || (f >= 0x8DBB && f <= 0x8DBE); }
 
-static owned *find(GLuint name) {  // under lock
-  for (int i = 0; i < nown; i++)
-    if (own[i].name == name) return &own[i];
+astc_atlas *astc_find(GLuint name) {  // under lock
+  for (int i = 0; i < astc_nown; i++)
+    if (astc_own[i].name == name) return &astc_own[i];
   return NULL;
 }
 
@@ -213,7 +207,15 @@ static unsigned long st_writes, st_unaligned, st_pixels, st_failed, st_glerr, st
 static double st_encode_s;
 static int64_t st_bc_bytes, st_astc_bytes;
 
-static double now_s(void) {
+GLuint astc_bind(GLuint tex) {
+  GLint was = 0;
+  r_glGetIntegerv(GL_TEXTURE_BINDING_2D, &was);
+  r_glBindTexture(GL_TEXTURE_2D, tex);
+  fngl_fast_reset();  // our own binds (fngl_fast.c)
+  return (GLuint)was;
+}
+
+double astc_now(void) {
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
   return t.tv_sec + t.tv_nsec * 1e-9;
@@ -296,7 +298,7 @@ void tex_astc_source_add(const tex_src_block *b, size_t n, int bytes) {
   r->hash = hash_bytes(lo, size);
   r->size = size;
   r->px_bytes = n * 64;
-  r->made = now_s();
+  r->made = astc_now();
   r->px = px;
   pthread_mutex_lock(&src_lock);
   src_rec **bk = &src_table[r->hash % SRC_BUCKETS];
@@ -329,7 +331,7 @@ void tex_astc_source_add(const tex_src_block *b, size_t n, int bytes) {
 
 // Compressions not uploaded within 30 s are not for an atlas (after loading, 393 of them held 664 MB): dropped.
 static void src_expire(void) {
-  double t = now_s();
+  double t = astc_now();
   src_rec *drop = NULL;
   pthread_mutex_lock(&src_lock);
   while (src_oldest && t - src_oldest->made > 30) {
@@ -437,29 +439,29 @@ static void *worker(void *arg) {
   uint8_t *rgba = NULL;
   int released = 1;
   for (;;) {
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&astc_lock);
     while (!todo_head) {
       // Idle 2 s (the game has loaded): the image buffer and the encoder contexts go back to the system. Kept, they
       // were ~0.5 GB of the process (7 threads; a whole mip level is 64-256 MB of RGBA).
       struct timespec until;
       clock_gettime(CLOCK_REALTIME, &until);
       until.tv_sec += 2;
-      if (pthread_cond_timedwait(&work_cv, &lock, &until) == ETIMEDOUT && !todo_head && (rgba || !released)) {
-        pthread_mutex_unlock(&lock);
+      if (pthread_cond_timedwait(&work_cv, &astc_lock, &until) == ETIMEDOUT && !todo_head && (rgba || !released)) {
+        pthread_mutex_unlock(&astc_lock);
         free(rgba);
         rgba = NULL;
         cap = 0;
         fn_astc_release();
         released = 1;
-        pthread_mutex_lock(&lock);
+        pthread_mutex_lock(&astc_lock);
       }
     }
     released = 0;
     job *j = todo_head;
     todo_head = j->next;
     if (!todo_head) todo_tail = NULL;
-    pthread_mutex_unlock(&lock);
-    double t0 = now_s();
+    pthread_mutex_unlock(&astc_lock);
+    double t0 = astc_now();
     int bw = (j->w + 3) / 4, bh = (j->h + 3) / 4, W = (j->ow + 7) / 8 * 8, H = (j->oh + 7) / 8 * 8;
     if (W < bw * 4) W = (bw * 4 + 7) / 8 * 8;
     if (H < bh * 4) H = (bh * 4 + 7) / 8 * 8;
@@ -482,8 +484,8 @@ static void *worker(void *arg) {
       int p = (yc || j->bc == BC3) && preset == -1 ? -2 : preset;
       j->ok = fn_astc_encode(rgba, W, H, 8, 8, 0, p, j->out, j->out_size);
     }
-    double dt = now_s() - t0;
-    pthread_mutex_lock(&lock);
+    double dt = astc_now() - t0;
+    pthread_mutex_lock(&astc_lock);
     st_encode_s += dt;
     queued_bytes -= j->src_size;
     free(j->src);
@@ -494,7 +496,7 @@ static void *worker(void *arg) {
     done_head = j;
     pthread_cond_broadcast(&done_cv);
     pthread_cond_broadcast(&room_cv);
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&astc_lock);
   }
   return NULL;
 }
@@ -523,7 +525,7 @@ static GLenum binding_of(GLenum target) { return target == GL_TEXTURE_2D ? GL_TE
 // written, and a write into them goes as a strip from it to the corner. Blocks not written yet: transparent.
 static const uint8_t VOID_BLOCK[16] = {0xFC, 0xFD, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};  // void extent, (0,0,0,0)
 
-static uint8_t *edge_get(owned *o, int level, int col, int blocks) {
+static uint8_t *edge_get(astc_atlas *o, int level, int col, int blocks) {
   if (level < 0 || level >= 16) return NULL;
   uint8_t **e = &o->edge[level][col];
   if (!*e && (*e = malloc((size_t)blocks * 16)))
@@ -531,215 +533,14 @@ static uint8_t *edge_get(owned *o, int level, int col, int blocks) {
   return *e;
 }
 
-static void edge_free(owned *o) {
+static void edge_free(astc_atlas *o) {
   for (int l = 0; l < 16; l++)
     for (int c = 0; c < 2; c++) free(o->edge[l][c]), o->edge[l][c] = NULL;
 }
 
-// ---------------------------------------------------------------- diagnosis of the atlas cache (FN_ASTC_DIAG=<dir>)
-// A broken picture after a start from the cache on Adreno 610 (2026-12-17; right without the cache): the blocks read
-// back from the GPU for the cache are suspected. With FN_ASTC_DIAG every ASTC block that goes to the GPU is also
-// written into <dir>/astc-spool.bin (the truth); the cache readback is compared with it block by block (and, on
-// OpenGL ES, two other ways of reading are tried), differing blocks are logged into <dir>/astc-diag.txt and replaced by
-// the truth in what the game caches. "idle" lines mark the atlas work done (the launcher's diagnostic run waits for them).
-// Start 2 (FN_ASTC_DIAG_SPOOL=2, from the cache) keeps its own truth in astc-spool2.bin and has start 1's (the spool
-// and astc-spool.idx, written at each "idle" of start 1). At each "idle" every level of every atlas is read back from
-// the GPU (all levels, the mips too) and compared with both: a broken picture after a start from the cache on Mali and
-// Adreno 610 while the cache itself is right (2026-12-20).
-typedef struct {
-  unsigned tex;
-  int level, bw, bh;
-  off_t off;
-  uint8_t *bits;  // blocks written
-} spool_lvl;
-static int diag_fd = -1;
-static FILE *diag_f;
-static spool_lvl *spool;
-static int nspool, cspool;
-static off_t spool_end;
-static pthread_mutex_t spool_lock = PTHREAD_MUTEX_INITIALIZER;
-static unsigned long dg_levels, dg_bad_levels, dg_blocks, dg_bad_blocks, dg_alt_ok[3];
-static int diag_run;  // 1: start 1 (builds the cache), 2: start 2 (from the cache)
-static char diag_dir[512];
-typedef struct {
-  int seq, w, h, level, bw, bh;  // the atlas (its sequence number and level 0), the level
-  int64_t off;
-  uint8_t *bits;
-} prev_lvl;
-static prev_lvl *prev;  // start 1's truth (start 2)
-static int nprev, prev_fd = -1;
-static double diag_t0;
-static double now_s(void);
-
-static void prev_load(void) {
-  char path[1024];
-  snprintf(path, sizeof path, "%s/astc-spool.bin", diag_dir);
-  prev_fd = open(path, O_RDONLY | O_CLOEXEC);
-  snprintf(path, sizeof path, "%s/astc-spool.idx", diag_dir);
-  FILE *f = fopen(path, "rb");
-  int n = 0;
-  if (f && fread(&n, sizeof n, 1, f) == 1 && n > 0 && n < 100000 && (prev = calloc((size_t)n, sizeof *prev)))
-    for (; nprev < n; nprev++) {
-      prev_lvl *l = &prev[nprev];
-      if (fread(l, offsetof(prev_lvl, bits), 1, f) != 1 || l->bw <= 0 || l->bh <= 0) break;
-      size_t nb = ((size_t)l->bw * l->bh + 7) / 8;
-      if (!(l->bits = malloc(nb)) || fread(l->bits, nb, 1, f) != 1) break;
-    }
-  if (f) fclose(f);
-  if (diag_f) fprintf(diag_f, "start 1's truth: %d levels%s\n", nprev, prev_fd < 0 ? ", no spool" : "");
-}
-
-static void diag_init(void) {
-  const char *d = getenv("FN_ASTC_DIAG");
-  if (!d || !*d) return;
-  snprintf(diag_dir, sizeof diag_dir, "%s", d);
-  diag_t0 = now_s();
-  char path[1024];
-  const char *sp = getenv("FN_ASTC_DIAG_SPOOL");  // 0: no truth kept; 2: start 2 (start 1's truth kept aside)
-  diag_run = sp && atoi(sp) == 2 ? 2 : 1;
-  snprintf(path, sizeof path, "%s/%s", d, diag_run == 2 ? "astc-spool2.bin" : "astc-spool.bin");
-  if (!sp || atoi(sp)) diag_fd = open(path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
-  snprintf(path, sizeof path, "%s/astc-diag.txt", d);
-  diag_f = fopen(path, "a");
-  if (diag_f) setvbuf(diag_f, NULL, _IOLBF, 0);
-  if (diag_f) fprintf(diag_f, "start: %d, spool %s\n", diag_run, diag_fd >= 0 ? "on" : sp && !atoi(sp) ? "off" : "FAILED");
-  if (diag_run == 2) prev_load();
-}
-
-void tex_astc_diag_note(const char *fmt, ...) {
-  if (!diag_f) return;
-  va_list ap;
-  va_start(ap, fmt);
-  vfprintf(diag_f, fmt, ap);
-  va_end(ap);
-  fputc('\n', diag_f);
-}
-
-static spool_lvl *spool_find(unsigned tex, int level) {
-  for (int i = 0; i < nspool; i++)
-    if (spool[i].tex == tex && spool[i].level == level) return &spool[i];
-  return NULL;
-}
-
-static spool_lvl *spool_get(unsigned tex, int level, int lw, int lh) {
-  int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
-  spool_lvl *l = spool_find(tex, level);
-  if (l && l->bw == bw && l->bh == bh) return l;
-  if (l) l->tex = 0;  // another size under the name: a new one
-  if (nspool == cspool) {
-    spool_lvl *n = realloc(spool, (size_t)(cspool ? cspool * 2 : 64) * sizeof *n);
-    if (!n) return NULL;
-    spool = n, cspool = cspool ? cspool * 2 : 64;
-  }
-  l = &spool[nspool++];
-  *l = (spool_lvl){tex, level, bw, bh, spool_end, calloc(((size_t)bw * bh + 7) / 8, 1)};
-  spool_end += (off_t)bw * bh * 16;
-  return l;
-}
-
-// blocks (x, y)..(x + w, y + h) of a level, rb blocks a row in `blocks`
-static void spool_put(unsigned tex, int level, int lw, int lh, int x, int y, int w, int h, const uint8_t *blocks,
-                      int rb) {
-  if (diag_fd < 0) return;
-  pthread_mutex_lock(&spool_lock);
-  spool_lvl *l = spool_get(tex, level, lw, lh);
-  if (l && l->bits) {
-    int bx = x / 8, by = y / 8, cw = (w + 7) / 8, ch = (h + 7) / 8;
-    if (bx + cw > l->bw) cw = l->bw - bx;
-    if (by + ch > l->bh) ch = l->bh - by;
-    for (int r = 0; r < ch; r++) {
-      if (pwrite(diag_fd, blocks + (size_t)r * rb * 16, (size_t)cw * 16, l->off + ((off_t)(by + r) * l->bw + bx) * 16) < 0)
-        break;
-      for (int c = 0; c < cw; c++) {
-        size_t i = (size_t)(by + r) * l->bw + bx + c;
-        l->bits[i / 8] |= (uint8_t)(1 << (i % 8));
-      }
-    }
-  }
-  pthread_mutex_unlock(&spool_lock);
-}
-
-static void spool_forget(unsigned tex) {
-  if (diag_fd < 0) return;
-  pthread_mutex_lock(&spool_lock);
-  for (int i = 0; i < nspool; i++)
-    if (spool[i].tex == tex) spool[i].tex = 0;
-  pthread_mutex_unlock(&spool_lock);
-}
-
-// GPU blocks of a level (bw x bh) against the truth: 0 equal, else the differing written blocks (logged under `how`);
-// fix: those are replaced by the truth. -1: no truth for it.
-static long truth_check(int fd, off_t off, const uint8_t *bits, unsigned tex, int level, int lw, int lh,
-                        uint8_t *blocks, const char *how, int fix);
-
-static long spool_check(unsigned tex, int level, int lw, int lh, uint8_t *blocks, const char *how, int fix) {
-  if (diag_fd < 0) return -1;
-  pthread_mutex_lock(&spool_lock);
-  spool_lvl *l = spool_find(tex, level);
-  int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
-  if (!l || l->bw != bw || l->bh != bh || !l->bits) {
-    pthread_mutex_unlock(&spool_lock);
-    if (diag_f) fprintf(diag_f, "%s: atlas %u level %d %dx%d: no truth\n", how, tex, level, lw, lh);
-    return -1;
-  }
-  long bad = truth_check(diag_fd, l->off, l->bits, tex, level, lw, lh, blocks, how, fix);
-  pthread_mutex_unlock(&spool_lock);
-  return bad;
-}
-
-// blocks against the truth at off in fd, the written ones in bits (bw x bh of the level)
-static long truth_check(int fd, off_t off, const uint8_t *bits, unsigned tex, int level, int lw, int lh,
-                        uint8_t *blocks, const char *how, int fix) {
-  int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
-  size_t n = (size_t)bw * bh * 16;
-  uint8_t *t = malloc(n);
-  ssize_t got = t ? pread(fd, t, n, off) : -1;  // short at the spool's end: its last blocks never written
-  if (got >= 0) memset(t + got, 0, n - (size_t)got);
-  if (got < 0) {
-    free(t);
-    if (diag_f) fprintf(diag_f, "%s: atlas %u level %d %dx%d: the truth unreadable\n", how, tex, level, lw, lh);
-    return -1;
-  }
-  long bad = 0, written = 0, zero = 0;
-  int x0 = bw, x1 = -1, y0 = bh, y1 = -1, fx = -1, fy = -1;
-  long by_tile[4] = {0};  // where in a 64 x 64 piece: inner, last column, last row, corner
-  for (int y = 0; y < bh; y++)
-    for (int x = 0; x < bw; x++) {
-      size_t i = (size_t)y * bw + x;
-      if (!(bits[i / 8] & (1 << (i % 8)))) continue;
-      written++;
-      if (!memcmp(blocks + i * 16, t + i * 16, 16)) continue;
-      static const uint8_t z[16];
-      if (!memcmp(blocks + i * 16, z, 16)) zero++;
-      if (!bad) fx = x, fy = y;
-      bad++;
-      if (x < x0) x0 = x;
-      if (x > x1) x1 = x;
-      if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
-      by_tile[(x % 64 == 63) | (y % 64 == 63) << 1]++;
-      if (fix) memcpy(blocks + i * 16, t + i * 16, 16);
-    }
-  free(t);
-  if (diag_f && bad)
-    fprintf(diag_f, "%s: atlas %u level %d %dx%d: %ld of %ld written blocks differ (%ld zero); blocks x %d-%d y %d-%d of "
-            "%dx%d, first (%d,%d); in 64-pieces: inner %ld, last col %ld, last row %ld, corner %ld\n", how, tex, level,
-            lw, lh, bad, written, zero, x0, x1, y0, y1, bw, bh, fx, fy, by_tile[0], by_tile[1], by_tile[2], by_tile[3]);
-  else if (diag_f)
-    fprintf(diag_f, "%s: atlas %u level %d %dx%d: all %ld written blocks right\n", how, tex, level, lw, lh, written);
-  return bad;
-}
-
-static void diag_count(long bad, long blocks) {
-  if (bad < 0) return;
-  dg_levels++;
-  dg_blocks += (unsigned long)blocks;
-  if (bad) dg_bad_levels++, dg_bad_blocks += (unsigned long)bad;
-}
-
 // Blocks (x, y)..(x + w, y + h) of a level, bw blocks a row: the edge copies of the level take the ones on its
 // partial last row / column.
-static void edge_note(owned *o, int level, int lw, int lh, int x, int y, int w, int h, const uint8_t *blocks, int bw) {
+static void edge_note(astc_atlas *o, int level, int lw, int lh, int x, int y, int w, int h, const uint8_t *blocks, int bw) {
   int nbx = (lw + 7) / 8, nby = (lh + 7) / 8, bx = x / 8, by = y / 8, cw = (w + 7) / 8, ch = (h + 7) / 8;
   if (lh % 8 && y + h == lh) {
     uint8_t *row = edge_get(o, level, 0, nbx);
@@ -752,12 +553,12 @@ static void edge_note(owned *o, int level, int lw, int lh, int x, int y, int w, 
   }
 }
 
-static GLenum edge_upload(owned *o, job *j) {
+static GLenum edge_upload(astc_atlas *o, job *j) {
   int lw = o->w >> j->level, lh = o->h >> j->level;
   if (lw < 1) lw = 1;
   if (lh < 1) lh = 1;
   int bw = (j->ow + 7) / 8;
-  spool_put(o->name, j->level, lw, lh, j->x, j->y, j->ow, j->oh, j->out, bw);
+  astc_spool_put(o->name, j->level, lw, lh, j->x, j->y, j->ow, j->oh, j->out, bw);
   edge_note(o, j->level, lw, lh, j->x, j->y, j->ow, j->oh, j->out, bw);
   int pw = j->ow % 8 != 0, ph = j->oh % 8 != 0;  // partial blocks: only at the level's edge (queue_write)
   if ((!pw && !ph) || (j->x + j->ow == lw && j->y + j->oh == lh)) {
@@ -797,46 +598,47 @@ static GLenum edge_upload(owned *o, job *j) {
 }
 
 // Uploads the finished writes (GL thread). wait_tex: also waits for that texture's (UINT32_MAX: everything).
-static void drain(GLuint wait_tex) {
+void astc_drain(GLuint wait_tex) {
   for (;;) {
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&astc_lock);
     job *list = done_head;
     done_head = NULL;
     int must_wait = 0;
     if (!list && wait_tex) {
-      if (wait_tex == UINT32_MAX) must_wait = atomic_load(&pending_all) > 0;
+      if (wait_tex == UINT32_MAX) must_wait = atomic_load(&astc_pending) > 0;
       else {
-        owned *o = find(wait_tex);
+        astc_atlas *o = astc_find(wait_tex);
         must_wait = o && o->pending > 0;
       }
-      if (must_wait) pthread_cond_wait(&done_cv, &lock);
+      if (must_wait) pthread_cond_wait(&done_cv, &astc_lock);
     }
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&astc_lock);
     if (!list) {
       if (!must_wait) return;
       continue;
     }
-    if (vk_put) {  // nvk: its own upload of the blocks
+    if (astc_vk_put) {  // nvk: its own upload of the blocks
       for (job *j = list, *next; j; j = next) {
         next = j->next;
-        pthread_mutex_lock(&lock);
-        owned *o = find(j->tex);
+        pthread_mutex_lock(&astc_lock);
+        astc_atlas *o = astc_find(j->tex);
         if (o) o->pending--;
-        pthread_mutex_unlock(&lock);
+        pthread_mutex_unlock(&astc_lock);
         if (o && j->ok) {
-          if (diag_fd >= 0) {
+          if (astc_diag_fd >= 0) {
             int lw = o->w >> j->level, lh = o->h >> j->level;
-            spool_put(j->tex, j->level, lw < 1 ? 1 : lw, lh < 1 ? 1 : lh, j->x, j->y, j->ow, j->oh, j->out,
+            astc_spool_put(j->tex, j->level, lw < 1 ? 1 : lw, lh < 1 ? 1 : lh, j->x, j->y, j->ow, j->oh, j->out,
                       (j->ow + 7) / 8);
           }
-          vk_put(j->tex, j->level, j->x, j->y, j->ow, j->oh, j->out, j->out_size);
+          astc_vk_put(j->tex, j->level, j->x, j->y, j->ow, j->oh, j->out, j->out_size);
+          astc_mips_keep(o, j->level, j->x, j->y, j->ow, j->oh, j->out, j->out_size);
           st_astc_bytes += (int64_t)j->out_size;
         } else if (o) {
           st_failed++;
         }
         free(j->out);
         free(j);
-        atomic_fetch_sub(&pending_all, 1);
+        atomic_fetch_sub(&astc_pending, 1);
       }
       continue;
     }
@@ -847,13 +649,14 @@ static void drain(GLuint wait_tex) {
     GLuint cur = (GLuint)bound;
     for (job *j = list, *next; j; j = next) {
       next = j->next;
-      pthread_mutex_lock(&lock);
-      owned *o = find(j->tex);
+      pthread_mutex_lock(&astc_lock);
+      astc_atlas *o = astc_find(j->tex);
       if (o) o->pending--;
-      pthread_mutex_unlock(&lock);
+      pthread_mutex_unlock(&astc_lock);
       if (o && j->ok) {
         if (cur != j->tex) r_glBindTexture(GL_TEXTURE_2D, cur = j->tex);
         GLenum err = edge_upload(o, j);
+        if (!err) astc_mips_keep(o, j->level, j->x, j->y, j->ow, j->oh, j->out, j->out_size);
         if (err && st_glerr++ < 10)
           FNLOG(FNLOG_TEX, "astc: upload into atlas %u level %d (%d,%d) %dx%d of %dx%d: GL error 0x%x", j->tex, j->level,
                 j->x, j->y, j->ow, j->oh, o->w >> j->level, o->h >> j->level, err);
@@ -863,11 +666,11 @@ static void drain(GLuint wait_tex) {
       }
       free(j->out);
       free(j);
-      atomic_fetch_sub(&pending_all, 1);
+      atomic_fetch_sub(&astc_pending, 1);
     }
     if (cur != (GLuint)bound) r_glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
     if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
-    fngl_bind_cache_reset();  // our own binds: the binding filter forgets (fngl.c)
+    fngl_fast_reset();  // our own binds (fngl_fast.c)
   }
 }
 
@@ -913,16 +716,16 @@ static void alloc_astc(GLenum target, GLint level, GLsizei w, GLsizei h) {
 static int take_level(GLenum target, GLint level, GLenum bc, GLsizei w, GLsizei h) {
   if (target != GL_TEXTURE_2D) return 0;
   GLuint name = bound_tex(target);
-  pthread_mutex_lock(&lock);
-  owned *o = find(name);
-  if (!o && level == 0 && wanted(bc) && from_atlas() && nown < MAX_OWNED) {
-    o = &own[nown++];
-    *o = (owned){name, bc, w, h, 0, ++own_seq};
+  pthread_mutex_lock(&astc_lock);
+  astc_atlas *o = astc_find(name);
+  if (!o && level == 0 && wanted(bc) && from_atlas() && astc_nown < MAX_OWNED) {
+    o = &astc_own[astc_nown++];
+    *o = (astc_atlas){name, bc, w, h, 0, ++own_seq, 0};
   } else if (o && level == 0) {
     edge_free(o);  // the texture made again: its old edges go
   }
   if (!o && is_bc(bc)) bc_add(name);
-  pthread_mutex_unlock(&lock);
+  pthread_mutex_unlock(&astc_lock);
   if (!o) return 0;
   start_workers();
   alloc_astc(target, level, w, h);
@@ -934,9 +737,9 @@ static void a_glTexImage2D(GLenum target, GLint level, GLint ifmt, GLsizei w, GL
   if (!data && take_level(target, level, (GLenum)ifmt, w, h)) return;
   if (data && is_bc((GLenum)ifmt)) {
     GLuint name = bound_tex(target);
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&astc_lock);
     bc_add(name);
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&astc_lock);
   }
   n_glTexImage2D(target, level, ifmt, w, h, border, f, type, data);
 }
@@ -945,18 +748,18 @@ static void a_glTexStorage2D(GLenum target, GLsizei levels, GLenum fmt, GLsizei 
   GLuint name = bound_tex(target);
   int mine = 0;
   if (target == GL_TEXTURE_2D && wanted(fmt) && from_atlas()) {
-    pthread_mutex_lock(&lock);
-    if (!find(name) && nown < MAX_OWNED) {
-      own[nown++] = (owned){name, fmt, w, h, 0, ++own_seq};
+    pthread_mutex_lock(&astc_lock);
+    if (!astc_find(name) && astc_nown < MAX_OWNED) {
+      astc_own[astc_nown++] = (astc_atlas){name, fmt, w, h, 0, ++own_seq, 0};
       mine = 1;
     }
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&astc_lock);
   }
   if (!mine) {
     if (is_bc(fmt)) {
-      pthread_mutex_lock(&lock);
+      pthread_mutex_lock(&astc_lock);
       bc_add(name);
-      pthread_mutex_unlock(&lock);
+      pthread_mutex_unlock(&astc_lock);
     }
     n_glTexStorage2D(target, levels, fmt, w, h);
     return;
@@ -970,7 +773,7 @@ static void a_glTexStorage2D(GLenum target, GLsizei levels, GLenum fmt, GLsizei 
 static uint8_t *copy_data(const void *data, size_t size) {
   uint8_t *c = malloc(size ? size : 1);
   if (!c) return NULL;
-  if (vk_put) {
+  if (astc_vk_put) {
     memcpy(c, data, size);
     return c;
   }
@@ -999,8 +802,49 @@ typedef struct {
   uint32_t w, h, size;  // the level, its ASTC bytes after this header
 } cache_head;
 
+// A whole level's blocks into the texture (OpenGL ES: bound).
+void astc_put_level(astc_atlas *o, GLint level, int lw, int lh, const uint8_t *blocks) {
+  int bw = (lw + 7) / 8;
+  astc_spool_put(o->name, level, lw, lh, 0, 0, lw, lh, blocks, bw);
+  // In pieces of 64 x 64 blocks (512 px), as the first start writes it (0.442: suspected for the wrong picture from the
+  // cache on Adreno 610; the cause was the BC4 / BC5 masks cached as zeros, fngl_tex_eac_to_bc). Partial edge blocks go
+  // last, in strips that reach the level's corner (Adreno 830's rule, edge_upload).
+  int fw = lw / 8, fh = lh / 8;
+  uint8_t *piece = malloc((size_t)64 * 64 * 16 > (size_t)(bw + (lh + 7) / 8) * 16 ? (size_t)64 * 64 * 16
+                                                                                  : (size_t)(bw + (lh + 7) / 8) * 16);
+  if (!piece) return;
+  GLint pbo = 0;
+  if (!astc_vk_put) {
+    r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
+    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+  }
+  for (int by = 0; by < fh; by += 64)
+    for (int bx = 0; bx < fw; bx += 64) {
+      int cw = bx + 64 > fw ? fw - bx : 64, ch = by + 64 > fh ? fh - by : 64;
+      for (int r = 0; r < ch; r++) memcpy(piece + (size_t)r * cw * 16, blocks + ((size_t)(by + r) * bw + bx) * 16, (size_t)cw * 16);
+      if (astc_vk_put) astc_vk_put(o->name, level, bx * 8, by * 8, cw * 8, ch * 8, piece, (size_t)cw * ch * 16);
+      else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, bx * 8, by * 8, cw * 8, ch * 8, ASTC_8X8, cw * ch * 16, piece);
+    }
+  int bh = (lh + 7) / 8;
+  if (fh < bh) {  // the partial last row, from x 0 to the corner
+    const uint8_t *row = blocks + (size_t)fh * bw * 16;
+    if (astc_vk_put) astc_vk_put(o->name, level, 0, fh * 8, lw, lh - fh * 8, row, (size_t)bw * 16);
+    else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, 0, fh * 8, lw, lh - fh * 8, ASTC_8X8, bw * 16, row);
+  }
+  if (fw < bw) {  // the partial last column, from y 0 to the corner
+    for (int y = 0; y < bh; y++) memcpy(piece + (size_t)y * 16, blocks + ((size_t)y * bw + fw) * 16, 16);
+    if (astc_vk_put) astc_vk_put(o->name, level, fw * 8, 0, lw - fw * 8, lh, piece, (size_t)bh * 16);
+    else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, fw * 8, 0, lw - fw * 8, lh, ASTC_8X8, bh * 16, piece);
+  }
+  free(piece);
+  if (!astc_vk_put) {
+    edge_note(o, level, lw, lh, 0, 0, lw, lh, blocks, bw);  // later writes into its edge keep it
+    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
+  }
+}
+
 // A level as it was cached (the header): uploaded at once. Returns 1 when it was one.
-static int cached_level(owned *o, GLint level, const uint8_t *data, size_t size) {
+static int cached_level(astc_atlas *o, GLint level, const uint8_t *data, size_t size) {
   if (size < sizeof(cache_head) || memcmp(data, MAGIC, 8)) return 0;
   cache_head hd;
   memcpy(&hd, data, sizeof hd);
@@ -1012,51 +856,15 @@ static int cached_level(owned *o, GLint level, const uint8_t *data, size_t size)
     FNLOG(FNLOG_TEX, "astc: a cached level of atlas %u does not fit (%ux%u, %u bytes)", o->name, hd.w, hd.h, hd.size);
     return 1;  // not BC either: dropped
   }
-  drain(o->name);
-  const uint8_t *blocks = data + sizeof hd;
-  int bw = (lw + 7) / 8;
-  spool_put(o->name, level, lw, lh, 0, 0, lw, lh, blocks, bw);
-  // In pieces of 64 x 64 blocks (512 px), as the first start writes it (0.442: suspected for the wrong picture from the
-  // cache on Adreno 610; the cause was the BC4 / BC5 masks cached as zeros, fngl_tex_eac_to_bc). Partial edge blocks go
-  // last, in strips that reach the level's corner (Adreno 830's rule, edge_upload).
-  int fw = lw / 8, fh = lh / 8;
-  uint8_t *piece = malloc((size_t)64 * 64 * 16 > (size_t)(bw + (lh + 7) / 8) * 16 ? (size_t)64 * 64 * 16
-                                                                                  : (size_t)(bw + (lh + 7) / 8) * 16);
-  if (!piece) return 1;
-  GLint pbo = 0;
-  if (!vk_put) {
-    r_glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &pbo);
-    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-  }
-  for (int by = 0; by < fh; by += 64)
-    for (int bx = 0; bx < fw; bx += 64) {
-      int cw = bx + 64 > fw ? fw - bx : 64, ch = by + 64 > fh ? fh - by : 64;
-      for (int r = 0; r < ch; r++) memcpy(piece + (size_t)r * cw * 16, blocks + ((size_t)(by + r) * bw + bx) * 16, (size_t)cw * 16);
-      if (vk_put) vk_put(o->name, level, bx * 8, by * 8, cw * 8, ch * 8, piece, (size_t)cw * ch * 16);
-      else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, bx * 8, by * 8, cw * 8, ch * 8, ASTC_8X8, cw * ch * 16, piece);
-    }
-  int bh = (lh + 7) / 8;
-  if (fh < bh) {  // the partial last row, from x 0 to the corner
-    const uint8_t *row = blocks + (size_t)fh * bw * 16;
-    if (vk_put) vk_put(o->name, level, 0, fh * 8, lw, lh - fh * 8, row, (size_t)bw * 16);
-    else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, 0, fh * 8, lw, lh - fh * 8, ASTC_8X8, bw * 16, row);
-  }
-  if (fw < bw) {  // the partial last column, from y 0 to the corner
-    for (int y = 0; y < bh; y++) memcpy(piece + (size_t)y * 16, blocks + ((size_t)y * bw + fw) * 16, 16);
-    if (vk_put) vk_put(o->name, level, fw * 8, 0, lw - fw * 8, lh, piece, (size_t)bh * 16);
-    else r_glCompressedTexSubImage2D(GL_TEXTURE_2D, level, fw * 8, 0, lw - fw * 8, lh, ASTC_8X8, bh * 16, piece);
-  }
-  free(piece);
-  if (!vk_put) {
-    edge_note(o, level, lw, lh, 0, 0, lw, lh, blocks, bw);  // later writes into its edge keep it
-    if (pbo) r_glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
-  }
+  astc_drain(o->name);
+  if (level == 0) o->hash = hash_bytes(data + sizeof hd, hd.size);
+  astc_put_level(o, level, lw, lh, data + sizeof hd);
   st_cached++;
   return 1;
 }
 
 // A write of BC blocks into one of ours (o): queued. Returns 1 when handled here.
-static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt,
+static int queue_write(astc_atlas *o, GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt,
                        GLsizei size, const void *data) {
   int lw = o->w >> level, lh = o->h >> level;
   if (lw < 1) lw = 1;
@@ -1081,6 +889,7 @@ static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, G
     free(j);
     return 1;
   }
+  if (level == 0) o->hash = 0;  // no longer what the cache held
   int ow = (w + 7) / 8 * 8, oh = (h + 7) / 8 * 8;
   if (x + ow > lw) ow = lw - x;  // to the level's edge: allowed for a partial block
   if (y + oh > lh) oh = lh - y;
@@ -1090,39 +899,39 @@ static int queue_write(owned *o, GLenum target, GLint level, GLint x, GLint y, G
              (size_t)size, NULL, 0, 0};
   st_pixels += (unsigned long)w * h;
   st_bc_bytes += size;
-  pthread_mutex_lock(&lock);
+  pthread_mutex_lock(&astc_lock);
   o->pending++;
-  atomic_fetch_add(&pending_all, 1);
+  atomic_fetch_add(&astc_pending, 1);
   while (queued_bytes > QUEUE_LIMIT) {  // the encoders are behind: upload what is done, wait for room
-    pthread_mutex_unlock(&lock);
-    drain(0);
-    pthread_mutex_lock(&lock);
-    if (queued_bytes > QUEUE_LIMIT) pthread_cond_wait(&room_cv, &lock);
+    pthread_mutex_unlock(&astc_lock);
+    astc_drain(0);
+    pthread_mutex_lock(&astc_lock);
+    if (queued_bytes > QUEUE_LIMIT) pthread_cond_wait(&room_cv, &astc_lock);
   }
   queued_bytes += j->src_size;
   if (todo_tail) todo_tail->next = j;
   else todo_head = j;
   todo_tail = j;
   pthread_cond_signal(&work_cv);
-  pthread_mutex_unlock(&lock);
+  pthread_mutex_unlock(&astc_lock);
   return 1;
 }
 
-static owned *owned_bound(GLenum target) {
-  if (!atomic_load(&pending_all) && !nown) return NULL;
+static astc_atlas *owned_bound(GLenum target) {
+  if (!atomic_load(&astc_pending) && !astc_nown) return NULL;
   GLuint name = bound_tex(target);
-  pthread_mutex_lock(&lock);
-  owned *o = find(name);
-  pthread_mutex_unlock(&lock);
+  pthread_mutex_lock(&astc_lock);
+  astc_atlas *o = astc_find(name);
+  pthread_mutex_unlock(&astc_lock);
   return o;
 }
 
 static void a_glCompressedTexSubImage2D(GLenum target, GLint level, GLint x, GLint y, GLsizei w, GLsizei h, GLenum fmt,
                                         GLsizei size, const void *data) {
-  owned *o = target == GL_TEXTURE_2D ? owned_bound(target) : NULL;
+  astc_atlas *o = target == GL_TEXTURE_2D ? owned_bound(target) : NULL;
   if (o && (fmt == BC3 || fmt == BC1_RGB || fmt == BC1_RGBA)) {
     queue_write(o, target, level, x, y, w, h, fmt, size, data);
-    if (atomic_load(&pending_all)) drain(0);
+    if (atomic_load(&astc_pending)) astc_drain(0);
     return;
   }
   if (o) FNLOG(FNLOG_TEX, "astc: write of format 0x%x into atlas %u skipped", fmt, o->name);
@@ -1134,7 +943,7 @@ static void a_glCompressedTexImage2D(GLenum target, GLint level, GLenum fmt, GLs
   if (target == GL_TEXTURE_2D && (fmt == BC3 || fmt == BC1_RGB || fmt == BC1_RGBA)) {
     if (take_level(target, level, fmt, w, h)) {  // ours: allocated as ASTC; its data written as a whole-level write
       if (data) {
-        owned *o = owned_bound(target);
+        astc_atlas *o = owned_bound(target);
         if (o) queue_write(o, target, level, 0, 0, w, h, fmt, size, data);
       }
       return;
@@ -1142,9 +951,9 @@ static void a_glCompressedTexImage2D(GLenum target, GLint level, GLenum fmt, GLs
   }
   if (is_bc(fmt) && target == GL_TEXTURE_2D) {
     GLuint name = bound_tex(target);
-    pthread_mutex_lock(&lock);
+    pthread_mutex_lock(&astc_lock);
     bc_add(name);
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&astc_lock);
   }
   n_glCompressedTexImage2D(target, level, fmt, w, h, border, size, data);
 }
@@ -1154,12 +963,12 @@ static void a_glCompressedTexImage2D(GLenum target, GLint level, GLenum fmt, GLs
 // loading). Before a draw everything pending is finished: a draw may sample any atlas (reads of an atlas wait in
 // a_glGetCompressedTexImage; copies from one are not done).
 static void a_glBindTexture(GLenum target, GLuint name) {
-  if (atomic_load(&pending_all)) drain(0);
+  if (atomic_load(&astc_pending)) astc_drain(0);
   n_glBindTexture(target, name);
 }
 
 static void before_draw(void) {
-  if (atomic_load(&pending_all)) drain(UINT32_MAX);
+  if (atomic_load(&astc_pending)) astc_drain(UINT32_MAX);
 }
 static void a_glDrawArrays(GLenum m, GLint f, GLsizei c) { before_draw(); n_glDrawArrays(m, f, c); }
 static void a_glDrawArraysInstanced(GLenum m, GLint f, GLsizei c, GLsizei i) { before_draw(); n_glDrawArraysInstanced(m, f, c, i); }
@@ -1182,24 +991,24 @@ static void a_glDrawRangeElements(GLenum m, GLuint s, GLuint e, GLsizei c, GLenu
 }
 
 static void a_glDeleteTextures(GLsizei n, const GLuint *names) {
-  if (nown || n_bc) {
-    drain(UINT32_MAX);  // rare (atlases live as long as the game): no write may land on a reused name
-    pthread_mutex_lock(&lock);
+  if (astc_nown || n_bc) {
+    astc_drain(UINT32_MAX);  // rare (atlases live as long as the game): no write may land on a reused name
+    pthread_mutex_lock(&astc_lock);
     for (GLsizei i = 0; i < n; i++)
-      for (int k = 0; k < nown; k++)
-        if (own[k].name == names[i]) edge_free(&own[k]), own[k--] = own[--nown];
-    for (GLsizei i = 0; i < n; i++) spool_forget(names[i]);
+      for (int k = 0; k < astc_nown; k++)
+        if (astc_own[k].name == names[i]) edge_free(&astc_own[k]), astc_own[k--] = astc_own[--astc_nown];
+    for (GLsizei i = 0; i < n; i++) astc_spool_forget(names[i]);
     for (GLsizei i = 0; i < n; i++)
       for (int k = 0; k < n_bc; k++)
         if (bc_names[k] == names[i]) bc_names[k--] = bc_names[--n_bc];
-    pthread_mutex_unlock(&lock);
+    pthread_mutex_unlock(&astc_lock);
   }
   n_glDeleteTextures(n, names);
 }
 
 // The game asks what its texture is: as the BC texture it created.
 static void a_glGetTexLevelParameteriv(GLenum target, GLint level, GLenum pname, GLint *v) {
-  owned *o = (pname == GL_TEXTURE_INTERNAL_FORMAT || pname == 0x86A0 || pname == GL_TEXTURE_COMPRESSED) && nown
+  astc_atlas *o = (pname == GL_TEXTURE_INTERNAL_FORMAT || pname == 0x86A0 || pname == GL_TEXTURE_COMPRESSED) && astc_nown
                  ? owned_bound(target) : NULL;
   if (!o) {
     n_glGetTexLevelParameteriv(target, level, pname, v);
@@ -1217,7 +1026,7 @@ static void a_glGetTexLevelParameteriv(GLenum target, GLint level, GLenum pname,
 // atlas loses blocks on Adreno 830, fngl.c).
 // The blocks of an atlas level (bw x bh) read back as described above; piece: blocks a copy, finish: glFinish first
 // (the diagnosis tries these). Returns the GL error (0 fine).
-static GLenum gl_read_level(owned *o, int level, int lw, int lh, uint8_t *blocks, int piece, int finish) {
+GLenum astc_gl_read_level(astc_atlas *o, int level, int lw, int lh, uint8_t *blocks, int piece, int finish) {
   void (*gen)(GLsizei, GLuint *) = driver("glGenTextures");
   void (*del)(GLsizei, const GLuint *) = driver("glDeleteTextures");
   void (*storage)(GLenum, GLsizei, GLenum, GLsizei, GLsizei) = driver("glTexStorage2D");
@@ -1271,7 +1080,7 @@ static GLenum gl_read_level(owned *o, int level, int lw, int lh, uint8_t *blocks
   delfb(1, &fb);
   r_glBindTexture(GL_TEXTURE_2D, (GLuint)bound);
   del(1, &tmp);
-  fngl_bind_cache_reset();
+  fngl_fast_reset();  // our own binds (fngl_fast.c)
   return r_glGetError();
 }
 
@@ -1279,12 +1088,12 @@ static GLenum gl_read_level(owned *o, int level, int lw, int lh, uint8_t *blocks
 // into an RGBA32UI texture (one texel a block) read by glReadPixels, in pieces of 64 x 64 blocks (one copy of a whole
 // atlas loses blocks on Adreno 830, fngl.c).
 static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
-  owned *o = nown ? owned_bound(target) : NULL;
+  astc_atlas *o = astc_nown ? owned_bound(target) : NULL;
   if (!o) {
     n_glGetCompressedTexImage(target, level, img);
     return;
   }
-  drain(o->name);
+  astc_drain(o->name);
   int lw = o->w >> level, lh = o->h >> level;
   if (lw < 1) lw = 1;
   if (lh < 1) lh = 1;
@@ -1301,25 +1110,26 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
     hd.size = (uint32_t)n;
     memcpy(out, &hd, sizeof hd);
     uint8_t *blocks = out + sizeof hd;
-    GLenum err = gl_read_level(o, level, lw, lh, blocks, 64, 0);
-    if (diag_fd >= 0 && !err) {  // the diagnosis: the read against the truth, two other reads, then the truth cached
-      long bad = spool_check(o->name, level, lw, lh, blocks, "GL read (64-block pieces)", 0);
-      diag_count(bad, (long)bw * bh);
+    GLenum err = astc_gl_read_level(o, level, lw, lh, blocks, 64, 0);
+    if (astc_diag_fd >= 0 && !err) {  // the diagnosis: the read against the truth, two other reads, then the truth cached
+      long bad = astc_spool_check(o->name, level, lw, lh, blocks, "GL read (64-block pieces)", 0);
+      astc_diag_count(bad, (long)bw * bh);
       uint8_t *alt = bad > 0 ? malloc(n) : NULL;
       static const struct { int piece, finish; const char *how; } tries[] = {
           {64, 1, "GL read with glFinish"}, {16, 1, "GL read, 16-block pieces, glFinish"}, {1024, 1, "GL read, one copy, glFinish"}};
       for (int k = 0; alt && k < 3; k++)
-        if (!gl_read_level(o, level, lw, lh, alt, tries[k].piece, tries[k].finish) &&
-            spool_check(o->name, level, lw, lh, alt, tries[k].how, 0) == 0)
-          dg_alt_ok[k]++;
+        if (!astc_gl_read_level(o, level, lw, lh, alt, tries[k].piece, tries[k].finish) &&
+            astc_spool_check(o->name, level, lw, lh, alt, tries[k].how, 0) == 0)
+          astc_diag_alt_ok[k]++;
       free(alt);
-      if (bad > 0) spool_check(o->name, level, lw, lh, blocks, "cached as (the truth)", 1);
+      if (bad > 0) astc_spool_check(o->name, level, lw, lh, blocks, "cached as (the truth)", 1);
     }
     if (err) {
       FNLOG(FNLOG_TEX, "astc: reading atlas %u level %d back: GL error 0x%x (zeros to the game)", o->name, level, err);
       memset(out, 0, bc);
     } else {
       st_saved++;
+      if (level == 0) o->hash = hash_bytes(blocks, n);
     }
   } else {
     static int told;
@@ -1339,10 +1149,10 @@ static void a_glGetCompressedTexImage(GLenum target, GLint level, void *img) {
 
 static void a_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint sy, GLint sz, GLuint d, GLenum dt,
                                  GLint dl, GLint dx, GLint dy, GLint dz, GLsizei w, GLsizei h, GLsizei dd) {
-  if (nown || n_bc) {
-    pthread_mutex_lock(&lock);
-    int mine = (st != GL_RENDERBUFFER && find(s)) || (dt != GL_RENDERBUFFER && (find(d) || bc_has(d)));
-    pthread_mutex_unlock(&lock);
+  if (astc_nown || n_bc) {
+    pthread_mutex_lock(&astc_lock);
+    int mine = (st != GL_RENDERBUFFER && astc_find(s)) || (dt != GL_RENDERBUFFER && (astc_find(d) || bc_has(d)));
+    pthread_mutex_unlock(&astc_lock);
     if (mine) {
       static int told;
       if (told++ < 5) {
@@ -1357,120 +1167,25 @@ static void a_glCopyImageSubData(GLuint s, GLenum st, GLint sl, GLint sx, GLint 
   n_glCopyImageSubData(s, st, sl, sx, sy, sz, d, dt, dl, dx, dy, dz, w, h, dd);
 }
 
-// Start 1: the index of its truth (astc-spool.idx) for start 2; atlases by their sequence number (names may differ).
-static void spool_index(void) {
-  char path[1024], tmp[1040];
-  snprintf(path, sizeof path, "%s/astc-spool.idx", diag_dir);
-  snprintf(tmp, sizeof tmp, "%s.tmp", path);
-  FILE *f = fopen(tmp, "wb");
-  if (!f) return;
-  pthread_mutex_lock(&spool_lock);
-  int n = 0;
-  fwrite(&n, sizeof n, 1, f);
-  for (int i = 0; i < nspool; i++) {
-    spool_lvl *l = &spool[i];
-    if (!l->tex || !l->bits) continue;
-    pthread_mutex_lock(&lock);
-    owned *o = find(l->tex);
-    prev_lvl e = {o ? o->seq : 0, o ? o->w : 0, o ? o->h : 0, l->level, l->bw, l->bh, (int64_t)l->off, NULL};
-    pthread_mutex_unlock(&lock);
-    if (!o) continue;
-    fwrite(&e, offsetof(prev_lvl, bits), 1, f);
-    fwrite(l->bits, ((size_t)l->bw * l->bh + 7) / 8, 1, f);
-    n++;
-  }
-  pthread_mutex_unlock(&spool_lock);
-  fseek(f, 0, SEEK_SET);
-  fwrite(&n, sizeof n, 1, f);
-  if (fclose(f) == 0) rename(tmp, path);
-}
-
-// Every level of every atlas read back from the GPU against this start's uploads and (start 2) start 1's (GL thread).
-static void verify_all(void) {
-  unsigned long lv = 0, bad_lv = 0, bad = 0, plv = 0, pbad_lv = 0, pbad = 0, none = 0;
-  if (!vk_put) drain(UINT32_MAX);
-  for (int k = 0; k < nown; k++) {
-    owned *o = &own[k];
-    for (int level = 0; level < 16; level++) {
-      int lw = o->w >> level, lh = o->h >> level;
-      if (lw < 1 && lh < 1) break;
-      if (lw < 1) lw = 1;
-      if (lh < 1) lh = 1;
-      int bw = (lw + 7) / 8, bh = (lh + 7) / 8;
-      pthread_mutex_lock(&spool_lock);
-      spool_lvl *l = spool_find(o->name, level);
-      int mine = l && l->bw == bw && l->bh == bh && l->bits;
-      pthread_mutex_unlock(&spool_lock);
-      prev_lvl *p = NULL;
-      for (int i = 0; i < nprev; i++)
-        if (prev[i].seq == o->seq && prev[i].w == o->w && prev[i].h == o->h && prev[i].level == level &&
-            prev[i].bw == bw && prev[i].bh == bh)
-          p = &prev[i];
-      if (!mine && !p) continue;
-      size_t n = (size_t)bw * bh * 16;
-      uint8_t *blocks = malloc(n);
-      if (!blocks) continue;
-      int ok = vk_put ? (vk_get && vk_get(o->name, level, blocks, n)) : !gl_read_level(o, level, lw, lh, blocks, 64, 1);
-      if (!ok) {
-        none++;
-        if (diag_f) fprintf(diag_f, "GPU now: atlas %u level %d %dx%d: no readback\n", o->name, level, lw, lh);
-      } else {
-        char how[64];
-        if (mine) {
-          snprintf(how, sizeof how, "GPU now vs start %d's uploads", diag_run);
-          long b = spool_check(o->name, level, lw, lh, blocks, how, 0);
-          if (b >= 0) lv++, bad += (unsigned long)b, bad_lv += b > 0;
-        }
-        if (p && prev_fd >= 0) {
-          snprintf(how, sizeof how, "GPU now vs start 1's uploads (atlas #%d)", o->seq);
-          long b = truth_check(prev_fd, (off_t)p->off, p->bits, o->name, level, lw, lh, blocks, how, 0);
-          if (b >= 0) plv++, pbad += (unsigned long)b, pbad_lv += b > 0;
-        }
-      }
-      free(blocks);
-    }
-  }
-  if (diag_f)
-    fprintf(diag_f, "verify: start %d at %.0f s, %d atlases; GPU vs this start's uploads: %lu levels, %lu wrong (%lu blocks); "
-            "vs start 1's: %lu levels, %lu wrong (%lu blocks); %lu not read\n", diag_run, now_s() - diag_t0, nown, lv, bad_lv, bad, plv,
-            pbad_lv, pbad, none);
-}
-
 void tex_astc_report(void) {
   if (!mode || !st_writes) return;
+  astc_mips_report(astc_now());
   static double expired;
-  if (src_on && now_s() - expired > 5) {  // every frame end: the source pixels left over
-    expired = now_s();
+  if (src_on && astc_now() - expired > 5) {  // every frame end: the source pixels left over
+    expired = astc_now();
     src_expire();
   }
   static unsigned long told;
   static double last;
-  double t = now_s();
-  if (diag_f) {  // the diagnosis: one "idle" line after 8 s without atlas work (the launcher waits for it)
-    static unsigned long idle_w = ~0ul, idle_c = ~0ul;
-    static double quiet;
-    if (atomic_load(&pending_all) || st_writes != idle_w || st_cached != idle_c) {
-      if (st_writes != idle_w || st_cached != idle_c) quiet = t;
-      idle_w = st_writes, idle_c = st_cached;
-    } else if (quiet > 0 && t - quiet > 8) {
-      quiet = 0;
-      if (diag_fd >= 0) {
-        verify_all();
-        if (diag_run == 1) spool_index();
-      }
-      fprintf(diag_f, "idle: %lu writes, %lu levels saved, %lu loaded from the cache; checked %lu levels (%lu blocks): "
-              "%lu levels with %lu wrong blocks; other reads right: glFinish %lu, 16-pieces %lu, one copy %lu\n",
-              st_writes, st_saved, st_cached, dg_levels, dg_blocks, dg_bad_levels, dg_bad_blocks, dg_alt_ok[0],
-              dg_alt_ok[1], dg_alt_ok[2]);
-    }
-  }
-  if (told == st_writes && !atomic_load(&pending_all)) return;
+  double t = astc_now();
+  astc_diag_idle(t, st_writes, st_saved, st_cached);
+  if (told == st_writes && !atomic_load(&astc_pending)) return;
   if (t - last < 5) return;
   last = t;
   told = st_writes;
   FNLOG(FNLOG_TEX, "astc: %d atlases, %lu writes (%lu off the grid, %lu failed, %d pending), %.0f Mpx, encoding %.1f s "
-        "of CPU; BC %.1f MB -> ASTC %.1f MB; atlas cache: %lu levels saved, %lu loaded", nown, st_writes, st_unaligned,
-        st_failed, atomic_load(&pending_all), st_pixels / 1e6, st_encode_s, st_bc_bytes / 1048576.0,
+        "of CPU; BC %.1f MB -> ASTC %.1f MB; atlas cache: %lu levels saved, %lu loaded", astc_nown, st_writes, st_unaligned,
+        st_failed, atomic_load(&astc_pending), st_pixels / 1e6, st_encode_s, st_bc_bytes / 1048576.0,
         st_astc_bytes / 1048576.0, st_saved, st_cached);
   if (src_on)
     FNLOG(FNLOG_TEX, "astc: source pixels: %lu compressions kept, %lu uploads from them, %lu from BC, %lu dropped; "
@@ -1508,42 +1223,42 @@ void *tex_astc_wrap(const char *name, void *next, void *(*drv)(const char *)) {
 void tex_astc_vk_init(void (*put)(unsigned, int, int, int, int, int, const uint8_t *, size_t),
                       int (*get)(unsigned, int, uint8_t *, size_t)) {
   tex_astc_init();
-  if (mode) vk_put = put, vk_get = get;
+  if (mode) astc_vk_put = put, astc_vk_get = get;
 }
 
 int tex_astc_vk_atlas(int bc3) {
-  return mode && vk_put && wanted(bc3 ? BC3 : BC1_RGBA) && from_atlas();
+  return mode && astc_vk_put && wanted(bc3 ? BC3 : BC1_RGBA) && from_atlas();
 }
 
 void tex_astc_vk_new(unsigned name, int bc3, int w, int h) {
-  pthread_mutex_lock(&lock);
-  if (!find(name) && nown < MAX_OWNED) own[nown++] = (owned){name, bc3 ? BC3 : BC1_RGBA, w, h, 0, ++own_seq};
-  pthread_mutex_unlock(&lock);
+  pthread_mutex_lock(&astc_lock);
+  if (!astc_find(name) && astc_nown < MAX_OWNED) astc_own[astc_nown++] = (astc_atlas){name, bc3 ? BC3 : BC1_RGBA, w, h, 0, ++own_seq, 0};
+  pthread_mutex_unlock(&astc_lock);
   start_workers();
 }
 
 int tex_astc_vk_write(unsigned name, int level, int x, int y, int w, int h, const uint8_t *data, size_t size) {
-  pthread_mutex_lock(&lock);
-  owned *o = find(name);
+  pthread_mutex_lock(&astc_lock);
+  astc_atlas *o = astc_find(name);
   GLenum f = o ? o->bc : 0;
-  pthread_mutex_unlock(&lock);
+  pthread_mutex_unlock(&astc_lock);
   if (!o) return 0;
   queue_write(o, GL_TEXTURE_2D, level, x, y, w, h, f, (GLsizei)size, data);
-  if (atomic_load(&pending_all)) drain(0);
+  if (atomic_load(&astc_pending)) astc_drain(0);
   return 1;
 }
 
 void tex_astc_finish(void) {
-  if (atomic_load(&pending_all)) drain(UINT32_MAX);
+  if (atomic_load(&astc_pending)) astc_drain(UINT32_MAX);
 }
 
 void tex_astc_vk_forget(unsigned name) {
-  drain(UINT32_MAX);
-  spool_forget(name);
-  pthread_mutex_lock(&lock);
-  for (int k = 0; k < nown; k++)
-    if (own[k].name == name) edge_free(&own[k]), own[k--] = own[--nown];
-  pthread_mutex_unlock(&lock);
+  astc_drain(UINT32_MAX);
+  astc_spool_forget(name);
+  pthread_mutex_lock(&astc_lock);
+  for (int k = 0; k < astc_nown; k++)
+    if (astc_own[k].name == name) edge_free(&astc_own[k]), astc_own[k--] = astc_own[--astc_nown];
+  pthread_mutex_unlock(&astc_lock);
 }
 
 size_t tex_astc_vk_level_blocks(int w, int h) { return (size_t)((w + 7) / 8) * ((h + 7) / 8) * 16; }
@@ -1551,9 +1266,9 @@ size_t tex_astc_vk_level_blocks(int w, int h) { return (size_t)((w + 7) / 8) * (
 int tex_astc_vk_cache(unsigned name, int w, int h, uint8_t *blocks, uint8_t *out, size_t size) {
   size_t n = tex_astc_vk_level_blocks(w, h);
   if (sizeof(cache_head) + n > size) return 0;
-  if (diag_fd >= 0) {  // the diagnosis (above): the download against the truth, the truth cached
-    long bad = spool_check(name, 0, w, h, blocks, "Vulkan download", 1);
-    diag_count(bad, (long)((w + 7) / 8) * ((h + 7) / 8));
+  if (astc_diag_fd >= 0) {  // the diagnosis (above): the download against the truth, the truth cached
+    long bad = astc_spool_check(name, 0, w, h, blocks, "Vulkan download", 1);
+    astc_diag_count(bad, (long)((w + 7) / 8) * ((h + 7) / 8));
   }
   cache_head hd;
   memcpy(hd.magic, MAGIC, 8);
@@ -1564,5 +1279,9 @@ int tex_astc_vk_cache(unsigned name, int w, int h, uint8_t *blocks, uint8_t *out
   memcpy(out, &hd, sizeof hd);
   memcpy(out + sizeof hd, blocks, n);
   st_saved++;
+  pthread_mutex_lock(&astc_lock);
+  astc_atlas *o = astc_find(name);
+  if (o) o->hash = hash_bytes(blocks, n);
+  pthread_mutex_unlock(&astc_lock);
   return 1;
 }

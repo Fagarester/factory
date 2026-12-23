@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative uruchamia grę z jej folderu w pamięci telefonu i zapisuje tam zapisy i mody. Dotknij „Zezwól” i włącz „Dostęp do wszystkich plików” — inne uprawnienia nie są potrzebne.</string>
     <string name="storage_permission_allow">Zezwól</string>
     <string name="cancel">Anuluj</string>
+    <string name="game_source_steam">Zaloguj przez Steam</string>
 </resources>

@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative spouští hru z její složky v paměti telefonu a zapisuje tam uložené hry a mody. Klepni na „Povolit“ a zapni „Přístup ke všem souborům“ — jiná oprávnění nejsou potřeba.</string>
     <string name="storage_permission_allow">Povolit</string>
     <string name="cancel">Zrušit</string>
+    <string name="game_source_steam">Přihlásit přes Steam</string>
 </resources>

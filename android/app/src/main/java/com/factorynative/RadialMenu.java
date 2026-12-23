@@ -1,19 +1,7 @@
 package com.factorynative;
 
 import static com.factorynative.KeyStyles.*;
-import com.factorynative.KeyStyles.KeyStyle;
-import android.graphics.Color;
-import java.io.File;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
-import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 /**
  * The RMB ring: 8 round buttons around a centre (raw screen points in, overlay points drawn). The finger's
@@ -87,8 +75,6 @@ final class RadialMenu extends View {
     }
 
     int selected() { return sel; }
-    float centreRawX() { return cx; }
-    float centreRawY() { return cy; }
 
     @Override
     protected void onDraw(android.graphics.Canvas c) {

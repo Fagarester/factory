@@ -156,6 +156,19 @@ int fn_hook_call(fn_image *img, const char *symbol, void (*cb)(void)) {
   return 0;
 }
 
+// One call instruction (bl) of the game goes to `to` instead.
+int fn_hook_bl(fn_image *img, uint32_t *site, void *to) {
+  uint32_t *t = tramp_alloc(img, 16);
+  if (!t) return -1;
+  t[0] = enc_ldr_lit(16, &t[0], &t[2]);
+  t[1] = INSN_BR_X16;
+  *(uint64_t *)&t[2] = (uint64_t)(uintptr_t)to;
+  tramp_done(t, 16);
+  __atomic_store_n(site, enc_b(site, t) | 0x80000000u, __ATOMIC_RELEASE);  // bl
+  __builtin___clear_cache((char *)site, (char *)(site + 1));
+  return 0;
+}
+
 // ---- for libfnsdl (dlsym): the game's symbols and redirects of whole functions (nvk, ETC2 inside the game)
 
 // Address of a game symbol (mangled name), NULL when the game has none.

@@ -41,7 +41,6 @@ final class PadEditor extends FrameLayout {
     private float downX, downY, startX, startY;
     private boolean moved;
 
-
     /** The on-screen gamepad's layout (one file, its controls only), not a profile. */
     private final boolean gamepad;
 
@@ -2062,30 +2061,6 @@ final class PadEditor extends FrameLayout {
         panel.addView(tools);
     }
 
-    /**
-     * Binding i's row: the key (the keyboard) and at its right 🎒 (a quick bar slot, a shortcut, a side menu button);
-     * a long name ends in …, 🎒 stays seen.
-     */
-    private void bagRow(PadProfile.Element e, int i, String title) {
-        bindingRow(e, i, title);
-        View keyChip = panel.getChildAt(panel.getChildCount() - 1);
-        panel.removeView(keyChip);
-        LinearLayout row = new LinearLayout(a);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        if (keyChip instanceof TextView) {
-            TextView kc = (TextView) keyChip;
-            String bd = e.binding(i);
-            if (PadBinding.isShortcut(bd) || PadBinding.isQuickBar(bd) || PadBinding.isSide(bd)) kc.setText(PadBinding.label(bd) + "  ▾");
-            kc.setSingleLine(true);
-            kc.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        }
-        row.addView(keyChip, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView bag = chip("🎒", () -> pickSlot(e, i));
-        bag.setContentDescription(Tr.t("Быстрая панель и ярлыки"));
-        row.addView(bag);
-        panel.addView(row);
-    }
-
     /** A slot of the game's quick bar for binding i: its two rows (1–10 above, 11–20 below) with their pictures. */
     private void pickSlot(PadProfile.Element e, int i) {
         pickSlot(e.binding(i), v -> {
@@ -2395,29 +2370,12 @@ final class PadEditor extends FrameLayout {
         }
     }
 
-    private String shapeName(String s) {
-        switch (s) {
-            case "CIRCLE": return Tr.t("Круг");
-            case "RECT": return Tr.t("Прямоугольник");
-            case "ROUND_RECT": return Tr.t("Капсула");
-            default: return Tr.t("Квадрат");
-        }
-    }
-
     private String rangeName(String r) {
         switch (r) {
             case "FROM_A_TO_Z": return "A … Z";
             case "FROM_F1_TO_F12": return "F1 … F12";
             case "FROM_NP0_TO_NP9": return Tr.t("Цифры справа (Num)");
             default: return "1 … 0";
-        }
-    }
-
-    private String scrollName(String s) {
-        switch (s) {
-            case "DIAL": return Tr.t("Ручка (крутить)");
-            case "BUTTONS": return Tr.t("Две кнопки");
-            default: return Tr.t("Лента (вести)");
         }
     }
 
@@ -2488,8 +2446,6 @@ final class PadEditor extends FrameLayout {
             barStrip.setPadding(a.dp(3), a.dp(2), a.dp(3), a.dp(2));
         }
     }
-
-
 
     /** A white bin (the colour of the button's text), drawn: the emoji bin is coloured. */
     private TextView binChip(Runnable r) {

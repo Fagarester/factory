@@ -1,43 +1,138 @@
-# FNative — Factorio on Android, natively
+<div align="center">
 
-FNative runs **your own copy of the official Factorio for Linux ARM64** on an Android phone — no emulator, no
-Linux environment, no X server. The game's own program runs on the phone's CPU inside the app's process; a small
-loader connects it to Android's C library, and a thin layer passes its OpenGL calls to the phone's GLES driver.
+<img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="112" alt="FNative">
 
-**Unofficial, not affiliated with or endorsed by Wube Software.** Free and non-commercial. The app contains no
-game files: you need to own Factorio and provide the Linux ARM64 build (a folder or the `.tar.xz` archive from
-factorio.com; the free demo can be downloaded from the app).
+# FNative
 
-Written by Claude (Anthropic's AI) under Fagarester's direction.
+**The real Factorio, running natively on your Android phone.**
+
+[![Release](https://img.shields.io/github/v/release/Fagarester/factory?label=release&color=e39827)](../../releases/latest)
+[![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)](#requirements)
+[![ARM64](https://img.shields.io/badge/CPU-ARM64-blue)](#requirements)
+[![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
+[Download](../../releases/latest) · [Features](#features) · [Getting started](#getting-started) · [How it works](#how-it-works) · [Credits](#credits)
+
+</div>
+
+---
+
+FNative runs **your own copy of the official Factorio for Linux ARM64** on a phone or tablet. There is no emulator, no
+Linux environment and no X server: the game's own program runs on the phone's CPU, inside the app's process, and draws
+straight through the phone's graphics driver.
+
+> **You need to own Factorio.** The app contains no game files. FNative is an unofficial fan project: free,
+> non-commercial, not affiliated with or endorsed by Wube Software. Factorio is a trademark of Wube Software.
+
+## Features
+
+**Graphics**
+- Two renderers: OpenGL ES 3.2 and a native Vulkan renderer written for this game
+- Native BC textures where the GPU has them, ASTC or ETC2 with an on-disk cache where it does not
+- Resolution scale with Snapdragon GSR upscaling, changeable while playing
+- Custom Vulkan drivers such as Turnip on Adreno GPUs
+
+**Controls**
+- Touch controls made for Factorio: stick, multi-function keys, themes, a tutorial
+- A layout editor over the running game, with profiles you can save and share
+- Your own buttons in Lua
+- Gamepad, mouse and keyboard; vibration; a keyboard in the game's style
+- A quick bar panel with the game's own items and counts
+
+**Playing together**
+- Play over the internet without a server: one phone hosts, the others scan its QR invite
+- End-to-end encrypted, with chat and a walkie-talkie
+
+**Performance**
+- HUD with FPS, UPS, watts, CPU, GPU, RAM and ping
+- FPS limit that saves battery and leaves the speed of the factory alone
+- Sounds kept in memory at 32, 16 or 8 bits, switched while playing
+- Optional compression of the game's textures and sounds to save storage
+- A performance test on the first start that picks the graphics settings
+
+**Steam** *(in the source now, coming with the next release)*
+- Download the game you own from Steam, choose its version, add or remove Space Age
+- Saves synchronised with Steam Cloud, with a copy of every save that gets replaced
+- Sign-in with a password or a QR code. The password is not stored; the sign-in key is encrypted by Android Keystore
+
+The interface is available in 14 languages.
+
+## Requirements
+
+| | |
+|---|---|
+| **System** | Android 10 or newer, 64-bit ARM |
+| **Graphics** | OpenGL ES 3.2; Vulkan is optional |
+| **Game** | Factorio for Linux ARM64 (experimental 2.1 builds) |
+| **Storage** | About 2.5 GB for the base game, more with Space Age |
+
+## Getting started
+
+1. Download the APK from [Releases](../../releases/latest) and install it.
+2. Start it and allow access to files: the game runs from its folder on the phone's storage.
+3. Choose the game: a folder, or the `.tar.xz` archive of the Linux ARM64 build from
+   [factorio.com](https://www.factorio.com/download). To look first, download the free demo from the app.
+4. Play. The gear on the screen opens controls, graphics, performance, network and chat.
 
 ## How it works
 
-- `loader/` — ELF loader for the game binary (glibc → bionic shim, TLS trampolines), small hooks for the app
-  (UPS counter and UPS limit, the quick bar, in-game / menu state, the network ping, restarting after the game's own
-  update), mimalloc for the game's allocations.
-- `fnsdl/` — SDL3 dynamic-API layer and the GL layer: desktop GL calls → GLES 3.2, texture formats (BC native,
-  ETC2 transcoding and cache on GPUs without BC), upscaling (Snapdragon GSR, changeable while playing), Adreno
-  workarounds; the native Vulkan renderer (`fnsdl/vk`, `fnsdl/nvk`, see `NVK.md`).
-- `common/` — the log categories shared by the loader and libfnsdl (`FN_LOG`, `docs/LOGS.md`).
-- `fnxz/` — native `.xz` decoding of the game archive: `fnxz/fnxz.c` on liblzma (several threads for an archive of
-  many blocks, concatenated streams), with its Java side `NativeXz.java`; written for FNative from liblzma's API
-  headers and its example `02_decompress.c` (since 0.255; tests: `tests/xz/run.sh`).
-- `android/` — the app: first start (find the game, choose folder / archive / demo), test screen (hold the app icon →
-  "Тесты": logs, benchmark, lab run; see `docs/LOGS.md`), settings in the game's gear menu, on-screen controls (stick, multi-function keys, themes, tutorial), quick bar panel, mouse support,
-  the gear menu (graphics, performance, HUD with ping), moving the game between shared and internal storage, and
-  the "Сеть" tab: play together over the internet without any server — one phone hosts, the others scan its QR
-  invite; end-to-end encrypted (see `NETWORK.md`).
+```
+ Factorio (official Linux ARM64 program)
+      │  C library, threads, TLS             │  SDL3, desktop OpenGL
+      ▼                                      ▼
+ loader/  glibc → Android bionic        fnsdl/  OpenGL → OpenGL ES 3.2 or Vulkan
+      │                                      │
+      └──────────────► Android ◄─────────────┘
+```
 
-## Installing
+| Part | What it does |
+|---|---|
+| [`loader/`](loader) | ELF loader for the game: glibc to bionic, TLS, small hooks for the app (UPS, quick bar, game state, ping), mimalloc |
+| [`fnsdl/`](fnsdl) | SDL3 layer, OpenGL to OpenGL ES, texture formats and caches, upscaling, the Vulkan renderer |
+| [`android/`](android) | The app: first start, on-screen controls, gear menu, multiplayer, Steam |
+| [`fntex/`](fntex), [`fnxz/`](fnxz) | Texture and sound compression; fast unpacking of the game's archive |
+| [`common/`](common) | Log categories shared by the native parts |
 
-Download the APK from [Releases](../../releases), install, start it and follow the first-start screen.
-The app asks for file access (the game runs from its folder on the phone's storage).
+Further reading: [controls and Lua](docs/CONTROLS.md) · [layout profiles](docs/PADS.md) · [network](docs/NETWORK.md) ·
+[Vulkan renderer](docs/NVK.md) · [Steam](docs/STEAM.md) · [logs](docs/LOGS.md). Some of these are in Russian.
+
+## Building
+
+The scripts in [`tools/`](tools) build each native part with the Android NDK; `tools/build-apk.sh` puts the APK together.
+[`third_party/README`](third_party/README) lists the sources that are fetched separately. The scripts expect an ARM64
+Linux host and may need their paths adjusted.
+
+## Credits
+
+Thanks to **[Wube Software](https://www.factorio.com)** for Factorio and for its official Linux ARM64 build.
+
+FNative stands on the work of these projects:
+
+| Project | Used for | License |
+|---|---|---|
+| [SDL3](https://github.com/libsdl-org/SDL) | window, input, sound | zlib |
+| [mimalloc](https://github.com/microsoft/mimalloc) | memory allocation | MIT |
+| [Snapdragon GSR](https://github.com/SnapdragonStudios/snapdragon-gsr) | upscaling | BSD-3-Clause |
+| [volk](https://github.com/zeux/volk) | loading Vulkan | MIT |
+| [glslang](https://github.com/KhronosGroup/glslang) | shaders of the Vulkan renderer | BSD-3-Clause and others |
+| [libadrenotools, linkernsbypass](https://github.com/bylaws/libadrenotools) | custom Vulkan drivers | BSD-2-Clause |
+| [astcenc](https://github.com/ARM-software/astc-encoder) | ASTC textures | Apache-2.0 |
+| [Lua](https://www.lua.org) | your own controls | MIT |
+| [Opus, Ogg, Vorbis](https://xiph.org) | walkie-talkie, sound compression | BSD-3-Clause |
+| [XZ Utils](https://tukaani.org/xz/), XZ for Java | unpacking the game's archive | 0BSD / public domain |
+| [ZXing](https://github.com/zxing/zxing) | QR codes | Apache-2.0 |
+| [JavaSteam](https://github.com/Longi94/JavaSteam) | Steam's protocol | MIT |
+| [OkHttp](https://github.com/square/okhttp), [Kotlin](https://github.com/JetBrains/kotlin) and its coroutines | network, needed by JavaSteam | Apache-2.0 |
+| [Protocol Buffers](https://github.com/protocolbuffers/protobuf) | needed by JavaSteam | BSD-3-Clause |
+| [Bouncy Castle](https://www.bouncycastle.org) | cryptography | Bouncy Castle (MIT-style) |
+| [Zstandard](https://github.com/facebook/zstd), [zstd-jni](https://github.com/luben/zstd-jni) | unpacking Steam downloads | BSD |
+
+Thanks also to **[Winlator](https://github.com/brunodev85/winlator)**, whose on-screen controls inspired the layout
+profiles, and to the **[Mesa](https://www.mesa3d.org)** developers for Turnip, which can be used as a custom driver.
+No code of either is included here.
+
+FNative is written by Claude (Anthropic's AI) under Fagarester's direction.
 
 ## License
 
-MIT (see `LICENSE`); third-party parts keep their own licenses: SDL3 (zlib), mimalloc (MIT), liblzma / XZ for Java
-(0BSD / public domain), Snapdragon Game Super Resolution (BSD-3-Clause), ZXing core (Apache-2.0, QR codes),
-glslang (BSD-3-Clause and others, from the Android NDK; shaders of the Vulkan renderer), Lua 5.4 (MIT, the own controls' scripts),
-libadrenotools and linkernsbypass (BSD-2-Clause, a custom Vulkan driver such as Turnip on Adreno), volk (MIT, the Vulkan
-functions' loader), libopus, libogg and libvorbis (BSD-3-Clause, the walkie-talkie and the game sound compression),
-astcenc (Apache-2.0, ASTC atlases).
+[MIT](LICENSE). The projects above keep their own licenses.

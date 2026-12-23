@@ -177,6 +177,8 @@ public class GameActivity extends SDLActivity {
      * The game's updater installed a new version and asked to restart (loader/restart.c): the launcher starts the game
      * again once this process is gone (it starts the new version), this process ends.
      */
+    private boolean vkLoaded, vkLostTold;  // VkGuard
+    private final long[] ticks = new long[2];
     private final Runnable restartTick = new Runnable() {
         @Override public void run() {
             boolean wanted;
@@ -194,6 +196,14 @@ public class GameActivity extends SDLActivity {
                 // an older loader
             }
             if (packages > 0 && !wanted) showUpdateNote(packages);
+            if (!vkLoaded) {
+                nativeCounters(ticks);
+                if (vkLoaded = ticks[0] > 60) VkGuard.loaded(GameActivity.this);
+            }
+            if (!vkLostTold && VkGuard.lost().isFile()) {
+                vkLostTold = true;
+                VkGuard.tellLost(GameActivity.this);
+            }
             if (!wanted) return;
             if (updateNote != null) {
                 updateNote.setText(Tr.t("Обновление установлено — перезапускаю игру…"));
@@ -207,11 +217,18 @@ public class GameActivity extends SDLActivity {
 
     /** This process ends; the launcher starts the game again once it is gone (with the settings as saved now). */
     void restartThroughLauncher() {
+        restartThroughLauncher(null, false);
+    }
+
+    /** version: this one from Steam first, with Space Age or without. */
+    void restartThroughLauncher(String version, boolean spaceAge) {
         AppLog.i("restart through the launcher (the game updated itself)");
         android.content.Intent again = new android.content.Intent(GameActivity.this, LauncherActivity.class)
                 .putExtra(LauncherActivity.EXTRA_RESTART_GAME, true)
                 .putExtra(LauncherActivity.EXTRA_VK_DRIVER, VkDrivers.chosenId(this))  // no file read by the other process
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        if (version != null) again.removeExtra(LauncherActivity.EXTRA_RESTART_GAME);
+        if (version != null) again.putExtra(LauncherActivity.EXTRA_STEAM_VERSION, version).putExtra(LauncherActivity.EXTRA_STEAM_SPACE_AGE, spaceAge);
         if (netPage != null) netPage.destroy();
         startActivity(again);
         // the game's task goes too (as a close by hand): this singleInstance activity's kept task was brought back
@@ -220,7 +237,7 @@ public class GameActivity extends SDLActivity {
         finishAndRemoveTask();
         hudHandler.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);
     }
-    private final int[] gamePing = new int[5];
+
     static native void nativeCounters(long[] out);
     // CPU time per game tick so far (loader/tick.c): {ticks, update thread ns, game ns}
     static native void nativeTickCpu(long[] out);
@@ -288,10 +305,6 @@ public class GameActivity extends SDLActivity {
         android.content.SharedPreferences p = getSharedPreferences("game", MODE_PRIVATE);
         int k = p.getInt("controlsKind", p.getBoolean("customControls", false) ? KIND_LUA : KIND_STANDARD);
         return k == KIND_LUA && !CustomKeys.available() ? KIND_STANDARD : k;
-    }
-
-    private boolean customOn() {
-        return controlsKind() == KIND_LUA;
     }
 
     /** The own keys instead of the standard column (or back); the layout is built at the first use. */
@@ -596,7 +609,6 @@ public class GameActivity extends SDLActivity {
             if (!sdlReady && org.libsdl.app.SDLControllerManager.fnJoysticksReady) {
                 sdlReady = true;
                 applyFpsLimit();
-                applyUpsLimit();
                 updateGamepad();  // the gamepad first: the game wants one for its controller method
                 syncInputMethod();
             }
@@ -683,6 +695,7 @@ public class GameActivity extends SDLActivity {
     final QuickBarPanel qb = new QuickBarPanel(this);
     final GraphicsPage graphics = new GraphicsPage(this);
     final GameFilesSection files = new GameFilesSection(this);
+    SteamSign steam;  // Steam Cloud: the sign by the gear
     final StylePicker picker = new StylePicker(this);
     private Hud hud;
 
@@ -1365,6 +1378,7 @@ public class GameActivity extends SDLActivity {
         if (netPage != null) netPage.destroy();  // the players get a goodbye, the router's mapping goes
         if (netChat != null) netChat.destroy();
         KeepRunningService.start(this, false);
+        if (steam != null) steam.stop();
         if (hud != null) hud.stop();
         if (bench != null) bench.stop();
         hudHandler.removeCallbacks(gameStateTick);
@@ -1516,12 +1530,11 @@ public class GameActivity extends SDLActivity {
         if (wheelPopup != null) wheelPopup.invalidate();
     }
 
-
     // ---- the gear (bottom-right corner) and its menu over the on-screen keys:
     // Управление (touch / cursor; the key themes in a window from there), Производительность (HUD), Графика, Сеть (NetPage), Чат (NetChat).
 
     private View menuScrim, menuPanel;
-    private final View[] menuPages = new View[5];
+    private final View[] menuPages = new View[6];
     private NetPage netPage;
 
     org.libsdl.app.SDLSurface surface() {
@@ -1599,6 +1612,7 @@ public class GameActivity extends SDLActivity {
     // ---- the game's sound volume (1 = as set in the game): the walkie-talkie lowers it while someone talks (NetChat);
     // libfnsdl moves the game's audio devices to it smoothly
     private static native void nativeSetGameVolume(float v);
+    private static native void nativeSetSoundBits(int bits);  // loader/sound.c
 
     static void setGameVolume(float v) {
         try {
@@ -1614,7 +1628,8 @@ public class GameActivity extends SDLActivity {
     }
 
     // ---- auto-rotate ("Графика"): on = the screen follows the phone (all four sides, the phone's rotation lock not
-    // asked); off = the side it shows now stays, however the phone turns — also at the next start (prefs rotationLock)
+    // asked); off (the default) = the side it shows now stays, however the phone turns — also at the next start
+    // (prefs rotationLock; never chosen: landscape, keys on top)
 
     /** The side the screen shows now, as an ActivityInfo orientation (phones and tablets: from the natural side). */
     int currentOrientation() {
@@ -1632,9 +1647,12 @@ public class GameActivity extends SDLActivity {
         return getSharedPreferences("game", MODE_PRIVATE);
     }
 
+    /** Fixed by default (0.448): landscape with the phone's power and volume keys on top, as most hold it. */
+    static final int DEFAULT_ORIENTATION = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;
+
     void applyRotation() {
-        if (gamePrefs().getBoolean("autoRotate", true)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
-        else setRequestedOrientation(gamePrefs().getInt("rotationLock", currentOrientation()));
+        if (gamePrefs().getBoolean("autoRotate", false)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+        else setRequestedOrientation(gamePrefs().getInt("rotationLock", DEFAULT_ORIENTATION));
     }
 
     /** SDL asks for an orientation when the game's window opens: ours (auto-rotate setting) instead. */
@@ -1643,13 +1661,14 @@ public class GameActivity extends SDLActivity {
         runOnUiThread(this::applyRotation);
     }
 
-
     private void showMenuPage(int i) {
         if (i != menuPage && netPage != null) netPage.onPause();  // leaving the network page: the camera closes
         menuPage = i;
         getSharedPreferences("game", MODE_PRIVATE).edit().putInt("menuPage2", i).apply();
         for (int k = 0; k < menuPages.length; k++) menuPages[k].setVisibility(k == i ? View.VISIBLE : View.GONE);
         paintMenuTabs();
+        TextView tab = menuTabs[i];  // the row scrolls when the tabs do not fit: the chosen one is seen whole
+        tab.post(() -> tab.requestRectangleOnScreen(new android.graphics.Rect(0, 0, tab.getWidth(), tab.getHeight())));
     }
 
     private void paintMenuTabs() {
@@ -1745,22 +1764,6 @@ public class GameActivity extends SDLActivity {
     private static final int[] FPS_STEPS = {20, 25, 30, 35, 40, 45, 50, 55, 0};  // 0: none (the last step)
     private static native void nativeSetFpsLimit(int n);
 
-    // ---- the UPS limit (gear menu -> Performance): the update thread sleeps at each tick (libfnative's loader/tick.c)
-    private static final int[] UPS_STEPS = {10, 15, 20, 30, 40, 45, 50, 55, 0};  // 0: none (the last step)
-    private static native void nativeSetUpsLimit(int n);
-
-    private String upsLimitText(int n) {
-        return Tr.t("Ограничение UPS: ") + (n > 0 ? String.valueOf(n) : Tr.t("нет"));
-    }
-
-    private void applyUpsLimit() {
-        try {
-            nativeSetUpsLimit(getSharedPreferences("game", MODE_PRIVATE).getInt("upsLimit", 0));
-        } catch (UnsatisfiedLinkError ignored) {
-            // the loader is not there yet: applied again later
-        }
-    }
-
     private String fpsLimitText(int n) {
         return Tr.t("Ограничение FPS: ") + (n > 0 ? String.valueOf(n) : Tr.t("нет"));
     }
@@ -1798,6 +1801,27 @@ public class GameActivity extends SDLActivity {
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(6), dp(4), dp(6), dp(6));
         return b;
+    }
+
+    /** A button "title ▼" in [parent] and under it a part it opens and folds (folded by default; remembered in [key]).
+     * Returns the part. */
+    LinearLayout foldable(LinearLayout parent, String title, android.content.SharedPreferences prefs, String key) {
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        android.widget.Button fold = menuButton("");
+        Runnable show = () -> {
+            boolean open = prefs.getBoolean(key, false);
+            body.setVisibility(open ? View.VISIBLE : View.GONE);
+            fold.setText(title + (open ? "  ▲" : "  ▼"));
+        };
+        fold.setOnClickListener(v -> {
+            prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+            show.run();
+        });
+        show.run();
+        parent.addView(fold);
+        parent.addView(body);
+        return body;
     }
 
     /** A radio button of a controls kind with the pencil of its editor on the right: a button with a drawn pencil. */
@@ -1926,7 +1950,7 @@ public class GameActivity extends SDLActivity {
         tabScroll.setHorizontalScrollBarEnabled(false);
         tabScroll.addView(tabRow);
         menuTabRow = tabRow;
-        String[] names = {Tr.t("Управление"), Tr.t("Производительность"), Tr.t("Графика"), Tr.t("Сеть"), Tr.t("Чат")};
+        String[] names = {Tr.t("Управление"), Tr.t("Производительность"), Tr.t("Графика"), Tr.t("Сеть"), Tr.t("Чат"), "Steam"};
         menuTabs = new TextView[names.length];
         for (int i = 0; i < names.length; i++) {
             final int n = i;
@@ -2312,7 +2336,6 @@ public class GameActivity extends SDLActivity {
         controls.addView(ownKb, okp);
         controls.addView(menuNote(Tr.t("Экранная клавиатура из кнопок игры вместо системной: раскладка по языку телефона и английская, символы. С подключённой клавиатурой не появляется.")));
 
-
         // the game's rumble (game events; strength: the game's controller settings): with a gamepad, with the keys
         android.widget.CheckBox rumble = new android.widget.CheckBox(this), rumbleKeys = new android.widget.CheckBox(this);
         rumbleBox = rumble;
@@ -2343,12 +2366,13 @@ public class GameActivity extends SDLActivity {
         // the HUD in a framed box (as the kinds of controls): the switch, what the strip shows (in its order), the graph
         LinearLayout hudBox = kindBox();
         hudBox.setBackground(PadLook.choiceBox(this, false));
+        LinearLayout hudBody = foldable(hudBox, "HUD", gamePrefs(), "hudOpen");
         android.widget.CheckBox hudOn = new android.widget.CheckBox(this);
         hudOn.setText(Tr.t("HUD сверху"));
         hudOn.setTextSize(15);
         hudOn.setChecked(prefs.getBoolean("hud", getIntent().getBooleanExtra(EXTRA_POWER_METER, false)));
-        hudBox.addView(hudOn);
-        hudBox.addView(menuNote(Tr.t("Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. "
+        hudBody.addView(hudOn);
+        hudBody.addView(menuNote(Tr.t("Полоса сверху: FPS · UPS · ватты · ЦП · ГП · RAM · пинг — что включено ниже, в этом порядке. "
                 + "Полоса шириной по своим пунктам.")));
         java.util.List<View> hudParts = new java.util.ArrayList<>();
         android.widget.CheckBox gpuNameBox = new android.widget.CheckBox(this);  // first: it stands left of the strip
@@ -2381,7 +2405,7 @@ public class GameActivity extends SDLActivity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.leftMargin = dp(24);  // under the HUD switch
-            hudBox.addView(v, lp);
+            hudBody.addView(v, lp);
         }
         Runnable hudDim = () -> dimOff(hudOn.isChecked(), hudParts.toArray(new View[0]));
         hudOn.setOnCheckedChangeListener((b, on) -> {
@@ -2409,7 +2433,7 @@ public class GameActivity extends SDLActivity {
             @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
             @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
         });
-        // the FPS and UPS limits in a framed box
+        // the FPS limit in a framed box
         LinearLayout limits = kindBox();
         limits.setBackground(PadLook.choiceBox(this, false));
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -2417,31 +2441,6 @@ public class GameActivity extends SDLActivity {
         limits.addView(fpsText, fl);
         limits.addView(fpsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         limits.addView(menuNote(Tr.t("Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.")));
-        // the UPS limit, changed live (loader/tick.c): the game itself runs slower — fewer watts, slower factory
-        TextView upsText = menuNote("");
-        upsText.setTextSize(15);
-        android.widget.SeekBar upsBar = new android.widget.SeekBar(this);
-        upsBar.setMax(UPS_STEPS.length - 1);
-        int ulimit = prefs.getInt("upsLimit", 0), uat = UPS_STEPS.length - 1;
-        for (int i = 0; i < UPS_STEPS.length; i++) if (UPS_STEPS[i] == ulimit) uat = i;
-        upsBar.setProgress(uat);
-        upsText.setText(upsLimitText(UPS_STEPS[uat]));
-        upsBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) {
-                int n = UPS_STEPS[Math.max(0, Math.min(UPS_STEPS.length - 1, p))];
-                upsText.setText(upsLimitText(n));
-                getSharedPreferences("game", MODE_PRIVATE).edit().putInt("upsLimit", n).apply();
-                applyUpsLimit();
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
-            @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
-        });
-        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ul.topMargin = dp(12);
-        limits.addView(upsText, ul);
-        limits.addView(upsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        limits.addView(menuNote(Tr.t("Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. "
-                + "В сетевой игре не включай: игра отстанет от сервера.")));
         perf.addView(limits, boxLp());
         android.widget.CheckBox bgRun = new android.widget.CheckBox(this);
         bgRun.setText(Tr.t("Работать в фоне"));
@@ -2467,6 +2466,10 @@ public class GameActivity extends SDLActivity {
         ml.topMargin = dp(12);
         perf.addView(malloc, ml);
         perf.addView(menuNote(Tr.t("Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.")));
+        // the sound in a framed box: the buffer, the precision in memory, none at all
+        LinearLayout sound = kindBox();
+        sound.setBackground(PadLook.choiceBox(this, false));
+        LinearLayout soundBody = foldable(sound, Tr.t("Звук"), gamePrefs(), "soundOpen");
         // the sound's buffer (SDL's AAudio: 20 ms pieces, two of them, low latency by default): on a slow CPU the
         // game's mixer missed them — stutter (Snapdragon 685, 2026-12-16)
         android.widget.CheckBox smooth = new android.widget.CheckBox(this);
@@ -2474,22 +2477,54 @@ public class GameActivity extends SDLActivity {
         smooth.setTextSize(15);
         smooth.setChecked(launcherPrefs().getBoolean("smoothAudio", true));
         smooth.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("smoothAudio", on).commit());
-        perf.addView(smooth, ml);
-        perf.addView(menuNote(Tr.t("Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.")));
+        soundBody.addView(smooth);
+        soundBody.addView(menuNote(Tr.t("Против треска и заиканий звука на слабых устройствах. Действует после перезапуска игры.")));
+        // the decoded short sounds' precision (libfnsdl sound.c): at once, the sounds are read again in the background
+        TextView bitsTitle = new TextView(this);
+        bitsTitle.setText(Tr.t("Точность звуков в памяти"));
+        bitsTitle.setTextSize(15);
+        soundBody.addView(bitsTitle, ml);
+        LinearLayout bitsRow = new LinearLayout(this);
+        int[] bits = {32, 16, 8};
+        TextView[] bitsKeys = new TextView[bits.length];
+        for (int i = 0; i < bits.length; i++) {
+            int b = bits[i];
+            TextView t = bitsKeys[i] = new TextView(this);
+            t.setText(b + " " + Tr.t("бит"));
+            t.setTextSize(14);
+            t.setGravity(Gravity.CENTER);
+            PadLook.choice(this, t, launcherPrefs().getInt("soundBits", 16) == b);
+            t.setOnClickListener(v -> {
+                launcherPrefs().edit().putInt("soundBits", b).commit();
+                nativeSetSoundBits(b);
+                for (int k = 0; k < bits.length; k++) PadLook.choice(this, bitsKeys[k], bits[k] == b);
+            });
+            LinearLayout.LayoutParams kl = new LinearLayout.LayoutParams(0, dp(40), 1f);
+            kl.setMargins(dp(2), dp(4), dp(2), 0);
+            bitsRow.addView(t, kl);
+        }
+        soundBody.addView(bitsRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        soundBody.addView(menuNote(Tr.t("32 — как в игре, больше памяти. 16 — на слух то же, памяти вдвое меньше. 8 — меньше всего, но в тихих местах может шипеть. Меняется сразу, файлы игры не трогаются.")));
         // the game's own --disable-audio: no audio device, no sounds loaded (mega base, 8 Elite: 3.9 -> 3.3 GB, 7.1 -> 6.7 W)
         android.widget.CheckBox mute = new android.widget.CheckBox(this);
         mute.setText(Tr.t("Без звука игры (меньше памяти и ватт)"));
         mute.setTextSize(15);
         mute.setChecked(launcherPrefs().getBoolean("disableAudio", false));
         mute.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("disableAudio", on).commit());
-        perf.addView(mute, ml);
-        perf.addView(menuNote(Tr.t("Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.")));
-        for (View section : new View[] {files.textureCompressionSection(), files.soundCompressionSection(), files.gameLocationSection()}) {
-            LinearLayout box = kindBox();  // each in a framed box
-            box.setBackground(PadLook.choiceBox(this, false));
-            box.addView(section);
-            perf.addView(box, boxLp());
-        }
+        soundBody.addView(mute, ml);
+        soundBody.addView(menuNote(Tr.t("Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.")));
+        perf.addView(sound, boxLp());
+        // the game's files made smaller, for good: folded away
+        LinearLayout pack = kindBox();
+        pack.setBackground(PadLook.choiceBox(this, false));
+        LinearLayout packBody = foldable(pack, Tr.t("Сжатие внутренних файлов"), gamePrefs(), "compressionOpen");
+        packBody.addView(files.textureCompressionSection());
+        packBody.addView(files.soundCompressionSection(), fullWidth(dp(12)));
+        perf.addView(pack, boxLp());
+        LinearLayout place = kindBox();
+        place.setBackground(PadLook.choiceBox(this, false));
+        place.addView(files.gameLocationSection());
+        perf.addView(place, boxLp());
         // at the very bottom: the update check (Updates) at the start, and now
         LinearLayout updBox = kindBox();
         updBox.setBackground(PadLook.choiceBox(this, false));
@@ -2528,6 +2563,15 @@ public class GameActivity extends SDLActivity {
         netPage.setChat(netChat);
         netChat.refresh();
         menuPages[4] = netChat.page();
+        // Steam: the sign-in, the saves' sync, the game's version (SteamSection)
+        LinearLayout steamPage = new LinearLayout(this);
+        steamPage.setOrientation(LinearLayout.VERTICAL);
+        View steamBox = new SteamSection(this).view();
+        steamBox.setBackground(PadLook.choiceBox(this, false));
+        steamPage.addView(steamBox, boxLp());
+        android.widget.ScrollView steamScroll = new android.widget.ScrollView(this);
+        steamScroll.addView(steamPage);
+        menuPages[5] = steamScroll;
 
         // Графика: resolution, upscaler, render scale — changed while the game runs
         menuPages[2] = graphics.graphicsPage();
@@ -2567,6 +2611,8 @@ public class GameActivity extends SDLActivity {
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
         cp.setMargins(dp(16), 0, dp(10), dp(4 + 48 + 4 + 48 + 4));
         layer.addView(netChat.overlay(), cp);
+        steam = new SteamSign(this, layer);
+        steam.start();
 
         mLayout.addView(layer, new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -3628,7 +3674,6 @@ public class GameActivity extends SDLActivity {
             for (int i = 0; i < g.getChildCount(); i++) hidePointer(g.getChildAt(i));
         }
     }
-
 
     private void addKeyOverlay() {
         FrameLayout overlay = new FrameLayout(this);

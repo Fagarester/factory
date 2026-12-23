@@ -1,19 +1,10 @@
 package com.factorynative;
 
 import static com.factorynative.KeyStyles.*;
-import com.factorynative.KeyStyles.KeyStyle;
-import android.graphics.Color;
 import java.io.File;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 /** The gear menu's game files: shrinking the game's textures on disk (TextureCompressor) and moving the game folder (GameMover through the launcher). */
 final class GameFilesSection {
@@ -69,7 +60,7 @@ final class GameFilesSection {
         // made from the old textures: the game builds them again. The sprites' crop boxes too: with the old ones the
         // first start packs the atlases otherwise and its atlas cache does not fit the next start.
         k.afterShrunk = dir -> {
-            for (String cache : new String[]{"atlas-cache.dat", "crop-cache.dat"}) {
+            for (String cache : new String[]{"atlas-cache.dat", "atlas-mips.dat", "crop-cache.dat"}) {
                 File f = new File(dir, cache);
                 if (f.isFile()) f.delete();
             }

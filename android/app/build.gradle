@@ -12,8 +12,8 @@ android {
         minSdk 29
         // 29 + requestLegacyExternalStorage: the game folder is read from shared storage
         targetSdk 29
-        versionCode 447
-        versionName '0.447-native-test'
+        versionCode 470
+        versionName '0.470-native-test'
         ndk { abiFilters 'arm64-v8a' }
     }
 
@@ -44,6 +44,16 @@ android {
 
     // Prebuilt by tools/build-*.sh and staged by tools/build-apk.sh.
     packaging.jniLibs.useLegacyPackaging true
+    packaging.dex.useLegacyPackaging true  // the code packed in the APK: a smaller download
+
+    buildTypes {
+        debug {
+            minifyEnabled true  // the libraries' unused code only (proguard-rules.pro)
+            proguardFiles 'proguard-rules.pro'
+        }
+    }
+
+    packaging.resources.excludes += ['META-INF/versions/**', 'META-INF/*.kotlin_module', 'META-INF/{AL2.0,LGPL2.1,DEPENDENCIES,INDEX.LIST,LICENSE*,NOTICE*}', '**/*.proto', 'google/protobuf/**', 'org/bouncycastle/**/*.properties']
 
     // Not on Google Play; targetSdk 29 is deliberate.
     lint.disable 'ExpiredTargetSdkVersion'
@@ -59,4 +69,12 @@ dependencies {
     implementation 'org.tukaani:xz:1.7'
     // QR codes of the network invites (gear menu, "Сеть"): making and reading them; pure Java, Apache-2.0
     implementation 'com.google.zxing:core:3.5.3'
+    // Steam (SteamLink, SteamDepot, SteamCloudFiles): MIT; its download pieces are packed with xz or zstd
+    implementation('in.dragonbra:javasteam:1.8.0') { exclude group: 'com.squareup.okhttp3', module: 'okhttp-jvm' }
+    implementation 'com.squareup.okhttp3:okhttp:5.3.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2'
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.21'
+    implementation 'com.github.luben:zstd-jni:1.5.7-6@aar'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.82'
+    implementation 'com.google.protobuf:protobuf-java:4.31.1'
 }

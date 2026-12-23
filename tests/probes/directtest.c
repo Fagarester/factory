@@ -1,11 +1,11 @@
 // The ETC2/EAC blocks the game writes with tex/direct.c, decoded by the GPU: largest error per block kind.
-// Build: NDK clang tests/directtest.c fnsdl/tex/etc2.c -lEGL -lGLESv3; run in proot (the phone's GLES driver).
+// Build: NDK clang tests/probes/directtest.c fnsdl/tex/etc2.c -lEGL -lGLESv3; run in proot (the phone's GLES driver).
 #include <EGL/egl.h>
 #include <GLES3/gl32.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../fnsdl/tex/etc2.h"
+#include "../../fnsdl/tex/etc2.h"
 static GLuint sh(GLenum t, const char *s) { GLuint x = glCreateShader(t); glShaderSource(x, 1, &s, 0); glCompileShader(x); return x; }
 enum { W = 256, BW = W / 4, N = BW * BW, KINDS = 6 };
 static const char *kind_name[KINDS] = {"noise", "gradient", "saturated", "solid", "edge", "sprite+alpha"};

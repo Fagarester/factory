@@ -1,19 +1,11 @@
 package com.factorynative;
 
 import static com.factorynative.KeyStyles.*;
-import com.factorynative.KeyStyles.KeyStyle;
-import android.graphics.Color;
 import java.io.File;
-import android.os.Bundle;
 import android.view.Gravity;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
 import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
 
 /** The gear menu page "Графика": auto-rotate, output resolution and render scale (changed live: the surface size here, the render scale through libfnative to libfnsdl), the renderer and the atlas cache for the next start. Saved in the launcher's settings (read there across processes). */
 final class GraphicsPage {
@@ -31,7 +23,7 @@ final class GraphicsPage {
         // on: the screen stays as it is now (the pref keeps its old sense: autoRotate = not fixed)
         rotate.setText(Tr.t("Фиксировать ориентацию экрана"));
         rotate.setTextSize(15);
-        rotate.setChecked(!a.gamePrefs().getBoolean("autoRotate", true));
+        rotate.setChecked(!a.gamePrefs().getBoolean("autoRotate", false));  // fixed by default
         rotate.setOnCheckedChangeListener((b, on) -> {
             a.gamePrefs().edit().putBoolean("autoRotate", !on).putInt("rotationLock", a.currentOrientation()).apply();
             a.applyRotation();
@@ -364,9 +356,9 @@ final class GraphicsPage {
         LinearLayout r = new LinearLayout(a);
         r.setOrientation(LinearLayout.VERTICAL);
         android.widget.RadioButton gles = new android.widget.RadioButton(a), vk = new android.widget.RadioButton(a);
-        // "native": the share of the game's graphics calls per frame that reach the driver without our layer
-        // (FNGL_PROF, _autosave11 in proot, 2026-11-25: OpenGL ES 3150 of 3263; nvk draws in Vulkan only)
-        gles.setText(Tr.t("OpenGL ES — нативный на 97 %"));
+        // "native": the game's draw calls reach the driver as they are (OpenGL ES: no wrapper on any draw; only repeats of
+        // state already set are left out, fngl_fast.c); nvk draws in Vulkan only
+        gles.setText(Tr.t("OpenGL ES — нативный на 100 %"));
         vk.setText(Tr.t("Vulkan — нативный на 100 %"));
         for (android.widget.RadioButton rb : new android.widget.RadioButton[] {gles, vk}) {
             rb.setId(View.generateViewId());
@@ -510,11 +502,13 @@ final class GraphicsPage {
         trash.setContentDescription(Tr.t("Сбросить кэш атласов"));
         trash.setOnClickListener(v -> {
             File f = a.gameDir() != null ? new File(a.gameDir(), "atlas-cache.dat") : null;
-            long mb = f != null && f.isFile() ? f.length() >> 20 : 0;
+            File mips = f != null ? new File(f.getParentFile(), "atlas-mips.dat") : null;  // ours beside it (tex/astc.c)
+            long mb = f != null && f.isFile() ? (f.length() + mips.length()) >> 20 : 0;
             PadDialog w = new PadDialog(a, null).message(mb > 0
                     ? String.format(java.util.Locale.ROOT, Tr.t("Сбросить кэш атласов (%d МБ)? Игра соберёт его заново при следующем запуске (дольше обычного)."), mb)
                     : Tr.t("Кэша атласов нет."));
             if (mb > 0) w.button(Tr.t("Отмена"), null).button(Tr.t("Сбросить"), () -> {
+                mips.delete();
                 if (f.delete()) android.widget.Toast.makeText(a, Tr.t("Кэш атласов удалён"), android.widget.Toast.LENGTH_SHORT).show();
             });
             else w.button("OK", null);

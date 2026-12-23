@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative запускає гру з її теки в пам\'яті телефона й пише туди збереження та моди. Натисніть «Дозволити» й увімкніть перемикач «Доступ до всіх файлів» — інших дозволів не потрібно.</string>
     <string name="storage_permission_allow">Дозволити</string>
     <string name="cancel">Скасувати</string>
+    <string name="game_source_steam">Вхід у Steam</string>
 </resources>

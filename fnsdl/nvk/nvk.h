@@ -1,6 +1,6 @@
 // Native Vulkan renderer (FN_RENDERER=nvk): the game's GraphicsInterfaceOpenGL methods that render are replaced
 // by Vulkan code working on the game's own objects (no GL calls on the drawing path). Design and the list of
-// replaced functions: NVK.md. Vulkan 1.1 core only (render passes, no dynamic rendering); push descriptors when
+// replaced functions: docs/NVK.md. Vulkan 1.1 core only (render passes, no dynamic rendering); push descriptors when
 // the driver has them.
 //
 // Game object layouts below: Factorio 2.1.19 (build 87445, linux-arm64), read from the disassembly of the
@@ -220,5 +220,6 @@ const char *nvk_shader_source(uint32_t name);
 
 // vk_window.c (window and swapchain)
 vk_image *fnvk_window_target(int *flip, int *rot, vk_image **depth, uint32_t *w, uint32_t *h);
+void fnvk_window_size(uint32_t *w, uint32_t *h);
 void fnvk_present_frame(void);
 void *fnvk_get_proc(const char *name);

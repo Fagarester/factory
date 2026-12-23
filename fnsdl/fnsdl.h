@@ -40,6 +40,13 @@ void background_live(void);       // at each event poll
 int bg_on_pbuffer(void);
 bool bg_poll(SDL_Event *e);       // the event poll while running in the background
 int bg_hide_event(const SDL_Event *e);
+// sound.c: the game's short sounds in less memory
+int sound_known(void);
+void sound_live(void);  // the precision changed in the menu
+SDL_AudioStream *SDLCALL fn_CreateAudioStream(const SDL_AudioSpec *src, const SDL_AudioSpec *dst);
+int SDLCALL fn_GetAudioStreamAvailable(SDL_AudioStream *stream);
+int SDLCALL fn_GetAudioStreamData(SDL_AudioStream *stream, void *buf, int len);
+
 void game_audio_live(void);       // the game's sound volume follows the app's (walkie-talkie)
 SDL_AudioDeviceID SDLCALL fn_OpenAudioDevice(SDL_AudioDeviceID devid, const SDL_AudioSpec *spec);
 SDL_AudioStream *SDLCALL fn_OpenAudioDeviceStream(SDL_AudioDeviceID devid, const SDL_AudioSpec *spec,

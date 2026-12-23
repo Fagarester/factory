@@ -40,7 +40,11 @@ typedef struct {
 
 typedef struct {
   VkCommandPool pool;
-  VkCommandBuffer cmd;
+  VkCommandBuffer *cbs;  // in the order they are submitted; used: begun in this frame
+  uint64_t *epochs;      // vk_cmd_epoch of each
+  unsigned ncbs, used;
+  unsigned main;         // the one vk_cmd gives; main - 1 is its early one after a split
+  int early, split;
   VkFence fence;
   int recording, submitted;
   vk_slice *retired;
@@ -109,19 +113,89 @@ static void frame_release(frame *f) {
   f->staged = 0;
 }
 
+int vk_lost;
+
+void vk_set_lost(const char *where, VkResult r) {
+  if (vk_lost) return;
+  vk_lost = 1;
+  fnvk_log("the GPU is lost: %s: %s (frame %llu); no more drawing", where, vk_result_name(r),
+           (unsigned long long)vk_frame_serial);
+  const char *d = getenv("FN_PROF_DIR");
+  if (!d) return;
+  char path[512];
+  snprintf(path, sizeof path, "%s/vk-lost.txt", d);
+  FILE *f = fopen(path, "w");
+  if (!f) return;
+  fprintf(f, "%s: %s\n", where, vk_result_name(r));
+  fclose(f);
+}
+
 static void frame_wait(frame *f) {
   if (!f->submitted) return;
   uint64_t t0 = vk_now_ns();
-  VkResult wr = vkWaitForFences(vk.dev, 1, &f->fence, VK_TRUE, UINT64_MAX);
+  VkResult wr = VK_TIMEOUT;
+  for (int i = 0; i < 6 && wr == VK_TIMEOUT && !vk_lost; i++) {
+    wr = vkWaitForFences(vk.dev, 1, &f->fence, VK_TRUE, 5000000000ull);
+    if (wr == VK_TIMEOUT) fnvk_log("the GPU works on frame %llu for over %d s", (unsigned long long)vk_frame_serial, 5 * (i + 1));
+  }
   vks.fence_wait_ns += vk_now_ns() - t0;
   if (wr) {
-    static int told;
-    if (told++ < 20) fnvk_log("vkWaitForFences: %s (frame %llu)", vk_result_name(wr), (unsigned long long)vk_frame_serial);
+    vk_set_lost("vkWaitForFences", wr);
+    return;  // what the frame used is kept: the GPU may still be on it
   }
   VKCHECK(vkResetFences(vk.dev, 1, &f->fence));
   f->submitted = 0;
   timestamps_read((unsigned)(f - frames));
   frame_release(f);
+}
+
+// The frame's next command buffer, begun; 0 on failure.
+static int cb_next(frame *f) {
+  if (f->used == f->ncbs) {
+    VkCommandBuffer *c = realloc(f->cbs, (f->ncbs + 1) * sizeof *c);
+    if (c) f->cbs = c;
+    uint64_t *e = realloc(f->epochs, (f->ncbs + 1) * sizeof *e);
+    if (e) f->epochs = e;
+    if (!c || !e) return 0;
+    VkCommandBufferAllocateInfo ai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, f->pool,
+                                      VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
+    if (vkAllocateCommandBuffers(vk.dev, &ai, &f->cbs[f->ncbs])) return 0;
+    f->ncbs++;
+  }
+  VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+                                 VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
+  VkResult r = vkBeginCommandBuffer(f->cbs[f->used], &bi);
+  if (r) {
+    fnvk_log("vkBeginCommandBuffer: %s", vk_result_name(r));
+    if (f->used) return 0;  // the first is needed whatever happens
+  }
+  static uint64_t epochs;
+  f->epochs[f->used++] = ++epochs;
+  return 1;
+}
+
+int vk_cmd_split(void) {
+  vk_cmd();
+  frame *f = &frames[cur];
+  unsigned n = f->used;
+  if (!cb_next(f)) return 0;
+  if (!cb_next(f)) {  // the early one alone is the current one then
+    f->main = n;
+    f->split = 0;
+    vk_cmd_epoch = f->epochs[n];
+    return 0;
+  }
+  f->main = n + 1;
+  f->split = 1;
+  vk_cmd_epoch = f->epochs[f->main];
+  return 1;
+}
+
+void vk_cmd_early(int on) {
+  frame *f = &frames[cur];
+  if (!f->recording || !f->split) return;
+  f->early = on;
+  vk_cmd_epoch = f->epochs[f->main - (on ? 1 : 0)];
 }
 
 VkCommandBuffer vk_cmd(void) {
@@ -130,17 +204,17 @@ VkCommandBuffer vk_cmd(void) {
     VKCHECK(vkResetCommandPool(vk.dev, f->pool, 0));
     for (unsigned i = 0; i < f->ndpools; i++) VKCHECK(vkResetDescriptorPool(vk.dev, f->dpools[i], 0));
     f->curdpool = 0;
-    VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
-                                   VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
-    VKCHECK(vkBeginCommandBuffer(f->cmd, &bi));
+    f->used = f->main = 0;
+    f->early = f->split = 0;
+    cb_next(f);
     f->recording = 1;
-    vk_cmd_epoch++;
+    vk_cmd_epoch = f->epochs[0];
     if (timestamps) {
-      vkCmdResetQueryPool(f->cmd, timestamps, cur * 2, 2);
-      vkCmdWriteTimestamp(f->cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, timestamps, cur * 2);
+      vkCmdResetQueryPool(f->cbs[0], timestamps, cur * 2, 2);
+      vkCmdWriteTimestamp(f->cbs[0], VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, timestamps, cur * 2);
     }
   }
-  return f->cmd;
+  return f->cbs[f->main - (f->early ? 1 : 0)];
 }
 
 static VkSemaphore sub_wait, sub_signal;
@@ -151,14 +225,14 @@ static void submit_current(void) {
   if (vk_end_pass_hook) vk_end_pass_hook();
   vk_cmd();  // an empty frame still gets a submit, so its fence and retirements work the same way
   if (timestamps) {
-    vkCmdWriteTimestamp(f->cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, timestamps, cur * 2 + 1);
+    vkCmdWriteTimestamp(f->cbs[f->main], VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, timestamps, cur * 2 + 1);
     stamped[cur] = 1;
   }
-  VKCHECK(vkEndCommandBuffer(f->cmd));
+  for (unsigned i = 0; i < f->used; i++) VKCHECK(vkEndCommandBuffer(f->cbs[i]));
   f->recording = 0;
   VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
-  si.commandBufferCount = 1;
-  si.pCommandBuffers = &f->cmd;
+  si.commandBufferCount = f->used;
+  si.pCommandBuffers = f->cbs;
   // copies: the globals are cleared before the submit reads the pointers
   VkSemaphore wait = sub_wait, signal = sub_signal;
   VkPipelineStageFlags stage = sub_stage;
@@ -172,11 +246,20 @@ static void submit_current(void) {
     si.signalSemaphoreCount = 1;
     si.pSignalSemaphores = &signal;
   }
+  if (vk_lost) {
+    frame_release(f);  // never submitted
+    return;
+  }
   VkResult sr = vkQueueSubmit(vk.queue, 1, &si, f->fence);
+  if (sr && sr != VK_ERROR_DEVICE_LOST) {  // no memory: once more when the other frames have given theirs back
+    fnvk_log("vkQueueSubmit: %s (frame %llu), again", vk_result_name(sr), (unsigned long long)vk_frame_serial);
+    for (unsigned i = 1; i < FNVK_FRAMES; i++) frame_wait(&frames[(cur + i) % FNVK_FRAMES]);
+    sr = vkQueueSubmit(vk.queue, 1, &si, f->fence);
+  }
   vks.submits++;
   if (sr) {
-    static int told;
-    if (told++ < 20) fnvk_log("vkQueueSubmit: %s (frame %llu)", vk_result_name(sr), (unsigned long long)vk_frame_serial);
+    vk_set_lost("vkQueueSubmit", sr);
+    return;  // its fence never signals: not waited for
   }
   f->submitted = 1;
 }
@@ -281,7 +364,7 @@ typedef struct {
 } sclass;
 
 static sclass classes[NCLASS];
-static uint32_t host_type;
+static uint32_t host_type = UINT32_MAX;  // of the first chunk: one the driver takes for these buffers
 static uint64_t host_bytes;
 
 static VkDeviceSize class_size(uint32_t c) { return (VkDeviceSize)256 << c; }
@@ -315,6 +398,12 @@ static int add_chunk(uint32_t c) {
   if (vkCreateBuffer(vk.dev, &bi, NULL, &ch.buf) != VK_SUCCESS) return 0;
   VkMemoryRequirements mr;
   vkGetBufferMemoryRequirements(vk.dev, ch.buf, &mr);
+  if (host_type == UINT32_MAX) {
+    const VkMemoryPropertyFlags host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    host_type = mem_type(mr.memoryTypeBits, host | VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (host_type == UINT32_MAX) host_type = mem_type(mr.memoryTypeBits, host);
+    fnvk_log("host memory type %u (allowed 0x%x)", host_type, mr.memoryTypeBits);
+  }
   VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, host_type};
   if (vkAllocateMemory(vk.dev, &ai, NULL, &ch.mem) != VK_SUCCESS) {
     vkDestroyBuffer(vk.dev, ch.buf, NULL);
@@ -608,24 +697,17 @@ static int core_init(void) {
   vk.depth_stencil_format = (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
                                 ? VK_FORMAT_D24_UNORM_S8_UINT
                                 : VK_FORMAT_D32_SFLOAT_S8_UINT;
-  host_type = mem_type(UINT32_MAX, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
-                                       VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-  if (host_type == UINT32_MAX)
-    host_type = mem_type(UINT32_MAX, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
   for (unsigned i = 0; i < FNVK_FRAMES; i++) {
     VkCommandPoolCreateInfo pci = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL,
                                    VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, vk.qfam};
     VKCHECK(vkCreateCommandPool(vk.dev, &pci, NULL, &frames[i].pool));
-    VkCommandBufferAllocateInfo cai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, frames[i].pool,
-                                       VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
-    VKCHECK(vkAllocateCommandBuffers(vk.dev, &cai, &frames[i].cmd));
     VkFenceCreateInfo fci = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     VKCHECK(vkCreateFence(vk.dev, &fci, NULL, &frames[i].fence));
   }
   timestamps_init();
-  fnvk_log("device: %s, Vulkan %u.%u.%u, driver 0x%x, host memory type %u, depth/stencil format %d, push descriptors "
+  fnvk_log("device: %s, Vulkan %u.%u.%u, driver 0x%x, depth/stencil format %d, push descriptors "
            "%s, BC %s", vk.props.deviceName, VK_VERSION_MAJOR(vk.props.apiVersion), VK_VERSION_MINOR(vk.props.apiVersion),
-           VK_VERSION_PATCH(vk.props.apiVersion), vk.props.driverVersion, host_type, vk.depth_stencil_format,
+           VK_VERSION_PATCH(vk.props.apiVersion), vk.props.driverVersion, vk.depth_stencil_format,
            has_push ? "yes" : "no", vk.has_bc ? "yes" : "no (ETC2/EAC)");
   return 1;
 }
@@ -681,7 +763,9 @@ vk_image *vk_image_create(VkFormat fmt, VkImageViewType type, uint32_t w, uint32
   ci.samples = VK_SAMPLE_COUNT_1_BIT;
   ci.tiling = VK_IMAGE_TILING_OPTIMAL;
   ci.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-  if (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT) ci.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+  // (a 3D texture is never drawn into: a 2D view of one needs a flag of its own)
+  if (type != VK_IMAGE_VIEW_TYPE_3D && (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT))
+    ci.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
   if (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
     ci.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
   ci.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -780,6 +864,9 @@ void vk_image_layout(vk_image *img, VkImageLayout layout) {
   VkPipelineStageFlags ss, ds;
   layout_masks(img->layout, 1, &ss, &b.srcAccessMask);
   layout_masks(layout, 0, &ds, &b.dstAccessMask);
+  // a swapchain image just acquired: after the submit's wait for it (vk_submit_wait's stages)
+  if (img->swapchain && img->layout == VK_IMAGE_LAYOUT_UNDEFINED)
+    ss = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
   b.oldLayout = img->layout;
   b.newLayout = layout;
   b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -787,12 +874,13 @@ void vk_image_layout(vk_image *img, VkImageLayout layout) {
   b.subresourceRange = (VkImageSubresourceRange){img->aspect, 0, img->levels, 0, img->layers};
   vkCmdPipelineBarrier(vk_cmd(), ss, ds, 0, 0, NULL, 0, NULL, 1, &b);
   img->layout = layout;
+  img->up_level = -1;
 }
 
 void vk_materialize(vk_image *img) {
   if (!img || !img->pending) return;
   if (vk_end_pass_hook) vk_end_pass_hook();
-  if (img->layout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) vk_image_layout(img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+  vk_image_layout(img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
   VkImageSubresourceRange r = {img->pending, 0, img->levels, 0, img->layers};
   if (img->pending & VK_IMAGE_ASPECT_COLOR_BIT)
     vkCmdClearColorImage(vk_cmd(), img->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &img->clear.color, 1, &r);
@@ -827,6 +915,22 @@ void vk_flush_dirty(vk_image *except[], int n) {
 }
 
 // ---------------------------------------------------------------- transfers
+static void upload_barrier(vk_image *img, int level, const int32_t a[3], const int32_t b[3]) {
+  int over = 1;
+  for (int i = 0; i < 3; i++) over &= a[i] < img->up1[i] && img->up0[i] < b[i];
+  if (img->layout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL || img->up_level != level || over) {
+    vk_image_layout(img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    img->up_level = level;
+    memcpy(img->up0, a, sizeof img->up0);
+    memcpy(img->up1, b, sizeof img->up1);
+    return;
+  }
+  for (int i = 0; i < 3; i++) {
+    if (a[i] < img->up0[i]) img->up0[i] = a[i];
+    if (b[i] > img->up1[i]) img->up1[i] = b[i];
+  }
+}
+
 void vk_upload(vk_image *img, uint32_t level, int32_t x, int32_t y, int32_t z, uint32_t w, uint32_t h, uint32_t d,
                const void *data, size_t size, uint32_t row_len, uint32_t image_height) {
   if (vk_end_pass_hook) vk_end_pass_hook();
@@ -838,7 +942,7 @@ void vk_upload(vk_image *img, uint32_t level, int32_t x, int32_t y, int32_t z, u
   frames[cur].staged += size;
   vks.uploads++;
   vks.upload_bytes += size;
-  if (img->layout != VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL) vk_image_layout(img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+  upload_barrier(img, (int)level, (int32_t[3]){x, y, z}, (int32_t[3]){x + (int32_t)w, y + (int32_t)h, z + (int32_t)d});
   VkBufferImageCopy r = {0};
   r.bufferOffset = s.off;
   r.bufferRowLength = row_len;

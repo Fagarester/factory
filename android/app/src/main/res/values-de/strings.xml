@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative startet das Spiel aus seinem Ordner im Telefonspeicher und speichert dort Spielstände und Mods. Tippe auf „Erlauben“ und schalte „Zugriff auf alle Dateien“ ein — weitere Berechtigungen sind nicht nötig.</string>
     <string name="storage_permission_allow">Erlauben</string>
     <string name="cancel">Abbrechen</string>
+    <string name="game_source_steam">Mit Steam anmelden</string>
 </resources>

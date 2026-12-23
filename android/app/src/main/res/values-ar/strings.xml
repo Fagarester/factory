@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">يشغّل FNative اللعبة من مجلدها في ذاكرة الهاتف ويكتب فيه ملفات الحفظ والتعديلات. انقر «سماح» وفعّل «الوصول إلى كل الملفات» — لا حاجة إلى أذونات أخرى.</string>
     <string name="storage_permission_allow">سماح</string>
     <string name="cancel">إلغاء</string>
+    <string name="game_source_steam">تسجيل الدخول عبر Steam</string>
 </resources>

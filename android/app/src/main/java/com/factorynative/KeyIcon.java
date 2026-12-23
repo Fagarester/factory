@@ -1,18 +1,5 @@
 package com.factorynative;
 
-import android.graphics.Color;
-import java.io.File;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
-import android.view.View;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.RelativeLayout;
-import android.widget.TextView;
-import org.libsdl.app.SDLActivity;
-
 /**
  * Line icons in the game's manner. Drawn in a 24 x 24 box: stroked lines
  * plus optional filled parts. Sets: 0 one tone with a dark rim, 1 thick

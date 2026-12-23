@@ -115,19 +115,6 @@ final class FactorioPad {
         }
     }
 
-    /** Every button-like look of the element (an own menu's buttons, the radial ring too) with slots of its form. */
-    static void followForms(PadProfile.Element e) {
-        if (e.type.equals("STICK") || e.type.equals("SIDE_DRAWER") || e.type.equals("VEHICLE")) return;  // ring, panel
-        followForm(e.look);
-        if (e.sectorLook != null) followForm(e.sectorLook);
-        java.util.ArrayDeque<PadProfile.Node> todo = new java.util.ArrayDeque<>(e.nodes);
-        while (!todo.isEmpty()) {
-            PadProfile.Node n = todo.poll();
-            followForm(n.face.look);
-            todo.addAll(n.children);
-        }
-    }
-
     static int label(String look) {
         switch (look) {
             case "ORANGE": return AMBER_LABEL;

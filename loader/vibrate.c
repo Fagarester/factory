@@ -11,9 +11,9 @@ typedef struct { uint32_t mask, value; } insn;
 
 #define NOP 0xd503201fu
 
-// ldr xA, [xB, #496]; ldrb wC, [xD, #344]; cmp wC, #1; b.ne — "the input method is the gamepad", else skip
+// ldr xA, [xB, #496] (#488 in the game from Steam); ldrb wC, [xD, #344]; cmp wC, #1; b.ne — "the input method is the gamepad", else skip
 static const insn gate_input_method[] = {
-    {0xfffffc00u, 0xf940f800u}, {0xfffffc00u, 0x39456000u}, {0xfffffc1fu, 0x7100041fu}, {0xff00001fu, 0x54000001u}};
+    {0xffc00000u, 0xf9400000u}, {0xfffffc00u, 0x39456000u}, {0xfffffc1fu, 0x7100041fu}, {0xff00001fu, 0x54000001u}};
 // ldr x8, [x8, #304]; blr x8; cbz x0 — "no active gamepad", else skip
 static const insn gate_no_gamepad[] = {{0xfffffc00u, 0xf9409800u}, {0xfffffc1fu, 0xd63f0000u}, {0xff00001fu, 0xb4000000u}};
 

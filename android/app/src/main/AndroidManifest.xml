@@ -42,6 +42,15 @@
             </intent-filter>
         </activity>
 
+        <!-- the saves' sync with Steam Cloud: the launcher's process, alive only while saves move -->
+        <service
+            android:name=".SteamService"
+            android:exported="false" />
+        <service
+            android:name=".SteamService$Retry"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".KeepRunningService"
             android:exported="false"

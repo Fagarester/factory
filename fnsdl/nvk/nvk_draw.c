@@ -18,6 +18,10 @@
 #define MAXB 32  // bindings of one pipeline (game slots and descriptor bindings)
 
 static int integer_format(VkFormat f);
+typedef struct nvk_pso nvk_pso;
+static int pso_samples(nvk_pso *p, const nvk_targets *t);
+static int dlast_valid;  // Dlast is what the command buffer has bound
+static void dlast_forget(void) { dlast_valid = 0; }
 
 // ---------------------------------------------------------------- render passes and framebuffers
 typedef struct {
@@ -194,7 +198,27 @@ static struct {
   VkPipeline pipe;
   VkPipelineLayout layout;
   int dyn_dirty;         // viewport/scissor/stencil reference to set again
+  uint64_t pass;         // number of the open pass
+  int splittable;        // it is in a command buffer of its own with an early one before it (vk_cmd_split)
 } S = {.mask = {1, 1}};
+
+// The game draws its scene in one big pass (two full-size colours) and leaves it four times a frame for small pictures
+// of their own (shadows, water, clouds, smoke), then comes back: each return loads both colours again, on a tiled GPU
+// a trip of the whole picture to memory and back. A small pass that reads nothing the open big one writes, and
+// writes nothing it has read, may as well run before it: it is recorded into the early command buffer while the big
+// one stays open ("held"). Checked draw by draw (route); a draw that does not qualify ends the big pass as before.
+// NVK_HOIST=0: off.
+static struct {
+  int on;
+  uint32_t fbo;
+  nvk_targets t;
+  VkRenderPass compat;
+  uint64_t pass, epoch;
+  VkPipeline pipe;
+  uint64_t draws;
+} H;
+static uint64_t pass_no, st_hoisted;
+static int hoist = -1;
 
 static int depth_dontcare = -1;
 
@@ -228,8 +252,20 @@ static void begin_pass(void) {
   nvk_targets t;
   nvk_targets_of(S.fbo, &t);
   if (!t.ncolor && !t.depth) return;
-  vk_image *except[3] = {t.color[0], t.color[1], t.depth};
-  vk_flush_dirty(except, 3);
+  vk_image *except[6] = {t.color[0], t.color[1], t.depth, H.on ? H.t.color[0] : NULL, H.on ? H.t.color[1] : NULL,
+                         H.on ? H.t.depth : NULL};
+  vk_flush_dirty(except, 6);
+  // a pass big enough to be worth keeping open gets a command buffer of its own, with an early one before it
+  if (hoist < 0) {
+    const char *e = getenv("NVK_HOIST");
+    hoist = !e || atoi(e);
+  }
+  S.splittable = 0;
+  if (hoist && !H.on && S.fbo && t.ncolor && !t.color[0]->swapchain) {
+    uint32_t ww, wh;
+    fnvk_window_size(&ww, &wh);
+    if ((uint64_t)t.w * t.h * 2 >= (uint64_t)ww * wh) S.splittable = vk_cmd_split();
+  }
   rp_key k;
   memset(&k, 0, sizeof k);
   VkClearValue cv[3];
@@ -287,13 +323,17 @@ static void begin_pass(void) {
             k.store_depth);
   }
   S.open = 1;
+  S.pass = ++pass_no;
+  S.epoch = vk_cmd_epoch;
+  dlast_forget();
+  if (H.on) st_hoisted++;
   S.pass_fbo = S.fbo;
   S.t = t;
   S.pipe = VK_NULL_HANDLE;
   S.dyn_dirty = 1;
 }
 
-void nvk_end_pass(void) {
+static void end_pass(void) {
   int why = end_reason;
   end_reason = END_OTHER;
   if (!S.open) return;
@@ -304,10 +344,87 @@ void nvk_end_pass(void) {
   S.pipe = VK_NULL_HANDLE;
 }
 
+// Back to the held pass, still open in the later command buffer.
+static void hoist_leave(void) {
+  end_reason = END_TARGET;
+  end_pass();
+  vk_image *held[3] = {H.t.color[0], H.t.color[1], H.t.depth};
+  vk_flush_dirty(held, 3);  // the held pass may sample what was drawn: ready for it here
+  vk_cmd_early(0);
+  H.on = 0;
+  S.open = 1;
+  S.pass_fbo = H.fbo;
+  S.t = H.t;
+  S.compat = H.compat;
+  S.pass = H.pass;
+  S.epoch = vk_cmd_epoch;
+  S.pipe = H.pipe;
+  S.splittable = 1;
+  S.dyn_dirty = 1;
+  pass_draws = H.draws;
+  dlast_forget();
+  if (tracing) nvk_trace("back in the held pass fbo %u", H.fbo);
+}
+
+// Outside any pass: the held one is ended too, what follows is recorded after it.
+void nvk_end_pass(void) {
+  int why = end_reason;
+  if (H.on) hoist_leave();
+  end_reason = why;
+  end_pass();
+}
+
+static int is_target(const nvk_targets *t, const vk_image *img) {
+  return img && (img == t->color[0] || img == t->color[1] || img == t->depth);
+}
+
+// Whether a draw of p into the bound target may run before the pass `held` (number `pass`) that is open.
+static int may_hoist(const nvk_targets *held, uint64_t pass, nvk_pso *p) {
+  if (!S.fbo) return 0;  // the window
+  nvk_targets t;
+  nvk_targets_of(S.fbo, &t);
+  if (!t.ncolor) return 0;
+  vk_image *own[3] = {t.color[0], t.color[1], t.depth};
+  const char *why = pso_samples(p, held) ? "it samples a picture of the open pass" : NULL;
+  for (int i = 0; i < 3 && !why; i++)
+    if (own[i] && (own[i]->swapchain || is_target(held, own[i]))) why = "a shared target";
+    else if (own[i] && own[i]->sampled == pass) why = "the open pass has sampled its target";
+  if (why && tracing) nvk_trace("fbo %u not put before: %s", S.fbo, why);
+  return !why;
+}
+
+// Before a draw of p: into the early command buffer, back to the held pass, or neither (the usual way).
+static void route(nvk_pso *p) {
+  if (H.on) {
+    if (S.fbo == H.fbo) hoist_leave();
+    else if (S.open && S.pass_fbo == S.fbo ? pso_samples(p, &H.t) : !may_hoist(&H.t, H.pass, p)) {
+      end_reason = END_TARGET;
+      nvk_end_pass();
+    }
+    return;
+  }
+  if (!S.open || !S.splittable || S.pass_fbo == S.fbo || !may_hoist(&S.t, S.pass, p)) return;
+  if (S.epoch != vk_cmd_epoch) return;
+  H.on = 1;
+  H.fbo = S.pass_fbo;
+  H.t = S.t;
+  H.compat = S.compat;
+  H.pass = S.pass;
+  H.pipe = S.pipe;
+  H.draws = pass_draws;
+  S.open = 0;
+  memset(&S.t, 0, sizeof S.t);
+  S.pipe = VK_NULL_HANDLE;
+  vk_cmd_early(1);
+  S.epoch = vk_cmd_epoch;
+  dlast_forget();
+  if (tracing) nvk_trace("pass fbo %u held after %llu draws; the next ones run before it", H.fbo, (unsigned long long)H.draws);
+}
+
 static void ensure_pass(void) {
   if (S.open && S.pass_fbo == S.fbo) return;
   end_reason = END_TARGET;
-  nvk_end_pass();
+  end_pass();  // in the early command buffer the held pass stays open
   begin_pass();
 }
 
@@ -341,6 +458,7 @@ void nvk_clear_color(float r, float g, float b, float a) {
 // keep the clear and the next pass loads it as CLEAR (no extra pass for clear-then-draw).
 static void clear_target(uint32_t fbo, const float rgba[4], int color0, int color1, int depth, int stencil, float dv,
                          uint32_t sv) {
+  if (H.on && fbo == H.fbo) hoist_leave();
   nvk_targets t;
   nvk_targets_of(fbo, &t);
   VkClearValue c;
@@ -395,6 +513,7 @@ typedef struct {
   VkShaderModule mod[2];
   VkDescriptorSetLayout dsl;
   VkPipelineLayout layout;
+  uint8_t unread[FNVK_MAX_RES];  // declared, not used by the code
   int ok;
 } program;
 static program **progs;
@@ -522,6 +641,23 @@ static void spv_store(uint64_t key, const fnvk_spirv *sp) {
   fclose(f);
 }
 
+// Whether any instruction of the module works on the resource with this binding: the game's shaders declare textures
+// their code never reads (sprites: tex2), and what is bound there must not count as sampled.
+static int spv_reads(const uint32_t *w, size_t n, uint32_t binding) {
+  enum { OpName = 5, OpEntryPoint = 15, OpVariable = 59, OpDecorate = 71, DecorationBinding = 33 };
+  uint32_t id = 0;
+  for (size_t i = 5; i < n && w[i] >> 16; i += w[i] >> 16)
+    if ((w[i] & 0xffff) == OpDecorate && w[i] >> 16 == 4 && w[i + 2] == DecorationBinding && w[i + 3] == binding) id = w[i + 1];
+  if (!id) return 0;
+  for (size_t i = 5; i < n && w[i] >> 16; i += w[i] >> 16) {
+    uint32_t op = w[i] & 0xffff;
+    if (op == OpName || op == OpEntryPoint || op == OpVariable || op == OpDecorate) continue;
+    for (uint32_t k = 1; k < w[i] >> 16 && i + k < n; k++)
+      if (w[i + k] == id) return 1;  // a literal of the same value counts too: only ever "read" too often
+  }
+  return 0;
+}
+
 static program *program_get(uint32_t vs, uint32_t fs) {
   for (size_t i = 0; i < nprogs; i++)
     if (progs[i]->vs == vs && progs[i]->fs == fs) return progs[i];
@@ -580,6 +716,7 @@ static program *program_get(uint32_t vs, uint32_t fs) {
   p->mod[1] = shader_module(p->sp.code[1], p->sp.words[1]);
   VkDescriptorSetLayoutBinding b[FNVK_MAX_RES];
   for (int i = 0; i < p->sp.nres; i++) {
+    p->unread[i] = !spv_reads(p->sp.code[0], p->sp.words[0], (uint32_t)i) && !spv_reads(p->sp.code[1], p->sp.words[1], (uint32_t)i);
     b[i] = (VkDescriptorSetLayoutBinding){(uint32_t)i, res_type(p->sp.res[i].kind), 1, 0, NULL};
     b[i].stageFlags = (p->sp.res[i].stages & 1 ? VK_SHADER_STAGE_VERTEX_BIT : 0) |
                       (p->sp.res[i].stages & 2 ? VK_SHADER_STAGE_FRAGMENT_BIT : 0);
@@ -659,7 +796,7 @@ void nvk_t_createPipelineStateObject_c(void *gi, const uint8_t *spec, void **ret
     p->slot[i] = -1;
     if (p->prog->ok && name)
       for (int r = 0; r < p->prog->sp.nres; r++)
-        if (!strcmp(p->prog->sp.res[r].name, name)) p->slot[i] = r;
+        if (!strcmp(p->prog->sp.res[r].name, name) && !p->prog->unread[r]) p->slot[i] = r;
   }
   if (FNLOG_ON(FNLOG_VKPIPE)) {
     char line[1024];
@@ -962,12 +1099,19 @@ static int prepare_images(nvk_pso *p) {
     nvk_tex *t = nvk_tex_get(B.tex[i]);
     vk_image *img = t ? t->img : NULL;
     if (!img) continue;
-    if (img == S.t.color[0] || img == S.t.color[1] || img == S.t.depth) continue;  // feedback: as GL, undefined
+    if (is_target(&S.t, img)) continue;  // feedback: as GL, undefined
     if (img->layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL && !img->pending && !img->dirty) continue;
     if (S.open) {
       end_reason = END_IMAGES;
-      nvk_end_pass();
+      end_pass();
       moved = 1;
+    }
+    if (H.on && img->pending) {  // a clear nothing drew over: before the held pass too, unless that has sampled it
+      if (img->sampled == H.pass) nvk_end_pass();
+      void (*hook)(void) = vk_end_pass_hook;
+      vk_end_pass_hook = NULL;
+      vk_materialize(img);
+      vk_end_pass_hook = hook;
     }
     vk_materialize(img);
     if (img->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
@@ -977,12 +1121,31 @@ static int prepare_images(nvk_pso *p) {
   return moved;
 }
 
+// Whether p, with what is bound now, samples one of t's images.
+static int pso_samples(nvk_pso *p, const nvk_targets *t) {
+  for (int i = 0; i < p->nbind; i++) {
+    int r = p->slot[i];
+    if (r < 0 || p->prog->sp.res[r].kind != FNVK_RES_SAMPLER) continue;
+    nvk_tex *x = nvk_tex_get(B.tex[i]);
+    if (x && is_target(t, x->img)) return 1;
+  }
+  return 0;
+}
+
+static void mark_sampled(nvk_pso *p) {
+  for (int i = 0; i < p->nbind; i++) {
+    int r = p->slot[i];
+    if (r < 0 || p->prog->sp.res[r].kind != FNVK_RES_SAMPLER) continue;
+    nvk_tex *x = nvk_tex_get(B.tex[i]);
+    if (x && x->img) x->img->sampled = S.pass;
+  }
+}
+
 static struct {
   VkDescriptorBufferInfo buf[MAXB];
   VkDescriptorImageInfo img[MAXB];
   VkBufferView view[MAXB];
 } D, Dlast;
-static int dlast_valid;
 static VkPipelineLayout dlast_layout;
 
 static void write_descriptors(nvk_pso *p) {
@@ -1148,9 +1311,11 @@ static int draw_setup(void) {
     dlast_valid = 0;
     S.dyn_dirty = 1;
   }
+  route(p);
   prepare_images(p);
   ensure_pass();
   if (!S.open) return skipped[2]++, 0;
+  mark_sampled(p);
   if (S.epoch != vk_cmd_epoch) {  // ending/starting passes can start a new command buffer
     S.epoch = vk_cmd_epoch;
     dlast_valid = 0;
@@ -1511,7 +1676,7 @@ int nvk_draw_init(void) {
 // pipelines; the pipeline cache is saved then too, at most once every 10 s)
 static void report(double dt) {
   static vk_stats l;
-  static uint64_t l_draws, l_passes, l_load, l_clear, l_end[END_N], l_skipped[6];
+  static uint64_t l_draws, l_passes, l_load, l_clear, l_end[END_N], l_skipped[6], l_hoisted;
   static unsigned n;
   double frames = (double)(vks.frames - l.frames);
   double pf = frames > 0 ? frames : 1;
@@ -1523,11 +1688,11 @@ static void report(double dt) {
       if (skipped[i] != l_skipped[i])
         ks = fn_catf(sk, sizeof sk, ks, " %s %llu", skip_names[i], (unsigned long long)(skipped[i] - l_skipped[i]));
     fnlog_write(FNLOG_VKFRAME,
-                "%.1f FPS | per frame: %.0f draws, %.1f passes (colour %.1f loaded, %.1f cleared; ends:%s), %.0f "
+                "%.1f FPS | per frame: %.0f draws, %.1f passes (colour %.1f loaded, %.1f cleared, %.1f put before; ends:%s), %.0f "
                 "pipeline binds, %.0f descriptor writes, %.1f sets, %.2f submits, %.0f KB uploaded | per second: %.0f "
                 "GPU waits (%.1f ms), %.1f ms fence waits, %.0f readbacks; acquire %.2f ms, present %.2f ms per frame%s%s",
                 frames / dt, (draws - l_draws) / pf, (st_passes - l_passes) / pf, (st_color_load - l_load) / pf,
-                (st_color_clear - l_clear) / pf, ends, (vks.pipeline_binds - l.pipeline_binds) / pf,
+                (st_color_clear - l_clear) / pf, (st_hoisted - l_hoisted) / pf, ends, (vks.pipeline_binds - l.pipeline_binds) / pf,
                 (vks.descriptor_writes - l.descriptor_writes) / pf, (vks.descriptor_sets - l.descriptor_sets) / pf,
                 (vks.submits - l.submits) / pf, (vks.upload_bytes - l.upload_bytes) / 1024.0 / pf,
                 (vks.finishes - l.finishes) / dt, (vks.finish_ns - l.finish_ns) / 1e6 / dt,
@@ -1570,23 +1735,24 @@ static void report(double dt) {
     since_save = 0;
   }
   l = vks;
-  l_draws = draws, l_passes = st_passes, l_load = st_color_load, l_clear = st_color_clear;
+  l_draws = draws, l_passes = st_passes, l_load = st_color_load, l_clear = st_color_clear, l_hoisted = st_hoisted;
   memcpy(l_end, st_end, sizeof l_end);
   memcpy(l_skipped, skipped, sizeof l_skipped);
 }
 
 void nvk_draw_frame_end(void) {
-  static double start, last, trace_at = -1;
+  static double start, last, traced, trace_at = -1;
   double now = ms_now() / 1e3;
   if (trace_at < 0) {
-    start = last = now;
+    start = last = traced = now;
     const char *e = getenv("NVK_TRACE_AT");  // one frame at that second only (instead of one every 10 s)
     trace_at = e ? atof(e) : 0;
   }
   if (tracing) {
     tracing = 0;
     nvk_trace("trace: frame end");
-  } else if (nvk_trace_on() && (trace_at > 0 ? now - start >= trace_at : now - last >= 10)) {
+  } else if (nvk_trace_on() && (trace_at > 0 ? now - start >= trace_at : now - traced >= 10)) {
+    traced = now;
     if (trace_at > 0) trace_at = 1e30;
     tracing = 1;
     nvk_trace("trace: frame %llu", (unsigned long long)vks.frames);

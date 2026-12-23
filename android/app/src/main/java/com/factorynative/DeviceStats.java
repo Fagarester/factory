@@ -136,11 +136,6 @@ final class DeviceStats {
         "/sys/class/misc/mali0/device/devfreq/cur_freq",
         "/sys/kernel/gpu/gpu_clock",
     };
-    static final String[] GPU_MAX = {
-        "/sys/class/kgsl/kgsl-3d0/max_gpuclk",
-        "/sys/class/misc/mali0/device/devfreq/max_freq",
-        "/sys/kernel/gpu/gpu_max_clock",
-    };
     private static final String[] GPU_NAMES = {"Adreno (kgsl)", "Mali (MediaTek GED)", "Mali", "GPU"};
     private static final Pattern NUMBER = Pattern.compile("\\d+");
 

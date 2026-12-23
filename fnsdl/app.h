@@ -10,6 +10,10 @@ typedef struct {
   int (*app_background)(void);
   int (*background_run)(void);
   float (*game_volume)(void);
+  int (*sound_bits)(void);  // loader/sound.c
+  int (*sound_samples)(void ***list);
+  void (*sound_samples_done)(void);
+  int (*sound_file)(const char *name, char *out, size_t n);
   int (*graphics_seq)(void);
   float (*graphics_scale)(void);
   int (*graphics_gsr)(void);

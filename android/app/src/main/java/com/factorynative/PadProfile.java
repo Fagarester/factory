@@ -3,9 +3,7 @@ package com.factorynative;
 import android.content.Context;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -24,9 +22,7 @@ final class PadProfile {
     /** The kinds with a look set as a button's ("Слои"). */
     static final java.util.Set<String> LOOKS = new java.util.HashSet<>(java.util.Arrays.asList("BUTTON", "CUSTOM_MENU", "STICK",
         "SCROLL_WHEEL", "SIDE_DRAWER", "RADIAL_MENU"));
-    static final String[] SHAPES = {"CIRCLE", "RECT", "ROUND_RECT", "SQUARE"};
     static final String[] RANGES = {"FROM_A_TO_Z", "FROM_0_TO_9", "FROM_F1_TO_F12", "FROM_NP0_TO_NP9"};
-    static final String[] SCROLL_STYLES = {"STRIP", "DIAL", "BUTTONS"};
     static final String[] RADIAL_STYLES = {"PIE", "BUBBLES"};
     static final String[] TRIGGERS = {"TAP", "HOLD", "HYBRID"};
     static final String[] DRAWER_LAYOUTS = {"VERTICAL", "HORIZONTAL", "GRID"};
@@ -140,7 +136,6 @@ final class PadProfile {
     // BEVEL / INSET: the game's button edge (gui-new.png): raised — light along the top, darker sides, a dark bottom;
     // pressed in — dark along the top and the sides (drawn over the fill, along the form)
     static final String[] FX = {"NONE", "BLOOM", "GRADIENT_L", "GRADIENT_R", "BEVEL", "INSET"};
-
 
     /**
      * A layer of a button's look. Layer 0 is the button itself; layers 1, 2 … are copies under it (1 nearest). Each has

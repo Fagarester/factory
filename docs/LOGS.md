@@ -64,3 +64,10 @@ start from the cache): its own spool in `astc-spool2.bin`, and the GPU levels co
 ## proot
 
 `FN_LOG=... tools/proot-run.sh <seconds> [game args]` writes the same lines to stderr.
+`VKVAL=1 FN_LOG=vkval` adds the Khronos validation layer there, synchronization too (tools/vkval-shim.c).
+
+Test switches of the Vulkan renderer: `NVK_HOIST=0` (no pass put before the scene's), `NVK_TEST_LOST=<s>` (the GPU as if
+lost at that second), `NVK_TRACE_AT=<s>` (one frame's passes, with the reason a pass was not put before). A lost GPU
+leaves `<FN_PROF_DIR>/vk-lost.txt`. `FN_ASTC_MIPS=0`: no mipmap cache (atlas-mips.dat).
+OpenGL ES: `FN_GL_FAST=0` (nothing left out, depth attached; a mask of parts, fngl_fast.c), `FN_GL_AB=<mask>` (these parts on
+and off in turn; category "frame" gets the cost of both).

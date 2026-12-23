@@ -60,6 +60,10 @@ final class FirstRun {
             showSource();
             return;
         }
+        if (a.hasAccess() && SteamSetup.unfinished(a)) {  // a download from Steam cut short: on with it
+            steam();
+            return;
+        }
         Progress p = new Progress(R.string.game_source_searching, null);
         p.indeterminate();
         new Thread(() -> {
@@ -93,6 +97,7 @@ final class FirstRun {
             startPicker(intent, PICK_ARCHIVE);
         }));
         a.findViewById(R.id.BTDownloadDemo).setOnClickListener(v -> withAccess(this::downloadDemo));
+        a.findViewById(R.id.BTSteam).setOnClickListener(v -> withAccess(this::steam));
 
         TextView link = a.findViewById(R.id.TVDownloadLink);
         link.setText(Html.fromHtml("<u>" + TextUtils.htmlEncode(a.getString(R.string.game_source_buy)) + "</u>", Html.FROM_HTML_MODE_LEGACY));
@@ -154,6 +159,16 @@ final class FirstRun {
             View parent = (View) content.getParent();
             int w = parent.getWidth(), h = parent.getHeight();
             if (w <= 0 || h <= 0) return;
+            // the choices side by side: narrower when the screen is
+            android.view.ViewGroup cards = content.findViewById(R.id.LLSourceCards);
+            float d = content.getResources().getDisplayMetrics().density;
+            int count = cards.getChildCount(), gap = Math.round(12 * d);
+            int each = Math.min(Math.round(210 * d), (w - content.getPaddingLeft() - content.getPaddingRight() - gap * (count - 1)) / count);
+            for (int i = 0; i < count; i++) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) cards.getChildAt(i).getLayoutParams();
+                lp.width = each;
+                lp.leftMargin = i == 0 ? 0 : gap;
+            }
             content.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
             int need = content.getMeasuredHeight();
@@ -650,6 +665,12 @@ final class FirstRun {
         File[] children = f.isDirectory() && !java.nio.file.Files.isSymbolicLink(f.toPath()) ? f.listFiles() : null;
         if (children != null) for (File c : children) deleteTree(c);
         f.delete();
+    }
+
+    /** Steam (SteamSetup): signed in, the game downloaded, its saves from the cloud. */
+    private void steam() {
+        busy = true;
+        new SteamSetup(a, a::useGame, this::showSource).start();
     }
 
     // ---- the free demo: downloaded into Download (a cut download goes on from file.part), then unpacked

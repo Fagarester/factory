@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 static uintptr_t global_var;  // &global (GlobalContext*)
+static uintptr_t settings_at;  // the settings in it: 496, 488 in the game from Steam (no updater there)
 static void (*signal_fire)(void *);
 static volatile int wanted = -1;  // 0 keyboard and mouse, 1 game controller
 
@@ -17,12 +18,13 @@ void fn_inputmethod_init(fn_image *img) {
   uintptr_t g = fn_find_symbol(img, "global");
   uintptr_t sig = fn_find_symbol(img, "_ZN6SignalIJEEclEv");
   const uint32_t *f = (const uint32_t *)fn_find_symbol(img, "_ZN33InInputMethodNotFoundNotification7processEP10AppManager");
-  // ldr x20,[x8,#496]; ldr x9,[x20,#192]!; strb w8,[x20,#152]; ldr x8,[x9,#40]; add x0,x20,#0x48; strb w8,[x20,#136]
-  if (!g || !sig || !f || f[12] != 0xf940f914u || f[17] != 0xf84c0e89u || f[18] != 0x39026288u || f[20] != 0xf9401528u ||
+  // ldr x20,[x8,#496 or 488]; ldr x9,[x20,#192]!; strb w8,[x20,#152]; ldr x8,[x9,#40]; add x0,x20,#0x48; strb w8,[x20,#136]
+  if (!g || !sig || !f || (f[12] & 0xffc003ffu) != 0xf9400114u || f[17] != 0xf84c0e89u || f[18] != 0x39026288u || f[20] != 0xf9401528u ||
       f[23] != 0x91012280u || f[24] != 0x39022288u) {
     fn_log("input method: the game's switch not found, the app does not switch it");
     return;
   }
+  settings_at = ((f[12] >> 10) & 0xfff) * 8;
   global_var = g;
   signal_fire = (void (*)(void *))sig;
   fn_log("input method: switching ready");
@@ -31,7 +33,7 @@ void fn_inputmethod_init(fn_image *img) {
 static void apply(int method) {
   uintptr_t ctx = *(volatile uintptr_t *)global_var;
   if (!ctx) return;
-  uint8_t *settings = *(uint8_t **)(ctx + 496);
+  uint8_t *settings = *(uint8_t **)(ctx + settings_at);
   if (!settings) return;
   uint8_t *item = settings + 192;
   if (item[152] == (uint8_t)method) return;

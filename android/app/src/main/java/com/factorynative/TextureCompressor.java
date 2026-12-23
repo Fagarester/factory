@@ -15,7 +15,7 @@ import java.util.function.IntConsumer;
 import java.util.regex.Pattern;
 
 /**
- * "Производительность" → "Сжатие текстур игры" (ported from the Factory app: GameCompression, GameCopier,
+ * "Производительность" → "Сжатие внутренних файлов" → "Сжатие текстур игры" (ported from the Factory app: GameCompression, GameCopier,
  * cpp/texcompress → fntex/, libtexcompress.so). The PNG files of the game's data/ become palette PNGs with fewer
  * colors, in place: light ×2 (≥ 128 colors, dithering) or strong ×5 (≥ 32 colors). Saves disk space only — the game
  * decodes every PNG to full color and compresses it for the GPU itself, so video memory and FPS stay the same.

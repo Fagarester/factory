@@ -252,6 +252,7 @@ static void test_minimize(void) {
 static void game_poll(void) {
   test_minimize();
   game_audio_live();
+  sound_live();
   if (app.game_poll) app.game_poll();
 }
 
@@ -361,6 +362,11 @@ SDL_DECLSPEC Sint32 SDLCALL SDL_DYNAPI_entry(Uint32 apiver, void *table, Uint32 
   OVERRIDE(SDL_RumbleGamepad, fn_RumbleGamepad);
   OVERRIDE(SDL_OpenAudioDevice, fn_OpenAudioDevice);
   OVERRIDE(SDL_OpenAudioDeviceStream, fn_OpenAudioDeviceStream);
+  if (sound_known()) {  // sound.c
+    OVERRIDE(SDL_CreateAudioStream, fn_CreateAudioStream);
+    OVERRIDE(SDL_GetAudioStreamAvailable, fn_GetAudioStreamAvailable);
+    OVERRIDE(SDL_GetAudioStreamData, fn_GetAudioStreamData);
+  }
   // the event functions: scaling, the trace, and libfnative's main-thread work (game_poll)
   OVERRIDE(SDL_PollEvent, fn_PollEvent);
   OVERRIDE(SDL_WaitEvent, fn_WaitEvent);

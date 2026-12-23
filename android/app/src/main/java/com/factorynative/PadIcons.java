@@ -14,7 +14,7 @@ import java.util.List;
  *   1000..1025 the user's letters A..Z, 1030.. the key words of them (assets pads/letters, pads/words)
  */
 final class PadIcons {
-    static final int FIRST_GAME = 64, FIRST_LETTER = 1000, FIRST_WORD = 1030;
+    static final int FIRST_LETTER = 1000, FIRST_WORD = 1030;
     static final String[] WORDS = {"ALT", "CTRL", "SHIFT", "ENTER", "ESC"};  // never reorder: ids are saved
     /** The drawn signs (PadView.drawSign): ids of Factory's own icons with the same meaning. */
     static final int SIGN_ENTER = 1, SIGN_MOUSE_LEFT = 12, SIGN_MOUSE_RIGHT = 13, SIGN_MOUSE_MIDDLE = 14, SIGN_MENU = 15;

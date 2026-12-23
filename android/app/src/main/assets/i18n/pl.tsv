@@ -75,7 +75,6 @@ Ctrl вниз — Ctrl + ПКМ	Ctrl w dół — Ctrl + PPM
 Ctrl → панель предметов	Ctrl → pasek przedmiotów
 Свайп вправо — снизу по центру поднимается панель быстрого доступа с иконками (поверх панели игры). Касание слота — взять предмет, касание мимо — закрыть.	Przesuń w prawo — na dole pośrodku wysuwa się szybki pasek z ikonami (nad paskiem gry). Dotknięcie pola bierze przedmiot, dotknięcie obok zamyka.
 Шестерёнка	Zębatka
-Меню: «Управление» (Тач / Курсор, размер курсора, это обучение), «Темы» кнопок, «Производительность» (HUD).	Menu: „Sterowanie” (Dotyk / Kursor, rozmiar kursora, ten samouczek), „Motywy” klawiszy, „Wydajność” (HUD).
 Кнопка «Назад» Android	Przycisk Androida „Wstecz”
 Жест или кнопка «Назад» — это Esc: меню игры, закрыть окно. Обучение пройдено!	Gest lub przycisk „Wstecz” to Esc: menu gry, zamykanie okien. Samouczek ukończony!
 Выйти	Wyjdź
@@ -84,12 +83,10 @@ Ctrl → панель предметов	Ctrl → pasek przedmiotów
 Далее	Dalej
 Готово	Gotowe
 Разрешить доступ к файлам	Zezwól na dostęp do plików
-Запустить	Uruchom
 Разрешение экрана: 	Rozdzielczość ekranu: 
  (родное)	 (natywna)
 Масштаб рендера: 	Skala renderowania: 
  → дисплей до 	 → ekran do 
-ANGLE (системный, OpenGL ES через Vulkan) — если на телефоне его нет, будет обычный драйвер	ANGLE (systemowy, OpenGL ES przez Vulkan) — gdy go brak w telefonie, używany jest zwykły sterownik
 Апскейл включён	Skalowanie włączone
 Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — ostrzej (≈0,3 ms na klatkę)
 Билинейный — мягче, дешевле (≈0,15 мс)	Dwuliniowe — łagodniej, taniej (≈0,15 ms)
@@ -155,7 +152,6 @@ factorio.com не сообщил размер	factorio.com nie podał rozmiaru
 Сообщение	Wiadomość
 Отправить	Wyślij
 Чат работает, когда в сети есть другой игрок (вкладка «Сеть»).	Czat działa, gdy w sieci jest inny gracz (karta „Sieć”).
-Сообщения видят все игроки сети. Рация: держи микрофон над шестерёнкой и говори.	Wszyscy gracze sieci widzą wiadomości. Krótkofalówka: przytrzymaj mikrofon nad zębatką i mów.
 Чат и рация работают, когда в сети есть другой игрок (вкладка «Сеть»).	Czat i krótkofalówka działają, gdy w sieci jest inny gracz (karta „Sieć”).
 Рация работает, когда в сети есть другой игрок.	Krótkofalówka działa, gdy w sieci jest inny gracz.
 Микрофон не открылся	Nie udało się otworzyć mikrofonu
@@ -203,7 +199,7 @@ FNative: приглашение в сеть	FNative: zaproszenie do sieci
 HUD сверху	HUD na górze
 ID: латиница, цифры и _, не с цифры	ID: litery łacińskie, cyfry i _, nie zaczyna się od cyfry
 IPv6 напрямую	IPv6 bezpośrednio
-OpenGL ES — нативный на 97 %	OpenGL ES — natywny w 97 %
+OpenGL ES — нативный на 100 %	OpenGL ES — natywny w 100 %
 PIN из 6 цифр (не в QR, сообщи его отдельно)	6-cyfrowy PIN (nie w QR, przekaż go osobno)
 PIN хоста	PIN hosta
 STUN-серверы (через пробел):	Serwery STUN (oddzielone spacją):
@@ -266,7 +262,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Градиент	Gradient
 График времени кадра — под полосой, по центру, её ширины	Wykres czasu klatki — pod paskiem, na środku, jego szerokości
 Графика	Grafika
-Две кнопки	Dwa przyciski
 Движение мыши	Ruch myszy
 Действует до 	Ważne do 
 Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Działa po ponownym uruchomieniu gry („Grafika” → „Uruchom grę ponownie”). Wyłącz, jeśli gra się wysypuje albo brakuje jej pamięci.
@@ -288,7 +283,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Закрыть камеру	Zamknij aparat
 Заливка	Wypełnienie
 Залипание (касание — нажать, ещё касание — отпустить)	Zatrzask (dotyk — naciśnij, kolejny dotyk — puść)
-Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Spowalnia samą grę: przy 30 UPS fabryka pracuje o połowę wolniej, za to telefon zużywa mniej energii. Nie włączaj w grze sieciowej: gra zostanie w tyle za serwerem.
 Запустить игру	Uruchom grę
 Защита:	Ochrona:
 Знак 	Znak 
@@ -318,7 +312,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 К родительской кнопке	Do przycisku nadrzędnego
 Камера	Aparat
 Канал к хосту	Łącze z hostem
-Капсула	Kapsułka
 Касание	Dotyk
 Касание в зоне ставит стик под палец, им и управляешь.	Dotyk w strefie stawia drążek pod palcem, nim sterujesz.
 Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	Dotyk w strefie stawia drążek pod palcem, nim sterujesz; krótki dotyk — kliknięcie w tym miejscu.
@@ -351,14 +344,12 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Край экрана	Krawędź ekranu
 Край, % (сплошной от края внутрь)	Krawędź, % (pełny od krawędzi do środka)
 Крестовина	Krzyżak
-Круг	Koło
 Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Koło — ten element: dotknij w nim i ciągnij na zewnątrz — samochód jedzie za palcem, naprzód lub na wstecznym. Rozmiar koła — niżej.
 Круговой	Kołowe
 Кэш атласов игры — быстрая загрузка со второго запуска	Pamięć podręczna atlasów gry — szybkie wczytywanie od drugiego uruchomienia
 Кэш атласов удалён	Pamięć podręczna atlasów usunięta
 Кэша атласов нет.	Brak pamięci podręcznej atlasów.
 Лента	Taśma
-Лента (вести)	Taśma (przesuń)
 Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Taśma: przesuń palcem. Wysoka taśma przewija się w górę i w dół, szeroka w lewo i w prawo (karta «Warstwy»).
 Локальная сеть (одна Wi-Fi)	Sieć lokalna (jedno Wi-Fi)
 Лёгкое ×2\nпочти без потери качества	Lekka ×2\nprawie bez utraty jakości
@@ -408,7 +399,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Pamięć wspólna (Download/factorio):\n+ widoczna w menedżerach plików i z komputera przez USB: mody, zapisy, wymiana gry;\n+ zostaje po odinstalowaniu aplikacji; jeden folder dla FNative i FNative Lab (jeśli zainstalowany);\n− wolniejsza: wczytywanie, zapisy i instalacja aktualizacji idą przez warstwę Androida (FUSE).
 Общий размер, %	Ogólny rozmiar, %
 Обычные сектора (без своего вида кнопок)	Zwykłe sektory (bez własnego wyglądu przycisków)
-Ограничение UPS: 	Limit UPS: 
 Одноразовое приглашение (одно на игрока)	Zaproszenie jednorazowe (jedno na gracza)
 Около 7 секунд на пакет, потом игра перезапустится сама.	Około 7 sekund na pakiet, potem gra sama uruchomi się ponownie.
 Окружность	Pierścień
@@ -497,7 +487,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Профиль геймпада	Profil pada
 Профиль ▾	Profil ▾
 Профиль: 	Profil: 
-Прямоугольник	Prostokąt
 Пузыри	Bąbelki
 Пустить	Wpuść
 Пути подключения:	Drogi połączenia:
@@ -520,7 +509,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Режим следования (центр тянется за пальцем)	Tryb podążania (środek idzie za palcem)
 Рендер	Renderer
 Ручка	Pokrętło
-Ручка (крутить)	Pokrętło (kręć)
 Ручка вдоль края, % (0 — середина)	Uchwyt wzdłuż krawędzi, % (0 — środek)
 Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	Uchwyt przy krawędzi otwiera i zamyka szufladę. Przesuwaj szufladę wzdłuż krawędzi.
 Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	Uchwyt można przesunąć, gdy szuflada wzdłuż krawędzi jest dłuższa niż uchwyt: u góry i u dołu — jako wiersz, z boku — jako kolumna (lub szersza siatka).
@@ -730,9 +718,7 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Без сторонних серверов	Bez cudzych serwerów
 Строгая защита	Ścisła ochrona
 Вручную	Ręcznie
-Все пути: локальная сеть, IPv6, роутер (UPnP), пробивка NAT через STUN. Хост подтверждает новых игроков. Приглашение действует 30 минут.	Wszystkie drogi: sieć lokalna, IPv6, router (UPnP), przebijanie NAT przez STUN. Host zatwierdza nowych graczy. Zaproszenie ważne 30 minut.
 Только локальная сеть: телефоны в одной Wi-Fi. Никаких запросов в интернет. Игроки входят без подтверждения.	Tylko sieć lokalna: telefony w jednym Wi-Fi. Żadnych zapytań do internetu. Gracze wchodzą bez zatwierdzania.
-Для сотовой сети: IPv6 и пробивка NAT, долгая пробивка (5 минут). Чаще всего понадобится ответный QR гостя.	Dla sieci komórkowej: IPv6 i przebijanie NAT, długie przebijanie (5 minut). Najczęściej potrzebny będzie QR odpowiedzi gościa.
 Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Sieć lokalna, IPv6 i router, bez odwołań do cudzych serwerów STUN. Za CGNAT operatora nie połączy się.
 Как «Стандарт», плюс PIN (сообщи его голосом), приглашение на 10 минут и на одного игрока.	Jak «Standard», plus PIN (przekaż głosem), zaproszenie na 10 minut i dla jednego gracza.
 Свои настройки ниже.	Własne ustawienia poniżej.
@@ -1026,3 +1012,134 @@ UPnP: роутер отказал в пробросе. 	UPnP: router odmówił p
 Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Gra uruchamia się całkiem bez dźwięku: dźwięki nie są ładowane do pamięci (na dużej bazie około 0,6 GB i 0,4 W). Działa po ponownym uruchomieniu gry.
 \nЗамер производительности: игра загрузит сохранение и 60 с запишет	\nPomiar wydajności: gra wczyta zapis i przez 60 s zapisze wyniki
 \nЗамер: %d с\n\n	\nPomiar: %d s\n\n
+, апскейл 	, upscaling 
+Без звука	Bez dźwięku
+Завод работает, измеряю…	Fabryka działa, mierzę…
+Изменить можно в «Графика».	Można to zmienić w „Grafika”.
+Мощный видеочип: родное разрешение 	Mocny GPU: rozdzielczość natywna 
+Не удалось измерить: настройки остаются обычными.	Nie udało się zmierzyć: ustawienia pozostają zwykłe.
+Разрешение 	Rozdzielczość 
+Слабое устройство: запускать игру без звука? Так быстрее и меньше памяти (включить снова — «Производительность»).	Słabe urządzenie: uruchamiać grę bez dźwięku? Szybciej i mniej pamięci (włączysz z powrotem w „Wydajność”).
+Со звуком	Z dźwiękiem
+Строим завод…	Budujemy fabrykę…
+Тест производительности	Test wydajności
+Дроны разбирают завод…	Drony rozbierają fabrykę…
+Vulkan: сбой при загрузке	Vulkan: awaria podczas wczytywania
+Прошлый запуск с Vulkan оборвался, пока игра загружалась. Запустить с OpenGL ES? Вернуть Vulkan можно в «Графика».	Ostatnie uruchomienie z Vulkanem przerwała awaria podczas wczytywania gry. Uruchomić z OpenGL ES? Vulkan można przywrócić w „Grafika”.
+Ещё раз Vulkan	Jeszcze raz Vulkan
+Видеочип перестал отвечать	GPU przestało odpowiadać
+Картинка остановилась, но игра ещё работает: можно подождать автосохранения. Продолжить можно только после перезапуска.	Obraz się zatrzymał, ale gra nadal działa: można poczekać na autozapis. Aby grać dalej, trzeba uruchomić ponownie.
+Подождать	Poczekaj
+Перезапустить с OpenGL ES	Uruchom ponownie z OpenGL ES
+Жуки атакуют!	Kąsacze atakują!
+На аккаунте %s не куплена Factorio. Если она куплена на factorio.com, выбери архив с сайта.	Na koncie %s nie ma Factorio. Jeśli kupiono je na factorio.com, wybierz archiwum ze strony.
+(не куплено)	(nie kupiono)
+Factorio нет на этом аккаунте	Brak Factorio na tym koncie
+Steam прислал код на почту 	Steam wysłał kod na adres 
+Steam просит войти снова.	Steam prosi o ponowne logowanie.
+Steam просит подождать: слишком много попыток входа.	Steam prosi o czekanie: zbyt wiele prób logowania.
+Steam: войди снова (шестерёнка → «Steam»)	Steam: zaloguj się ponownie (koło zębate → „Steam”)
+Автосохранения и по мобильной сети (большие)	Autozapisy także przez sieć komórkową (duże)
+Аккаунт: 	Konto: 
+В Steam нет версий для arm64.	Steam nie ma wersji arm64.
+В облаке Steam: 	W chmurze Steam: 
+В этой версии нет сборки arm64.	Ta wersja nie ma wydania arm64.
+Введи код из приложения Steam.	Wpisz kod z aplikacji Steam.
+Версия игры	Wersja gry
+Версия: 	Wersja: 
+Войти	Zaloguj
+Войти в Steam	Zaloguj do Steam
+Вход в Steam	Logowanie do Steam
+Вход по QR-коду	Logowanie kodem QR
+Выйти из Steam	Wyloguj ze Steam
+Выйти из Steam на этом телефоне? Сохранения останутся и здесь, и в облаке.	Wylogować ze Steam na tym telefonie? Zapisy zostaną tutaj i w chmurze.
+Другой аккаунт	Inne konto
+Замещённое сохранение останется копией в папке saves-before-steam.	Zastąpiony zapis zostanie jako kopia w folderze saves-before-steam.
+Из облака	Z chmury
+Какое сохранение оставить?	Który zapis zostawić?
+Код Steam Guard	Kod Steam Guard
+Код не подошёл, попробуй ещё раз.	Kod nie pasuje, spróbuj jeszcze raz.
+МБ	MB
+Можно свернуть приложение: скачивание продолжится. Если прервётся, продолжится с этого места.	Możesz wyjść z aplikacji: pobieranie trwa dalej. Gdy się przerwie, ruszy od tego miejsca.
+На ПК и на телефоне нужна одна версия: старая не откроет сохранение из новой.	PC i telefon potrzebują tej samej wersji: starsza gra nie otworzy zapisu z nowszej.
+На телефоне: 	Na telefonie: 
+Неверный логин или пароль.	Zła nazwa lub hasło.
+Нет связи со Steam	Brak połączenia ze Steam
+Оба	Oba
+Остановить	Zatrzymaj
+Открой приложение Steam и разреши вход для «FNative».	Otwórz aplikację Steam i zezwól na logowanie „FNative”.
+Открой приложение Steam на другом телефоне: Steam Guard → «Сканировать QR-код».	Otwórz aplikację Steam na innym telefonie: Steam Guard → „Skanuj kod QR”.
+Пароль	Hasło
+По QR-коду	Kodem QR
+Повторю, когда будет сеть.	Spróbuję ponownie, gdy będzie sieć.
+Получаю список файлов…	Pobieram listę plików…
+Последняя синхронизация: 	Ostatnia synchronizacja: 
+Проверяю код…	Sprawdzam kod…
+Проверяю, что уже скачано…	Sprawdzam, co już pobrano…
+С телефона	Z telefonu
+Связываюсь со Steam…	Łączę się ze Steam…
+Синхронизации ещё не было.	Jeszcze nie synchronizowano.
+Синхронизация сохранений	Synchronizacja zapisów
+Синхронизировать сейчас	Synchronizuj teraz
+Синхронизировать сохранения	Synchronizuj zapisy
+Скачанное сохранено, «Повторить» продолжит с этого места.	Pobrane pliki zostają, „Powtórz” ruszy od tego miejsca.
+Скачивание прервалось	Pobieranie przerwane
+Скачиваю Factorio из Steam	Pobieram Factorio ze Steam
+Скачиваю…	Pobieram…
+Сохранение «%s» изменилось и на телефоне, и на другом компьютере.	Zapis „%s” zmienił się na telefonie i na innym komputerze.
+Узнаю, какие версии игры есть…	Sprawdzam, jakie są wersje gry…
+Что скачать?	Co pobrać?
+Steam подтвердил покупку: в игре будут работать обновления, моды и игра по сети. Вход подействует после перезапуска игры. Несохранённая игра пропадёт.	Steam potwierdził zakup: w grze zadziałają aktualizacje, mody i gra sieciowa. Logowanie zadziała po ponownym uruchomieniu gry. Niezapisana gra przepadnie.
+В Steam вышла версия %s, установлена %s.	Na Steam wyszła wersja %s, zainstalowana jest %s.
+В Steam нет версии 	Steam nie ma wersji 
+Вход в Factorio готов	Zalogowano do Factorio
+Вход в Factorio не получился: 	Logowanie do Factorio nie powiodło się: 
+Вход в Factorio: есть (обновления, моды, игра по сети).	Logowanie do Factorio: jest (aktualizacje, mody, gra sieciowa).
+Вход в Factorio: ещё не проверен.	Logowanie do Factorio: jeszcze niesprawdzone.
+Вход в Factorio: подействует после перезапуска игры.	Logowanie do Factorio: zadziała po ponownym uruchomieniu gry.
+Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт. На ПК должна быть та же версия.	Gra zamknie się, pobierze zmiany i uruchomi ponownie. Niezapisana gra przepadnie. Na PC musi być ta sama wersja.
+Игра осталась прежней. «Повторить» продолжит с этого места.	Gra pozostała bez zmian. „Powtórz” ruszy od tego miejsca.
+Качаются только изменившиеся файлы. Пока всё не скачано, игра остаётся прежней.	Pobierane są tylko zmienione pliki. Póki nie ma wszystkiego, gra zostaje bez zmian.
+Логин и пароль	Nazwa i hasło
+Не обновлять	Nie aktualizuj
+Обновить	Aktualizuj
+Обновить Factorio до 	Zaktualizuj Factorio do 
+Обновление не удалось поставить: 	Nie udało się zainstalować aktualizacji: 
+Одни и те же сохранения на телефоне и на ПК, обновления игры, вход в Factorio для модов и игры по сети. Игра должна быть куплена в Steam.	Te same zapisy na telefonie i na PC, aktualizacje gry, logowanie do Factorio dla modów i gry sieciowej. Gra musi być kupiona na Steam.
+Подтвердить	Potwierdź
+Пропустить эту	Pomiń tę
+С FNative эта версия ещё не проверена: часть кнопок и панелей может не работать.	Ta wersja nie była jeszcze sprawdzona z FNative: część przycisków i paneli może nie działać.
+Скачать до %.1f ГБ, займёт до %.1f ГБ. На телефоне свободно %.1f ГБ.	Pobieranie do %.1f GB, zajmie do %.1f GB. Wolne na telefonie: %.1f GB.
+Не хватает места: освободи ещё %.1f ГБ.	Za mało miejsca: zwolnij jeszcze %.1f GB.
+не хватает места, освободи ещё %d МБ	za mało miejsca, zwolnij jeszcze %d MB
+Не хватает места	Za mało miejsca
+Проверить снова	Sprawdź ponownie
+Игра осталась прежней.	Gra pozostała bez zmian.
+Для обновления нужно %.1f ГБ, свободно %.1f ГБ.	Aktualizacja wymaga %.1f GB, wolne: %.1f GB.
+Factorio занимает около 2,4 ГБ, со Space Age — около 7,7 ГБ. На телефоне свободно %.1f ГБ.	Factorio zajmuje około 2,4 GB, ze Space Age około 7,7 GB. Wolne na telefonie: %.1f GB.
+Серверы Steam не отвечают. Проверь интернет.	Serwery Steam nie odpowiadają. Sprawdź internet.
+Логин	Login
+Синхронизация со Steam…	Synchronizacja ze Steam…
+Вход в Factorio: у этого аккаунта Steam ещё нет имени в Factorio. Оно нужно для модов и игры по сети.	Logowanie do Factorio: to konto Steam nie ma jeszcze nazwy w Factorio. Jest potrzebna do modów i gry online.
+Игра из Steam: обновляется здесь.	Gra ze Steam: aktualizuje się tutaj.
+Игра с factorio.com: обновляется сама, в своём меню.	Gra z factorio.com: aktualizuje się sama, w swoim menu.
+Выбрать имя в Factorio	Wybierz nazwę w Factorio
+Имя в Factorio (его видят другие игроки)	Nazwa w Factorio (widzą ją inni gracze)
+Связь со Steam прервалась.	Połączenie ze Steam zostało przerwane.
+Синхронизация: %d из %d · %.0f из %.0f МБ	Synchronizacja: %d z %d · %.0f z %.0f MB
+Последняя проверка, почти готово…	Ostatnie sprawdzenie, prawie gotowe…
+Список версий ещё не получен. Попробуй через минуту.	Listy wersji jeszcze nie ma. Spróbuj za minutę.
+(установлена)	(zainstalowana)
+Дальше	Dalej
+Узнаю у Steam, сколько нужно скачать…	Pytam Steam, ile trzeba pobrać…
+Для замены нужно %.1f ГБ, свободно %.1f ГБ.	Zmiana wymaga %.1f GB, wolne: %.1f GB.
+Это откат: сохранения, сделанные в %s, старая версия не откроет. Они останутся целы.	To starsza wersja: nie otworzy zapisów z %s. Pozostaną nietknięte.
+Без Space Age не откроются сохранения, которые с ним начаты.	Zapisy rozpoczęte ze Space Age nie otworzą się bez niego.
+Моды останутся как есть. Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт.	Mody pozostają bez zmian. Gra się zamknie, pobierze zmiany i uruchomi ponownie. Niezapisana gra przepadnie.
+Поставить	Zainstaluj
+Версия игры: 	Wersja gry: 
+Точность звуков в памяти	Dokładność dźwięków w pamięci
+бит	bit
+32 — как в игре, больше памяти. 16 — на слух то же, памяти вдвое меньше. 8 — меньше всего, но в тихих местах может шипеть. Меняется сразу, файлы игры не трогаются.	32: jak w grze, więcej pamięci. 16: brzmi tak samo, o połowę mniej pamięci. 8: najmniej, ale w cichych miejscach może szumieć. Działa od razu, pliki gry bez zmian.
+Звук	Dźwięk
+Сжатие внутренних файлов	Kompresja plików wewnętrznych

@@ -1,4 +1,4 @@
-// Native Vulkan renderer: start, game symbols, the layout check, name tables, end of frame. See nvk.h, NVK.md.
+// Native Vulkan renderer: start, game symbols, the layout check, name tables, end of frame. See nvk.h, docs/NVK.md.
 #include <dlfcn.h>
 #include <stdarg.h>
 #include <stdlib.h>

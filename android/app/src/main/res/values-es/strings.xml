@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative ejecuta el juego desde su carpeta en la memoria del teléfono y guarda allí partidas y mods. Toca «Permitir» y activa «Acceso a todos los archivos»; no hace falta ningún otro permiso.</string>
     <string name="storage_permission_allow">Permitir</string>
     <string name="cancel">Cancelar</string>
+    <string name="game_source_steam">Entrar con Steam</string>
 </resources>

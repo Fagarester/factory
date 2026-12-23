@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">FNative runs the game from its folder in the phone storage and writes saves and mods there. Tap “Allow” and turn on “Allow access to manage all files” — no other permissions are needed.</string>
     <string name="storage_permission_allow">Allow</string>
     <string name="cancel">Cancel</string>
+    <string name="game_source_steam">Sign in with Steam</string>
 </resources>

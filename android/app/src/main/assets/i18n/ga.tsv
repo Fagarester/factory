@@ -75,7 +75,6 @@ Ctrl вниз — Ctrl + ПКМ	Ctrl síos — Ctrl + CDL
 Ctrl → панель предметов	Ctrl → barra earraí
 Свайп вправо — снизу по центру поднимается панель быстрого доступа с иконками (поверх панели игры). Касание слота — взять предмет, касание мимо — закрыть.	Svaidhpeáil ar dheis — ag bun an lár éiríonn an barra tapa le deilbhíní (os cionn bharra an chluiche). Tapáil ar shliotán chun an t-earra a thógáil, tapáil in aice leis chun dúnadh.
 Шестерёнка	Giar
-Меню: «Управление» (Тач / Курсор, размер курсора, это обучение), «Темы» кнопок, «Производительность» (HUD).	Roghchlár: „Rialuithe“ (Tadhall / Cúrsóir, méid an chúrsóra, an treoir seo), „Téamaí“ eochracha, „Feidhmíocht“ (HUD).
 Кнопка «Назад» Android	Cnaipe Android „Siar“
 Жест или кнопка «Назад» — это Esc: меню игры, закрыть окно. Обучение пройдено!	Is Esc é an gotha nó an cnaipe „Siar“: roghchlár an chluiche, fuinneoga a dhúnadh. Treoir críochnaithe!
 Выйти	Scoir
@@ -84,12 +83,10 @@ Ctrl → панель предметов	Ctrl → barra earraí
 Далее	Ar aghaidh
 Готово	Déanta
 Разрешить доступ к файлам	Ceadaigh rochtain ar chomhaid
-Запустить	Tosaigh
 Разрешение экрана: 	Taifeach an scáileáin: 
  (родное)	 (dúchasach)
 Масштаб рендера: 	Scála rindreála: 
  → дисплей до 	 → taispeáint go 
-ANGLE (системный, OpenGL ES через Vulkan) — если на телефоне его нет, будет обычный драйвер	ANGLE (córais, OpenGL ES thar Vulkan) — mura bhfuil sé ar an bhfón, úsáidtear an gnáth-thiománaí
 Апскейл включён	Uasscálú ar siúl
 Snapdragon GSR — чётче (≈0,3 мс на кадр)	Snapdragon GSR — níos géire (≈0,3 ms in aghaidh an fhráma)
 Билинейный — мягче, дешевле (≈0,15 мс)	Délíneach — níos boige, níos saoire (≈0,15 ms)
@@ -155,7 +152,6 @@ factorio.com не сообщил размер	níor thug factorio.com an méid
 Сообщение	Teachtaireacht
 Отправить	Seol
 Чат работает, когда в сети есть другой игрок (вкладка «Сеть»).	Oibríonn an comhrá nuair atá imreoir eile sa líonra (an cluaisín “Líonra”).
-Сообщения видят все игроки сети. Рация: держи микрофон над шестерёнкой и говори.	Feiceann imreoirí uile an líonra na teachtaireachtaí. Siúlscéalaí: coinnigh an micreafón os cionn an ghiar agus labhair.
 Чат и рация работают, когда в сети есть другой игрок (вкладка «Сеть»).	Oibríonn an comhrá agus an siúlscéalaí nuair atá imreoir eile sa líonra (an cluaisín “Líonra”).
 Рация работает, когда в сети есть другой игрок.	Oibríonn an siúlscéalaí nuair atá imreoir eile sa líonra.
 Микрофон не открылся	Níor osclaíodh an micreafón
@@ -203,7 +199,7 @@ FNative: приглашение в сеть	FNative: cuireadh chuig an líonra
 HUD сверху	HUD ag an mbarr
 ID: латиница, цифры и _, не с цифры	ID: litreacha Laidineacha, digití agus _, gan tosú le digit
 IPv6 напрямую	IPv6 go díreach
-OpenGL ES — нативный на 97 %	OpenGL ES — 97 % dúchasach
+OpenGL ES — нативный на 100 %	OpenGL ES — 100 % dúchasach
 PIN из 6 цифр (не в QR, сообщи его отдельно)	PIN 6 dhigit (ní sa QR, inis é ar leith)
 PIN хоста	PIN an óstaigh
 STUN-серверы (через пробел):	Freastalaithe STUN (scartha le spásanna):
@@ -266,7 +262,6 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Градиент	Grádán
 График времени кадра — под полосой, по центру, её ширины	Graf ama fráma — faoin mbarra, sa lár, chomh leathan leis
 Графика	Grafaic
-Две кнопки	Dhá chnaipe
 Движение мыши	Gluaiseacht na luiche
 Действует до 	Bailí go dtí 
 Действует после перезапуска игры («Графика» → «Перезапустить игру»). Выключи, если игра падает или ей не хватает памяти.	Tagann i bhfeidhm tar éis an cluiche a atosú («Grafaic» → «Atosaigh an cluiche»). Múch é má thuairteann an cluiche nó má ritheann sé as cuimhne.
@@ -288,7 +283,6 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Закрыть камеру	Dún an ceamara
 Заливка	Líonadh
 Залипание (касание — нажать, ещё касание — отпустить)	Greamaitheach (tapáil — brúigh, tapáil arís — scaoil)
-Замедляет саму игру: при 30 UPS фабрика работает вдвое медленнее, зато телефон тратит меньше энергии. В сетевой игре не включай: игра отстанет от сервера.	Moillíonn sé an cluiche féin: ag 30 UPS ritheann an mhonarcha ag leathluas, ach úsáideann an fón níos lú fuinnimh. Ná húsáid i gcluiche líonra: rachaidh an cluiche ar gcúl ar an bhfreastalaí.
 Запустить игру	Tosaigh an cluiche
 Защита:	Cosaint:
 Знак 	Comhartha 
@@ -318,7 +312,6 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 К родительской кнопке	Chuig an gcnaipe tuismitheora
 Камера	Ceamara
 Канал к хосту	Nasc leis an óstach
-Капсула	Capsúl
 Касание	Tadhall
 Касание в зоне ставит стик под палец, им и управляешь.	Cuireann tadhall sa chrios an maide faoin méar, agus stiúrann tú leis.
 Касание в зоне ставит стик под палец, им и управляешь; короткое касание — клик в этом месте.	Cuireann tadhall sa chrios an maide faoin méar, agus stiúrann tú leis; tadhall gearr — cliceáil san áit sin.
@@ -351,14 +344,12 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Край экрана	Imeall an scáileáin
 Край, % (сплошной от края внутрь)	Imeall, % (soladach ón imeall isteach)
 Крестовина	Ceap treo
-Круг	Ciorcal
 Круг — этот элемент: коснись в нём и тяни наружу — машина едет за пальцем, вперёд или задом. Размер круга — ниже.	Ciorcal — an eilimint seo: tadhaill istigh ann agus tarraing amach — leanann an carr an mhéar, chun tosaigh nó ar gcúl. Méid an chiorcail — thíos.
 Круговой	Gathach
 Кэш атласов игры — быстрая загрузка со второго запуска	Taisce atlas an chluiche — lódáil thapa ón dara tosú
 Кэш атласов удалён	Scriosadh taisce na n-atlas
 Кэша атласов нет.	Níl aon taisce atlas ann.
 Лента	Stiall
-Лента (вести)	Stiall (sleamhnaigh)
 Лента: веди пальцем. Высокая лента крутится вверх-вниз, широкая — влево-вправо (вкладка «Слои»).	Stiall: sleamhnaigh do mhéar. Scrollaíonn stiall ard suas agus síos, ceann leathan ar chlé agus ar dheis (cluaisín «Sraitheanna»).
 Локальная сеть (одна Wi-Fi)	Líonra áitiúil (Wi-Fi amháin)
 Лёгкое ×2\nпочти без потери качества	Éadrom ×2\nbeagnach gan chailliúint cáilíochta
@@ -408,7 +399,6 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Общая память (Download/factorio):\n+ видна в файловом менеджере и с компьютера по USB: моды, сохранения, замена игры;\n+ остаётся при удалении приложения; одна папка для FNative и FNative Lab (если установлена);\n− медленнее: загрузка, сохранения и установка обновлений идут через прослойку Android (FUSE).	Stóras comhroinnte (Download/factorio):\n+ le feiceáil i mbainisteoirí comhad agus ó ríomhaire thar USB: modanna, sábhálacha, an cluiche a athsholáthar;\n+ fanann sé nuair a dhíshuiteáiltear an aip; fillteán amháin do FNative agus FNative Lab (má tá sé suiteáilte);\n− níos moille: téann lódáil, sábháil agus suiteáil nuashonruithe trí shraith Android (FUSE).
 Общий размер, %	Méid iomlán, %
 Обычные сектора (без своего вида кнопок)	Earnálacha simplí (gan cuma chnaipe dá gcuid féin)
-Ограничение UPS: 	Teorainn UPS: 
 Одноразовое приглашение (одно на игрока)	Cuireadh aonuaire (ceann in aghaidh an imreora)
 Около 7 секунд на пакет, потом игра перезапустится сама.	Thart ar 7 soicind in aghaidh an phacáiste, ansin atosaíonn an cluiche leis féin.
 Окружность	Fáinne
@@ -497,7 +487,6 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Профиль геймпада	Próifíl rialtáin
 Профиль ▾	Próifíl ▾
 Профиль: 	Próifíl: 
-Прямоугольник	Dronuilleog
 Пузыри	Bolgáin
 Пустить	Lig isteach
 Пути подключения:	Bealaí ceangail:
@@ -520,7 +509,6 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Режим следования (центр тянется за пальцем)	Mód leanúna (leanann an lár an mhéar)
 Рендер	Rindreálaí
 Ручка	Cnapán
-Ручка (крутить)	Cnapán (cas)
 Ручка вдоль края, % (0 — середина)	Hanla feadh an imill, % (0 — lár)
 Ручка у края открывает и закрывает шторку. Двигай шторку вдоль края.	Osclaíonn agus dúnann an hanla ag an imeall an tarraiceán. Bog an tarraiceán feadh an imill.
 Ручку можно сдвинуть, когда шторка вдоль края длиннее ручки: сверху и снизу — строкой, сбоку — столбцом (или сеткой пошире).	Is féidir an hanla a bhogadh nuair atá an tarraiceán níos faide ná an hanla feadh an imill: ag an mbarr agus ag an mbun — mar ró, ar an taobh — mar cholún (nó eangach níos leithne).
@@ -730,9 +718,7 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Без сторонних серверов	Gan freastalaithe seachtracha
 Строгая защита	Cosaint dhian
 Вручную	De láimh
-Все пути: локальная сеть, IPv6, роутер (UPnP), пробивка NAT через STUN. Хост подтверждает новых игроков. Приглашение действует 30 минут.	Gach bealach: líonra áitiúil, IPv6, ródaire (UPnP), pollta NAT trí STUN. Ceadaíonn an t-óstach imreoirí nua. Maireann an cuireadh 30 nóiméad.
 Только локальная сеть: телефоны в одной Wi-Fi. Никаких запросов в интернет. Игроки входят без подтверждения.	Líonra áitiúil amháin: gutháin ar an Wi-Fi céanna. Gan iarratais chuig an idirlíon. Tagann imreoirí isteach gan cheadú.
-Для сотовой сети: IPv6 и пробивка NAT, долгая пробивка (5 минут). Чаще всего понадобится ответный QR гостя.	Do líonra soghluaiste: IPv6 agus pollta NAT, pollta fada (5 nóiméad). Is minic a bheidh QR freagra an aoi ag teastáil.
 Локальная сеть, IPv6 и роутер, без обращений к чужим STUN-серверам. За CGNAT оператора не соединится.	Líonra áitiúil, IPv6 agus ródaire, gan freastalaithe STUN seachtracha. Taobh thiar de CGNAT an oibreora ní cheanglóidh sé.
 Как «Стандарт», плюс PIN (сообщи его голосом), приглашение на 10 минут и на одного игрока.	Mar «Caighdeánach», móide PIN (inis ó bhéal é), cuireadh 10 nóiméad agus d’imreoir amháin.
 Свои настройки ниже.	Do shocruithe féin thíos.
@@ -1026,3 +1012,134 @@ UPnP: роутер отказал в пробросе. 	UPnP: dhiúltaigh an ró
 Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.	Tosaíonn an cluiche gan fuaim ar bith: ní lódáiltear na fuaimeanna isteach sa chuimhne (thart ar 0.6 GB agus 0.4 W ar bhonn mór). Bíonn feidhm leis tar éis an cluiche a atosú.
 \nЗамер производительности: игра загрузит сохранение и 60 с запишет	\nTomhas feidhmíochta: lódálann an cluiche sábháil agus taifeadann sé ar feadh 60 s
 \nЗамер: %d с\n\n	\nTomhas: %d s\n\n
+, апскейл 	, uas-scálú 
+Без звука	Gan fuaim
+Завод работает, измеряю…	Tá an mhonarcha ag obair, á tomhas…
+Изменить можно в «Графика».	Is féidir é a athrú i “Grafaic”.
+Мощный видеочип: родное разрешение 	GPU cumhachtach: taifeach dúchasach 
+Не удалось измерить: настройки остаются обычными.	Níorbh fhéidir tomhas: fanann na socruithe mar is gnách.
+Разрешение 	Taifeach 
+Слабое устройство: запускать игру без звука? Так быстрее и меньше памяти (включить снова — «Производительность»).	Gléas lag: an cluiche a thosú gan fuaim? Níos tapúla agus níos lú cuimhne (cuir ar ais é i “Feidhmíocht”).
+Со звуком	Le fuaim
+Строим завод…	An mhonarcha á tógáil…
+Тест производительности	Tástáil feidhmíochta
+Дроны разбирают завод…	Tá na róbait ag baint na monarchan anuas…
+Vulkan: сбой при загрузке	Vulkan: cliseadh le linn lódála
+Прошлый запуск с Vulkan оборвался, пока игра загружалась. Запустить с OpenGL ES? Вернуть Vulkan можно в «Графика».	Chlis an tosú deireanach le Vulkan le linn don chluiche lódáil. Tosú le OpenGL ES? Is féidir Vulkan a chur ar ais i “Grafaic”.
+Ещё раз Vulkan	Vulkan arís
+Видеочип перестал отвечать	Níl an GPU ag freagairt
+Картинка остановилась, но игра ещё работает: можно подождать автосохранения. Продолжить можно только после перезапуска.	Stop an pictiúr, ach tá an cluiche fós ag rith: is féidir fanacht leis an uathshábháil. Teastaíonn atosú chun leanúint ar aghaidh.
+Подождать	Fan
+Перезапустить с OpenGL ES	Atosaigh le OpenGL ES
+Жуки атакуют!	Tá na ciaróga ag ionsaí!
+На аккаунте %s не куплена Factorio. Если она куплена на factorio.com, выбери архив с сайта.	Níl Factorio ag an gcuntas %s. Má ceannaíodh é ar factorio.com, roghnaigh an chartlann ón suíomh.
+(не куплено)	(gan cheannach)
+Factorio нет на этом аккаунте	Níl Factorio ar an gcuntas seo
+Steam прислал код на почту 	Chuir Steam cód chuig 
+Steam просит войти снова.	Iarrann Steam ort logáil isteach arís.
+Steam просит подождать: слишком много попыток входа.	Iarrann Steam ort fanacht: an iomarca iarrachtaí.
+Steam: войди снова (шестерёнка → «Steam»)	Steam: logáil isteach arís (giar → “Steam”)
+Автосохранения и по мобильной сети (большие)	Uathshábhálacha thar líonra soghluaiste freisin (mór)
+Аккаунт: 	Cuntas: 
+В Steam нет версий для arm64.	Níl leaganacha arm64 ag Steam.
+В облаке Steam: 	I Steam Cloud: 
+В этой версии нет сборки arm64.	Níl leagan arm64 den leagan seo ann.
+Введи код из приложения Steam.	Cuir isteach an cód ón aip Steam.
+Версия игры	Leagan an chluiche
+Версия: 	Leagan: 
+Войти	Logáil isteach
+Войти в Steam	Logáil isteach i Steam
+Вход в Steam	Logáil isteach Steam
+Вход по QR-коду	Logáil isteach le cód QR
+Выйти из Steam	Logáil amach as Steam
+Выйти из Steam на этом телефоне? Сохранения останутся и здесь, и в облаке.	Logáil amach as Steam ar an bhfón seo? Fanann na sábhálacha anseo agus sa scamall.
+Другой аккаунт	Cuntas eile
+Замещённое сохранение останется копией в папке saves-before-steam.	Fanann an tsábháil a cuireadh as áit mar chóip san fhillteán saves-before-steam.
+Из облака	Ón scamall
+Какое сохранение оставить?	Cén tsábháil a choinneáil?
+Код Steam Guard	Cód Steam Guard
+Код не подошёл, попробуй ещё раз.	Níor oibrigh an cód, bain triail eile as.
+МБ	MB
+Можно свернуть приложение: скачивание продолжится. Если прервётся, продолжится с этого места.	Is féidir an aip a fhágáil: leanann an íoslódáil. Má bhristear í, leanfaidh sí ón áit seo.
+На ПК и на телефоне нужна одна версия: старая не откроет сохранение из новой.	Tá an leagan céanna de dhíth ar an ríomhaire agus ar an bhfón: ní osclaíonn cluiche níos sine sábháil níos nuaí.
+На телефоне: 	Ar an bhfón: 
+Неверный логин или пароль.	Ainm nó pasfhocal mícheart.
+Нет связи со Steam	Gan cheangal le Steam
+Оба	An dá cheann
+Остановить	Stop
+Открой приложение Steam и разреши вход для «FNative».	Oscail an aip Steam agus ceadaigh an logáil isteach do “FNative”.
+Открой приложение Steam на другом телефоне: Steam Guard → «Сканировать QR-код».	Oscail an aip Steam ar fhón eile: Steam Guard → “Scan cód QR”.
+Пароль	Pasfhocal
+По QR-коду	Le cód QR
+Повторю, когда будет сеть.	Bainfidh mé triail eile as nuair a bheidh líonra ann.
+Получаю список файлов…	Ag fáil liosta na gcomhad…
+Последняя синхронизация: 	Sioncronú deireanach: 
+Проверяю код…	Ag seiceáil an chóid…
+Проверяю, что уже скачано…	Ag seiceáil cad atá íoslódáilte…
+С телефона	Ón bhfón
+Связываюсь со Steam…	Ag ceangal le Steam…
+Синхронизации ещё не было.	Gan sioncronú fós.
+Синхронизация сохранений	Sioncronú sábhálacha
+Синхронизировать сейчас	Sioncronaigh anois
+Синхронизировать сохранения	Sioncronaigh sábhálacha
+Скачанное сохранено, «Повторить» продолжит с этого места.	Coinnítear a bhfuil íoslódáilte, leanann “Arís” ón áit seo.
+Скачивание прервалось	Briseadh an íoslódáil
+Скачиваю Factorio из Steam	Ag íoslódáil Factorio ó Steam
+Скачиваю…	Ag íoslódáil…
+Сохранение «%s» изменилось и на телефоне, и на другом компьютере.	D'athraigh an tsábháil “%s” ar an bhfón agus ar ríomhaire eile.
+Узнаю, какие версии игры есть…	Ag fáil leaganacha an chluiche…
+Что скачать?	Cad a íoslódáil?
+Steam подтвердил покупку: в игре будут работать обновления, моды и игра по сети. Вход подействует после перезапуска игры. Несохранённая игра пропадёт.	Dheimhnigh Steam an ceannach: oibreoidh nuashonruithe, modanna agus imirt ar líne sa chluiche. Beidh an logáil isteach i bhfeidhm tar éis atosú. Caillfear cluiche gan sábháil.
+В Steam вышла версия %s, установлена %s.	Tá leagan %s amuigh ar Steam, tá %s suiteáilte.
+В Steam нет версии 	Níl an leagan seo ag Steam: 
+Вход в Factorio готов	Logáilte isteach i Factorio
+Вход в Factorio не получился: 	Theip ar an logáil isteach i Factorio: 
+Вход в Factorio: есть (обновления, моды, игра по сети).	Logáil isteach Factorio: tá (nuashonruithe, modanna, imirt ar líne).
+Вход в Factorio: ещё не проверен.	Logáil isteach Factorio: gan seiceáil fós.
+Вход в Factorio: подействует после перезапуска игры.	Logáil isteach Factorio: i bhfeidhm tar éis atosú.
+Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт. На ПК должна быть та же версия.	Dúnfar an cluiche, íoslódálfar na hathruithe agus tosófar arís é. Caillfear cluiche gan sábháil. Ní mór an leagan céanna a bheith ar an ríomhaire.
+Игра осталась прежней. «Повторить» продолжит с этого места.	Tá an cluiche mar a bhí. Leanann “Arís” ón áit seo.
+Качаются только изменившиеся файлы. Пока всё не скачано, игра остаётся прежней.	Ní íoslódáiltear ach comhaid athraithe. Go dtí go mbeidh gach rud ann, fanann an cluiche mar atá.
+Логин и пароль	Ainm agus pasfhocal
+Не обновлять	Ná nuashonraigh
+Обновить	Nuashonraigh
+Обновить Factorio до 	Nuashonraigh Factorio go 
+Обновление не удалось поставить: 	Níorbh fhéidir an nuashonrú a shuiteáil: 
+Одни и те же сохранения на телефоне и на ПК, обновления игры, вход в Factorio для модов и игры по сети. Игра должна быть куплена в Steam.	Na sábhálacha céanna ar an bhfón agus ar an ríomhaire, nuashonruithe, logáil isteach Factorio do mhodanna agus imirt ar líne. Ní mór an cluiche a cheannach ar Steam.
+Подтвердить	Deimhnigh
+Пропустить эту	Scipeáil an ceann seo
+С FNative эта версия ещё не проверена: часть кнопок и панелей может не работать.	Níor tástáladh an leagan seo le FNative fós: b'fhéidir nach n-oibreoidh roinnt cnaipí agus painéal.
+Скачать до %.1f ГБ, займёт до %.1f ГБ. На телефоне свободно %.1f ГБ.	Íoslódáil suas le %.1f GB, tógann sé suas le %.1f GB. Saor ar an bhfón: %.1f GB.
+Не хватает места: освободи ещё %.1f ГБ.	Easpa spáis: saor %.1f GB eile.
+не хватает места, освободи ещё %d МБ	easpa spáis, saor %d MB eile
+Не хватает места	Easpa spáis
+Проверить снова	Seiceáil arís
+Игра осталась прежней.	Tá an cluiche mar a bhí.
+Для обновления нужно %.1f ГБ, свободно %.1f ГБ.	Teastaíonn %.1f GB don nuashonrú, saor: %.1f GB.
+Factorio занимает около 2,4 ГБ, со Space Age — около 7,7 ГБ. На телефоне свободно %.1f ГБ.	Tógann Factorio thart ar 2.4 GB, le Space Age thart ar 7.7 GB. Saor ar an bhfón: %.1f GB.
+Серверы Steam не отвечают. Проверь интернет.	Níl freastalaithe Steam ag freagairt. Seiceáil an t-idirlíon.
+Логин	Ainm úsáideora
+Синхронизация со Steam…	Ag sioncronú le Steam…
+Вход в Factorio: у этого аккаунта Steam ещё нет имени в Factorio. Оно нужно для модов и игры по сети.	Logáil isteach Factorio: níl ainm Factorio ag an gcuntas Steam seo fós. Tá sé ag teastáil do mhodanna agus d'imirt ar líne.
+Игра из Steam: обновляется здесь.	Ó Steam an cluiche: nuashonraítear anseo é.
+Игра с factorio.com: обновляется сама, в своём меню.	Ó factorio.com an cluiche: nuashonraíonn sé é féin ina roghchlár.
+Выбрать имя в Factorio	Roghnaigh ainm Factorio
+Имя в Factorio (его видят другие игроки)	Ainm Factorio (feiceann imreoirí eile é)
+Связь со Steam прервалась.	Briseadh an nasc le Steam.
+Синхронизация: %d из %d · %.0f из %.0f МБ	Sioncronú: %d as %d · %.0f as %.0f MB
+Последняя проверка, почти готово…	Seiceáil dheireanach, beagnach réidh…
+Список версий ещё не получен. Попробуй через минуту.	Níl liosta na leaganacha anseo fós. Bain triail eile as i gceann nóiméid.
+(установлена)	(suiteáilte)
+Дальше	Ar aghaidh
+Узнаю у Steam, сколько нужно скачать…	Ag fiafraí de Steam cé mhéad atá le híoslódáil…
+Для замены нужно %.1f ГБ, свободно %.1f ГБ.	Teastaíonn %.1f GB don athrú, saor: %.1f GB.
+Это откат: сохранения, сделанные в %s, старая версия не откроет. Они останутся целы.	Leagan níos sine é seo: ní osclóidh sé sábhálacha ó %s. Fanann siad slán.
+Без Space Age не откроются сохранения, которые с ним начаты.	Ní osclófar sábhálacha a tosaíodh le Space Age gan é.
+Моды останутся как есть. Игра закроется, скачает изменения и запустится снова. Несохранённая игра пропадёт.	Fanann na modanna mar atá. Dúnfaidh an cluiche, íoslódálfaidh sé na hathruithe agus tosóidh sé arís. Cailltear cluiche nár sábháladh.
+Поставить	Suiteáil
+Версия игры: 	Leagan an chluiche: 
+Точность звуков в памяти	Cruinneas na bhfuaimeanna sa chuimhne
+бит	giotán
+32 — как в игре, больше памяти. 16 — на слух то же, памяти вдвое меньше. 8 — меньше всего, но в тихих местах может шипеть. Меняется сразу, файлы игры не трогаются.	32: mar atá sa chluiche, níos mó cuimhne. 16: an fhuaim chéanna, leath na cuimhne. 8: an méid is lú, ach d'fhéadfadh siosarnach a bheith sna codanna ciúine. Athraíonn sé láithreach; ní athraítear comhaid an chluiche.
+Звук	Fuaim
+Сжатие внутренних файлов	Comhbhrú na gcomhad inmheánach

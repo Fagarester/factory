@@ -52,6 +52,13 @@ final class NativeXz {
 
     private static native void nClose(long handle);
 
+    private static native int nLzma(byte[] in, int inOff, int inLen, int props, int window, byte[] out, int size);
+
+    /** One raw LZMA stream into the first `size` bytes of out (SteamPieces); false: it is broken. */
+    static boolean lzma(byte[] in, int inOff, int inLen, int props, int window, byte[] out, int size) {
+        return nLzma(in, inOff, inLen, props, window, out, size) == 0;
+    }
+
     /** A liblzma error as words (lzma/base.h). */
     static String why(int code) {
         switch (code) {

@@ -33,7 +33,7 @@
   Указатели кучи Android с тегом 0xb4 в старшем байте — проверки адресов без тега. Второй ряд панели в игре без клавиш
   по умолчанию (quick-bar-button-N-secondary пусто), Shift+цифра занята action-bar-select-page; свободно CONTROL + цифра.
   QuickBar+0x28 (vector<u8>, 10 шт.) — предположительно страница каждого ряда, не подтверждено.
-- 2026-11-19 мышь (видео тестера): в нашей копии SDL Java клики мыши шли через SDLSurface.onTouch с toBufferX/Y, а
+- 2026-11-19 мышь (видео с телефона): в нашей копии SDL Java клики мыши шли через SDLSurface.onTouch с toBufferX/Y, а
   движение (ACTION_HOVER_MOVE в SDLGenericMotionListener) — без пересчёта; при выходном разрешении < 100 % и при подъёме
   картинки курсор игры и клики расходились. Большая стрелка — курсор Factorio, SDL ставит его как PointerIcon. v0.96:
   мышь целиком в GameActivity.dispatchGenericMotionEvent/dispatchTouchEvent → onNativeMouse с пересчётом; PointerIcon

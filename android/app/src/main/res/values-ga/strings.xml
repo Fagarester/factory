@@ -28,4 +28,5 @@
     <string name="storage_permission_needed">Ritheann FNative an cluiche óna fhillteán i stóras an fhóin agus scríobhann sé sábhálacha agus modanna ann. Tapáil „Ceadaigh“ agus cas air „Rochtain ar gach comhad“ — níl aon cheadanna eile ag teastáil.</string>
     <string name="storage_permission_allow">Ceadaigh</string>
     <string name="cancel">Cealaigh</string>
+    <string name="game_source_steam">Logáil isteach le Steam</string>
 </resources>

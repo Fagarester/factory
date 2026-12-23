@@ -17,7 +17,7 @@ import android.view.View;
  */
 final class PadView extends View {
     private static final float STICK_DEAD = 0.15f, DPAD_DEAD = 0.3f;
-    private static final long TAP_MS = 250, HYBRID_TAP_MS = 250, RANGE_HOLD_MS = 200, PRESS_MS = 30;
+    private static final long TAP_MS = 250, HYBRID_TAP_MS = 250, RANGE_HOLD_MS = 200;
 
     final PadControls c;
     final PadProfile.Element e;
@@ -58,8 +58,7 @@ final class PadView extends View {
         }
     };
     // the wheel
-    private float wheelAcc, wheelShift, dialAngle, lastAngle, flingV;
-    private boolean dialTracking;
+    private float wheelAcc, wheelShift, flingV;
     private int half = -1;  // BUTTONS: the held half
     private long lastMoveTime;
     private final Runnable repeat = new Runnable() {
@@ -147,7 +146,6 @@ final class PadView extends View {
         float corner, rot, aspect, scale, alpha, lineA, neonA, neonSize, fxA, fxStrength, fxSize, fx2A, fx2Strength, fx2Size, wave, waveA;
         int color, color2, lineColor, lineColor2, neonColor, fxColor, fx2Color, pressColor;
         float lineA2, alpha2, gradIn, gradOut;
-        float pressA;
         boolean line, neonOver;
         String fx = "NONE", fx2 = "NONE";
     }
@@ -1082,30 +1080,6 @@ final class PadView extends View {
         invalidate();
     }
 
-    private void dial(float x, float y) {
-        float cx = getWidth() / 2f, cy = getHeight() / 2f;
-        if (Math.hypot(x - cx, y - cy) < getWidth() * 0.5f * 0.25f) {
-            dialTracking = false;
-            return;
-        }
-        float a = (float) Math.atan2(y - cy, x - cx);
-        if (!dialTracking) {
-            lastAngle = a;
-            dialTracking = true;
-            return;
-        }
-        float d = a - lastAngle;
-        if (d > Math.PI) d -= 2 * Math.PI;
-        if (d < -Math.PI) d += 2 * Math.PI;
-        lastAngle = a;
-        dialAngle += d;
-        wheelAcc += d;
-        float step = (float) Math.toRadians(15);
-        while (wheelAcc >= step) { tick(0, 1); wheelAcc -= step; }  // clockwise = up
-        while (wheelAcc <= -step) { tick(1, 1); wheelAcc += step; }
-        invalidate();
-    }
-
     // ---- the radial menu
 
     void setOpen(boolean o) {
@@ -1522,13 +1496,6 @@ final class PadView extends View {
     /** The editor's chosen button of this own menu (its frame, its "Тест"), or null. */
     PadProfile.Node markedNode;
 
-    /** A node's centre in view coordinates (the editor moves it). */
-    float[] nodeCentre(PadProfile.Node n) {
-        float[] out = new float[2];
-        centre(n, out);
-        return out;
-    }
-
     /** The topmost shown node under the point (view coordinates), or null. */
     PadProfile.Node nodeAt(float x, float y) {
         java.util.List<PadProfile.Node> all = new java.util.ArrayList<>();
@@ -1770,30 +1737,6 @@ final class PadView extends View {
         return f.type.equals("BUTTON") ? sb.toString() : f.type.equals("RADIAL_MENU") ? "◎" : f.type.equals("CUSTOM_MENU") ? "☰" : "";
     }
 
-    private void drawButton(Canvas cv, float sw, String shape, boolean down) {
-        float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
-        r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
-        boolean outlined = st.showOutline || marked;
-        int ink = outline();
-        for (int pass = 0; pass < 2; pass++) {
-            if (pass == 0) {
-                if (!down) continue;
-                fill(outlined ? ink : argb(st.outlineColor, st.outlineAlpha * 0.35f));
-            } else {
-                if (!outlined) continue;
-                stroke(ink);
-            }
-            switch (shape) {
-                case "CIRCLE": cv.drawCircle(cx, cy, Math.min(w, h) / 2f - sw / 2, p); break;
-                case "RECT": cv.drawRect(r, p); break;
-                case "ROUND_RECT": cv.drawRoundRect(r, h / 2f, h / 2f, p); break;
-                default: cv.drawRoundRect(r, u * 0.75f * e.scale, u * 0.75f * e.scale, p); break;
-            }
-        }
-        glow(cv, cx, cy, Math.min(w, h) / 2f);
-        drawContent(cv, cx, cy, w - sw * 2, h - sw * 2, down && outlined ? DARK : content(), label());
-    }
-
     private void glow(Canvas cv, float cx, float cy, float rad) {
         if (st.glowStrength == null || st.glowStrength <= 0 || rad <= 0) return;
         int a = Math.round(Math.min(1f, st.glowStrength) * 230), col = st.glowColor & 0xFFFFFF;
@@ -1962,20 +1905,6 @@ final class PadView extends View {
         }
     }
 
-    private void drawStick(Canvas cv, float sw) {
-        float w = getWidth(), cx = w / 2f, cy = getHeight() / 2f, rad = w / 2f - sw / 2;
-        stroke(outline());
-        cv.drawCircle(cx, cy, rad, p);
-        float kx = pointer >= 0 ? knobX : cx, ky = pointer >= 0 ? knobY : cy, kr = rad * 0.42f;
-        if (pointer >= 0) {
-            fill(outline());
-            cv.drawCircle(kx, ky, kr, p);
-        } else {
-            stroke(outline());
-            cv.drawCircle(kx, ky, kr, p);
-        }
-    }
-
     private void drawRange(Canvas cv, float sw) {
         float w = getWidth(), h = getHeight(), rad = u * 0.75f * e.scale, cellSize = cell();
         boolean vert = e.orientation == 1;
@@ -2038,73 +1967,6 @@ final class PadView extends View {
             else cv.drawLine(bd.left + at2, bd.top + across * 0.25f, bd.left + at2, bd.top + across * 0.75f, p);
         }
         cv.restore();
-    }
-
-    private void drawWheel(Canvas cv, float sw) {
-        float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
-        boolean vert = e.orientation == 1;
-        switch (e.scrollStyle) {
-            case "DIAL": {
-                float rad = w / 2f - sw / 2;
-                if (pressed) {
-                    fill(argb(st.outlineColor, st.outlineAlpha * 0.2f));
-                    cv.drawCircle(cx, cy, rad, p);
-                }
-                stroke(outline());
-                cv.drawCircle(cx, cy, rad, p);
-                for (int i = 0; i < 12; i++) {
-                    double a = dialAngle + i * Math.PI / 6;
-                    float c1 = (float) Math.cos(a), s1 = (float) Math.sin(a);
-                    cv.drawLine(cx + c1 * rad * 0.72f, cy + s1 * rad * 0.72f, cx + c1 * rad * 0.9f, cy + s1 * rad * 0.9f, p);
-                }
-                fill(outline());
-                double a = dialAngle - Math.PI / 2;
-                cv.drawCircle(cx + (float) Math.cos(a) * rad * 0.5f, cy + (float) Math.sin(a) * rad * 0.5f, u * 0.7f * e.scale, p);
-                break;
-            }
-            case "BUTTONS": {
-                r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
-                for (int i = 0; i < 2; i++) {
-                    RectF hr = vert ? new RectF(r.left, i == 0 ? r.top : cy, r.right, i == 0 ? cy : r.bottom)
-                            : new RectF(i == 0 ? r.left : cx, r.top, i == 0 ? cx : r.right, r.bottom);
-                    if (half == i) {
-                        fill(outline());
-                        cv.drawRoundRect(hr, u, u, p);
-                    }
-                    stroke(outline());
-                    cv.drawRoundRect(hr, u, u, p);
-                    fill(half == i ? DARK : content());
-                    String t = vert ? (i == 0 ? "▲" : "▼") : (i == 0 ? "◀" : "▶");
-                    p.setTextSize(u * 2.2f * e.scale);
-                    cv.drawText(t, hr.centerX(), hr.centerY() - (p.descent() + p.ascent()) / 2f, p);
-                }
-                break;
-            }
-            default: {  // STRIP: notches that run with the finger
-                r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
-                float rad = Math.min(w, h) / 2f;
-                if (pressed) {
-                    fill(argb(st.outlineColor, st.outlineAlpha * 0.2f));
-                    cv.drawRoundRect(r, rad, rad, p);
-                }
-                stroke(outline());
-                cv.drawRoundRect(r, rad, rad, p);
-                cv.save();
-                path.reset();
-                path.addRoundRect(r, rad, rad, Path.Direction.CW);
-                cv.clipPath(path);
-                float step = u * 2f, len = vert ? h : w, across = vert ? w : h;
-                float shift = ((vert ? -wheelShift : wheelShift) % step + step) % step;
-                for (float at = shift - step; at < len + step; at += step) {
-                    float edge = Math.abs(at - len / 2f) / (len / 2f);  // fainter to the ends: a drum
-                    stroke(argb(st.outlineColor, st.outlineAlpha * Math.max(0.15f, 1f - edge)));
-                    if (vert) cv.drawLine(across * 0.25f, at, across * 0.75f, at, p);
-                    else cv.drawLine(at, across * 0.25f, at, across * 0.75f, p);
-                }
-                cv.restore();
-                break;
-            }
-        }
     }
 
     private final Paint picPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
