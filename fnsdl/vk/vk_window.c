@@ -647,6 +647,14 @@ static void chain_maintain(void) {
   if (!sc.chain && !chain_create()) sc.failed = 1;  // tried with this window; a new window tries again
 }
 
+// The app leaves the screen: the window is given back before Android takes it. A frame already begun in one of its
+// images is ended first (its swap comes with no window then).
+void fnvk_drop_window(void) {
+  if (!present_on) return;
+  sc.window = NULL;
+  if (sc.frame_idx < 0) chain_maintain();
+}
+
 static vk_image *sc_target(void) {
   if (sc.frame_idx >= 0) return sc.wrap[sc.frame_idx];
   if (vk_lost) return NULL;

@@ -571,6 +571,18 @@ public class GameActivity extends SDLActivity {
         }
     }
 
+    // loader/achieve.c: the achievements the game would tell Steam, while they are wanted
+    private static native void nativeAchievements(boolean on);
+    private static native String nativeAchievement();
+
+    static void achievements(boolean on) {
+        try {
+            nativeAchievements(on);
+        } catch (UnsatisfiedLinkError ignored) {
+            // the game library is not loaded yet: SteamAwards.start comes again with SDL
+        }
+    }
+
     private long gameStateSince;  // when the checks began
 
     private final Runnable gameStateTick = new Runnable() {
@@ -605,10 +617,13 @@ public class GameActivity extends SDLActivity {
                     if (!now) stickView.setAlpha(buttonsAlpha);
                 }
             }
+            if (sdlReady)
+                for (String got = nativeAchievement(); got != null; got = nativeAchievement()) awards.gained(got);
             // SDL's joysticks run: the on-screen gamepad may be plugged in
             if (!sdlReady && org.libsdl.app.SDLControllerManager.fnJoysticksReady) {
                 sdlReady = true;
                 applyFpsLimit();
+                awards.start();
                 updateGamepad();  // the gamepad first: the game wants one for its controller method
                 syncInputMethod();
             }
@@ -696,6 +711,7 @@ public class GameActivity extends SDLActivity {
     final GraphicsPage graphics = new GraphicsPage(this);
     final GameFilesSection files = new GameFilesSection(this);
     SteamSign steam;  // Steam Cloud: the sign by the gear
+    SteamAwards awards;  // the account's achievements on the Steam page
     final StylePicker picker = new StylePicker(this);
     private Hud hud;
 
@@ -1317,14 +1333,13 @@ public class GameActivity extends SDLActivity {
     }
 
     // ---- "Работать в фоне" ("Производительность"): with it the game and the network go on behind other apps (libfnsdl
-    // keeps the GL context on a pbuffer, 30 FPS, sound paused; KeepRunningService keeps the process alive); without it
-    // the game waits as before. Not with the native Vulkan renderer (its swapchain is the window's).
+    // background.c: 30 FPS without the window, sound paused; KeepRunningService keeps the process alive); without it the
+    // game waits as before.
     private static native void nativeSetBackground(boolean background, boolean run);
     static volatile boolean inBackground;  // the voice of other players is not played then either
 
     private boolean backgroundRunWanted() {
-        String renderer = startedWith("FN_RENDERER");
-        return gamePrefs().getBoolean("backgroundRun", false) && (renderer == null || renderer.equals("gles"));
+        return gamePrefs().getBoolean("backgroundRun", false);
     }
 
     private void setBackground(boolean bg) {
@@ -1572,6 +1587,7 @@ public class GameActivity extends SDLActivity {
     private void showMenu(boolean on) {
         menuScrim.setVisibility(on ? View.VISIBLE : View.GONE);
         menuPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on && menuPage == 5) awards.opened();
         if (on) graphics.refresh();  // what runs now (written by the game after the menu was made)
         if (!on && netPage != null) netPage.onPause();  // the camera closes with the menu
         if (!on && netChat != null) {  // the chat's keyboard goes with the menu
@@ -1664,6 +1680,7 @@ public class GameActivity extends SDLActivity {
     private void showMenuPage(int i) {
         if (i != menuPage && netPage != null) netPage.onPause();  // leaving the network page: the camera closes
         menuPage = i;
+        if (i == 5 && menuPanel != null && menuPanel.getVisibility() == View.VISIBLE) awards.opened();
         getSharedPreferences("game", MODE_PRIVATE).edit().putInt("menuPage2", i).apply();
         for (int k = 0; k < menuPages.length; k++) menuPages[k].setVisibility(k == i ? View.VISIBLE : View.GONE);
         paintMenuTabs();
@@ -2445,17 +2462,12 @@ public class GameActivity extends SDLActivity {
         android.widget.CheckBox bgRun = new android.widget.CheckBox(this);
         bgRun.setText(Tr.t("Работать в фоне"));
         bgRun.setTextSize(15);
-        String rendererNow = startedWith("FN_RENDERER");
-        boolean glesNow = rendererNow == null || rendererNow.equals("gles");
         bgRun.setChecked(gamePrefs().getBoolean("backgroundRun", false));
-        bgRun.setEnabled(glesNow);
         bgRun.setOnCheckedChangeListener((b, on) -> gamePrefs().edit().putBoolean("backgroundRun", on).apply());
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bl.topMargin = dp(12);
         perf.addView(bgRun, bl);
-        perf.addView(menuNote(glesNow ? Tr.t("Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.")
-                : Tr.t("Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.")));
-        dimOff(glesNow, bgRun);
+        perf.addView(menuNote(Tr.t("Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.")));
         // mimalloc for the game's allocations (loader/alloc.c): the allocator is chosen when the game process starts
         android.widget.CheckBox malloc = new android.widget.CheckBox(this);
         malloc.setText(Tr.t("Распределитель памяти mimalloc (быстрее системного: меньше нагрузка ЦП на шаг игры)"));
@@ -2569,6 +2581,8 @@ public class GameActivity extends SDLActivity {
         View steamBox = new SteamSection(this).view();
         steamBox.setBackground(PadLook.choiceBox(this, false));
         steamPage.addView(steamBox, boxLp());
+        awards = new SteamAwards(this);
+        steamPage.addView(awards.view(), boxLp());
         android.widget.ScrollView steamScroll = new android.widget.ScrollView(this);
         steamScroll.addView(steamPage);
         menuPages[5] = steamScroll;
@@ -2613,6 +2627,7 @@ public class GameActivity extends SDLActivity {
         layer.addView(netChat.overlay(), cp);
         steam = new SteamSign(this, layer);
         steam.start();
+        awards.plates(layer);
 
         mLayout.addView(layer, new RelativeLayout.LayoutParams(
                 RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));

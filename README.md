@@ -45,6 +45,7 @@ straight through the phone's graphics driver.
 
 **Performance**
 - HUD with FPS, UPS, watts, CPU, GPU, RAM and ping
+- Keeps running in the background if you want it, with both renderers
 - FPS limit that saves battery and leaves the speed of the factory alone
 - Sounds kept in memory at 32, 16 or 8 bits, switched while playing
 - Optional compression of the game's textures and sounds to save storage
@@ -54,6 +55,8 @@ straight through the phone's graphics driver.
 - Download the game you own from Steam, choose its version, add or remove Space Age
 - The build from factorio.com updates itself in its own menu, or becomes the Steam version with one button
 - Saves synchronised with Steam Cloud, with a copy of every save that gets replaced
+- Your Steam achievements with their progress, the base game's and Space Age's; new ones earned on the phone can go to your
+  Steam account (off by default)
 - Sign-in with a password or a QR code. The password is not stored; the sign-in key is encrypted by Android Keystore
 - The key to factorio.com is kept inside the app, not in the game folder
 
@@ -65,7 +68,7 @@ The interface is available in 14 languages.
 |---|---|
 | **System** | Android 10 or newer, 64-bit ARM |
 | **Graphics** | OpenGL ES 3.2; Vulkan is optional |
-| **Game** | Factorio for Linux ARM64 (experimental 2.1 builds) |
+| **Game** | Factorio for Linux ARM64, 2.1.19 or newer |
 | **Storage** | About 2.5 GB for the base game, more with Space Age |
 
 ## Getting started
@@ -75,6 +78,13 @@ The interface is available in 14 languages.
 3. Choose the game: a folder, or the `.tar.xz` archive of the Linux ARM64 build from
    [factorio.com](https://www.factorio.com/download), or sign in to Steam and download it there. To look first, download the free demo from the app.
 4. Play. The gear on the screen opens controls, graphics, performance, network, chat and Steam.
+
+## Achievements on Steam
+
+With "Отправлять достижения в Steam" (Send achievements to Steam) on, an achievement the game gives appears in your Steam account
+within seconds. The game's own rules apply: with mods nothing counts. What an old save gives right after it is loaded is not sent by
+itself, the app asks first. This is not an official feature of Steam or of Factorio: it works through the open JavaSteam library, and
+what has been sent cannot be taken back. Use it at your own discretion.
 
 ## How it works
 

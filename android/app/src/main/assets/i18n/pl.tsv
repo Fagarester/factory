@@ -593,7 +593,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Текстуры сжаты	Tekstury zmniejszone
 Темы кнопок	Motywy przycisków
 Тест	Test
-Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Tylko z rendererem OpenGL ES („Grafika” → „Renderer”): z natywnym Vulkanem gra zatrzymuje się w tle.
 Только элементы одного вида: 	Tylko elementy jednego rodzaju: 
 Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	Naprawdę zmniejszyć tekstury na zawsze? Jedyna droga powrotu to odinstalowanie aplikacji i nowa instalacja gry od zera (pobrać z factorio.com lub rozpakować archiwum).\n\nTo potrwa kilka minut. Gra pokaże zmniejszone tekstury po ponownym uruchomieniu.
 Транспорт	Pojazd
@@ -1147,3 +1146,22 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Перейти на версию из Steam	Przejdź na wersję ze Steam
 На этом аккаунте Steam это не куплено.	To konto Steam tego nie posiada.
 Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными.	Gra z factorio.com stanie się wersją ze Steam i będzie aktualizowana tutaj. Zapisy, mody i ustawienia zostaną. Skompresowane tekstury i dźwięki wrócą do zwykłych.
+Достижения	Osiągnięcia
+Загружаю достижения из Steam…	Wczytuję osiągnięcia ze Steam…
+%d из %d	%d z %d
+%s из %s	%s z %s
+Получено: 	Zdobyte: 
+Есть у %.1f %% игроков.	Ma je %.1f %% graczy.
+Отправлять достижения в Steam	Wysyłaj osiągnięcia do Steam
+Достижение в Steam	Osiągnięcie w Steam
+Достижение	Osiągnięcie
+Засчитано после загрузки: %d	Przyznane po wczytaniu: %d
+Нажми, чтобы выбрать, что отправить в Steam.	Dotknij, aby wybrać, co wysłać do Steam.
+Нет связи со Steam. Отправлю при следующем запуске.	Brak połączenia ze Steam. Wyślę przy następnym uruchomieniu.
+Отправить в Steam?	Wysłać do Steam?
+Игра засчитала это сразу после загрузки сохранения или всё разом. Отметь, что отправить. Отменить отправленное нельзя.	Gra przyznała to tuż po wczytaniu zapisu albo wszystko naraz. Zaznacz, co wysłać. Wysłanego nie da się cofnąć.
+Отметить все	Zaznacz wszystko
+Не отправлять	Nie wysyłaj
+Отправить отмеченные	Wyślij zaznaczone
+Засчитано игрой, не отправлено: %d	Przyznane przez grę, niewysłane: %d
+Из твоего аккаунта Steam.	Z twojego konta Steam.

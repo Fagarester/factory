@@ -80,7 +80,7 @@ final class SteamSign {
     }
 
     private void state(int s, String name) {
-        if (s != SteamService.LOGIN && s != SteamService.UPDATE && s != SteamService.PLAN) sign.removeCallbacks(hide);
+        if (s != SteamService.LOGIN && s != SteamService.UPDATE && s != SteamService.PLAN && s != SteamService.ACHIEVEMENTS && s != SteamService.UNLOCKED) sign.removeCallbacks(hide);
         switch (s) {
             case SteamService.DOWN: show(R.drawable.ic_cloud_down); break;
             case SteamService.UP: show(R.drawable.ic_cloud_up); break;
@@ -100,6 +100,12 @@ final class SteamSign {
             case SteamService.UPDATE:
                 offer(name);
                 break;
+            case SteamService.UNLOCKED:
+                a.awards.unlocked(name);
+                break;
+            case SteamService.ACHIEVEMENTS:
+                a.awards.show(name);
+                break;
             case SteamService.PLAN:
                 planned(name);
                 break;
@@ -113,6 +119,7 @@ final class SteamSign {
 
     /** Signed in from the menu: the saves, the game's own sign-in, the versions. */
     void signedIn() {
+        a.awards.opened();
         if (watch == null) start();
         else SteamService.sync(a, "signed in");
     }

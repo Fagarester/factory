@@ -47,3 +47,11 @@ vk_core.c loader_init: with FN_VK_DRIVER_DIR / FN_VK_DRIVER_NAME / FN_VK_HOOKS (
 Графика → «Драйвер: … ▾» right of Vulkan, shown on Qualcomm / Adreno) the driver is loaded through libadrenotools
 (third_party/libadrenotools, tools/build-adrenotools.sh; its hook libraries in jniLibs, the APK keeps native libraries
 unpacked), else the system's libvulkan.so. A driver that fails: the system's, logged ("vk" log category).
+
+## The background ("Работать в фоне", since 0.476)
+
+fnsdl/background.c, both renderers. Vulkan: on pause `fnvk_drop_window` lets the swapchain and the surface go before Android
+destroys the window; the frames go on into the window image (`win.color`), not presented, 30 a second. SDL's pause and resume are
+taken from its events (DID_ENTER_BACKGROUND / DID_ENTER_FOREGROUND); after the resume the next swap makes a new surface and
+swapchain. With the setting off the same wait as with OpenGL ES (SDL_ANDROID_BLOCK_ON_PAUSE=0 for both now).
+Test in proot, without a swapchain: `FN_TEST_BACKGROUND=start:seconds[:0]`, log category sdl.

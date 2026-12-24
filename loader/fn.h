@@ -120,6 +120,11 @@ void fn_update_init(const char *program);
 void fn_update_open(const char *path);  // before the game opens a file to read
 int fn_update_trim(char *json, const char *const *gone, int n);
 
+// achieve.c: the achievements the game would tell Steam
+void fn_achieve_init(fn_image *img);
+void *fn_achieve_context(void);
+uint64_t fn_world_ticks(void);  // quickbar.c
+
 // steam.c: the game from Steam, without Steam
 uint64_t fn_steam_none(void);
 int fn_steam_init_api(const char *versions, char *err);

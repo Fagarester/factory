@@ -593,7 +593,6 @@ Vulkan-рендер не подходит к этой версии игры	Le r
 Текстуры сжаты	Textures réduites
 Темы кнопок	Thèmes des boutons
 Тест	Test
-Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Rendu OpenGL ES seulement (« Graphismes » → « Rendu ») : avec Vulkan natif, le jeu s’arrête en arrière-plan.
 Только элементы одного вида: 	Seulement des éléments d’un même type : 
 Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	Vraiment réduire les textures pour toujours ? Le seul retour possible est de désinstaller l’appli et de réinstaller le jeu à zéro (le télécharger sur factorio.com ou décompresser l’archive).\n\nCela prend quelques minutes. Le jeu affiche les textures réduites après un redémarrage.
 Транспорт	Véhicule
@@ -1147,3 +1146,22 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Перейти на версию из Steam	Passer à la version Steam
 На этом аккаунте Steam это не куплено.	Ce compte Steam ne le possède pas.
 Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными.	Le jeu de factorio.com devient la version Steam et se met à jour ici. Les sauvegardes, les mods et les réglages restent. Les textures et les sons compressés redeviennent normaux.
+Достижения	Succès
+Загружаю достижения из Steam…	Chargement des succès depuis Steam…
+%d из %d	%d sur %d
+%s из %s	%s sur %s
+Получено: 	Obtenu : 
+Есть у %.1f %% игроков.	%.1f %% des joueurs l'ont.
+Отправлять достижения в Steam	Envoyer les succès à Steam
+Достижение в Steam	Succès dans Steam
+Достижение	Succès
+Засчитано после загрузки: %d	Obtenus après le chargement : %d
+Нажми, чтобы выбрать, что отправить в Steam.	Touchez pour choisir ce qui va à Steam.
+Нет связи со Steam. Отправлю при следующем запуске.	Pas de connexion à Steam. Envoi au prochain démarrage.
+Отправить в Steam?	Envoyer à Steam ?
+Игра засчитала это сразу после загрузки сохранения или всё разом. Отметь, что отправить. Отменить отправленное нельзя.	Le jeu les a accordés juste après le chargement ou tous d'un coup. Cochez ce qu'il faut envoyer. Un envoi est irréversible.
+Отметить все	Tout cocher
+Не отправлять	Ne pas envoyer
+Отправить отмеченные	Envoyer les cochés
+Засчитано игрой, не отправлено: %d	Accordés par le jeu, non envoyés : %d
+Из твоего аккаунта Steam.	De votre compte Steam.

@@ -12,7 +12,10 @@ int fn_steam_init_api(const char *versions, char *err) {
   if (err) strcpy(err, "no Steam client here");  // SteamErrMsg: 1024 bytes
   return 2;  // k_ESteamAPIInitResult_NoSteamClient
 }
-void *fn_steam_context(void **data) { return data + 2; }  // {initializer, counter, the interface: none}
+void *fn_steam_context(void **data) {  // {initializer, counter, the interface: none}
+  void *a = fn_achieve_context();
+  return a ? a : data + 2;
+}
 
 // ldr x8, [x0]; ldr x8, [x8, #136] (#128 in 2.1.19); blr x8; tbnz w0, #0, on — "Steam is there: no notice"; then the
 // notice: Logging::log(file, line, 7, ...). Made to go on always.

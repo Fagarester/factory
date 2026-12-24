@@ -20,6 +20,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -30,7 +31,7 @@ import java.util.Map;
 public final class SteamService extends Service {
     static final String STATE = "com.factorynative.STEAM_STATE";
     /** States: DOWN and UP while saves move, LOOK while comparing, DONE, OFFLINE (it will be tried again), ASK (conflicts), DENIED (sign in again), LOGIN (the game's own sign-in came), UPDATE (name: a newer version), PLAN (name: "version|1 with Space Age|bytes", -1: could not be told). */
-    static final int LOOK = 0, DOWN = 1, UP = 2, DONE = 3, OFFLINE = 4, ASK = 5, DENIED = 6, LOGIN = 7, UPDATE = 8, PLAN = 9;
+    static final int LOOK = 0, DOWN = 1, UP = 2, DONE = 3, OFFLINE = 4, ASK = 5, DENIED = 6, LOGIN = 7, UPDATE = 8, PLAN = 9, ACHIEVEMENTS = 10, UNLOCKED = 11;
     private static final String CHANNEL = "steam";
     private static final int ID = 0x4E05, JOB = 0x4E06;
     private static final long SETTLE = 2500;  // ms after a save: several in a row go together, the file is whole
@@ -59,6 +60,24 @@ public final class SteamService extends Service {
             c.startForegroundService(new Intent(c, SteamService.class).putExtra("plan", version).putExtra("spaceAge", spaceAge));
         } catch (RuntimeException e) {
             android.util.Log.w("FNative", "Steam plan: " + e);
+        }
+    }
+
+    /** The account's achievements anew (SteamAwards): told by ACHIEVEMENTS, with what went wrong or nothing. */
+    static void achievements(Context c) {
+        try {
+            c.startForegroundService(new Intent(c, SteamService.class).putExtra("achievements", Locale.getDefault().getLanguage()));
+        } catch (RuntimeException e) {
+            android.util.Log.w("FNative", "Steam achievements: " + e);
+        }
+    }
+
+    /** What the game has given and Steam is to know (SteamAwards.gained): kept until Steam has it; told by UNLOCKED. */
+    static void unlock(Context c) {
+        try {
+            c.startForegroundService(new Intent(c, SteamService.class).putExtra("unlock", true));
+        } catch (RuntimeException e) {
+            android.util.Log.w("FNative", "Steam unlock: " + e);  // at the next start of the game
         }
     }
 
@@ -124,6 +143,20 @@ public final class SteamService extends Service {
             new Thread(() -> plan(i.getStringExtra("plan"), i.getBooleanExtra("spaceAge", false)), "steam-plan").start();
             return START_NOT_STICKY;
         }
+        if (i != null && i.getBooleanExtra("unlock", false)) {
+            synchronized (lock) {
+                planning++;
+            }
+            new Thread(this::unlockAll, "steam-unlock").start();
+            return START_NOT_STICKY;
+        }
+        if (i != null && i.getStringExtra("achievements") != null) {
+            synchronized (lock) {
+                planning++;
+            }
+            new Thread(() -> awards(i.getStringExtra("achievements")), "steam-awards").start();
+            return START_NOT_STICKY;
+        }
         String c = i == null ? null : i.getStringExtra("choices");
         synchronized (lock) {
             if (c != null)
@@ -174,6 +207,57 @@ public final class SteamService extends Service {
                 android.util.Log.w("FNative", "Steam plan: " + e);
             }
         tell(PLAN, version + "|" + (spaceAge ? 1 : 0) + "|" + bytes);
+        synchronized (lock) {
+            planning--;
+        }
+        end();
+    }
+
+    private static final Object UNLOCKING = new Object();
+
+    private void unlockAll() {
+        synchronized (UNLOCKING) {  // one after another
+            SteamLink.Key key = SteamAccount.key(this);
+            String now = SteamAwards.pending(this);
+            for (int tries = 0; key != null && !now.isEmpty() && SteamAwards.sends(this) && tries < 3; tries++, now = SteamAwards.pending(this))
+                try (SteamLink link = SteamLink.open(SteamAccount.device())) {
+                    link.logOn(key);
+                    for (String name : now.split(",")) {
+                        boolean fresh = SteamAchievements.unlock(link, name);
+                        SteamAwards.pending(this, name, false);
+                        SteamAwards.log(this, name + ": " + (fresh ? "Steam has it now" : "Steam had it already"));
+                        SteamAwards.kept(this).setLastModified(0);  // the list is old now
+                        tell(UNLOCKED, name);
+                    }
+                } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                    boolean again = e instanceof SteamLink.Lost && tries < 2;
+                    SteamAwards.log(this, "not sent, again " + (again ? "now: " : "at the next start: ") + e.getMessage());
+                    if (again) continue;
+                    tell(UNLOCKED, null);
+                    break;
+                }
+        }
+        synchronized (lock) {
+            planning--;
+        }
+        end();
+    }
+
+    private void awards(String language) {
+        String why = null;
+        SteamLink.Key key = SteamAccount.key(this);
+        if (key != null)
+            try (SteamLink link = SteamLink.open(SteamAccount.device())) {
+                String list = new String(QuickHttps.get(SteamAchievements.listUrl(language), 10000, 20000, 4 << 20), java.nio.charset.StandardCharsets.UTF_8);
+                link.logOn(key);
+                File f = SteamAwards.kept(this), t = new File(f.getPath() + ".new");
+                java.nio.file.Files.write(t.toPath(), SteamAchievements.fetch(link, list).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                java.nio.file.Files.move(t.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException | RuntimeException | OutOfMemoryError e) {
+                android.util.Log.w("FNative", "Steam achievements: " + e);
+                why = String.valueOf(e.getMessage());
+            }
+        tell(ACHIEVEMENTS, why);
         synchronized (lock) {
             planning--;
         }

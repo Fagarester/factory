@@ -347,7 +347,7 @@ SDL_DECLSPEC Sint32 SDLCALL SDL_DYNAPI_entry(Uint32 apiver, void *table, Uint32 
     return -1;
   }
   memcpy(table, &real, tablesize);
-  if (!fnvk_active() && !strcmp(real.SDL_GetPlatform(), "Android")) {
+  if (!strcmp(real.SDL_GetPlatform(), "Android") || getenv("FN_TEST_BACKGROUND")) {
     setenv("SDL_ANDROID_BLOCK_ON_PAUSE", "0", 1);  // background_live waits instead (or lets the game run on)
     bg_block_set = 1;
   }

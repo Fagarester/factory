@@ -342,6 +342,7 @@ __attribute__((visibility("default"))) jobjectArray Java_com_factorynative_GameA
 static volatile uint64_t view_made, view_sim, view_gone, view_count;
 static uint64_t game_view, seen_count;
 static int view_hooked;
+static volatile uint64_t world_from;  // the tick count when the world now shown came
 
 static void gamestate_init(fn_image *img) {
   static const int regs[2] = {0, 3};
@@ -361,11 +362,18 @@ int fn_in_game(void) {
     seen_count = count;
     if (!(view_sim & 0xff)) {
       game_view = view_made;
+      world_from = fn_tick_count;
       view_gone = 0;  // a view at the same address as an older, gone one
     }
   }
   if (game_view && view_gone == game_view) game_view = 0;
   return game_view != 0;
+}
+
+// Game ticks since the save was loaded (or the game begun)
+uint64_t fn_world_ticks(void) {
+  fn_in_game();
+  return fn_tick_count - world_from;
 }
 
 #ifdef __ANDROID__

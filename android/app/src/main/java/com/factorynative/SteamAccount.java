@@ -52,7 +52,8 @@ final class SteamAccount {
 
     /** Signed out on this device; the guard stays (the next sign-in needs no code), the saves stay. */
     static void forget(Context c) {
-        prefs(c).edit().remove("token").remove("gameKey").commit();
+        prefs(c).edit().remove("token").remove("gameKey").remove("achievementsSend").remove("achievementsPending").remove("achievementsHeld").commit();
+        SteamAwards.kept(c).delete();
     }
 
     /** The game's own sign-in got by this account (FactorioLogin): {name, key}, or null. */

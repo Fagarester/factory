@@ -75,6 +75,8 @@ final class SteamLink implements Closeable {
     }
 
     final SteamClient client;
+    /** Answers to stored achievements (SteamAchievements). */
+    final SteamAchievements.Store store = new SteamAchievements.Store();
     private final Thread loop;
     private final String device;
     private volatile boolean closed;
@@ -84,6 +86,9 @@ final class SteamLink implements Closeable {
     private SteamLink(ProtocolTypes way, String device) {
         this.device = device;
         client = new SteamClient(SteamConfiguration.create(b -> b.withProtocolTypes(way).withConnectionTimeout(12000L)));
+        // before the connection: the library goes through its handlers on the network thread, one added later breaks that off
+        // (ConcurrentModificationException, "disconnected")
+        client.addHandler(store);
         CallbackManager m = new CallbackManager(client);
         m.subscribe(ConnectedCallback.class, c -> connected.complete(null));
         m.subscribe(DisconnectedCallback.class, c -> {

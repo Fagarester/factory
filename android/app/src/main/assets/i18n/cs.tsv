@@ -593,7 +593,6 @@ Vulkan-рендер не подходит к этой версии игры	Rend
 Текстуры сжаты	Textury zmenšeny
 Темы кнопок	Motivy tlačítek
 Тест	Test
-Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Jen s rendererem OpenGL ES („Grafika“ → „Renderer“): s nativním Vulkanem se hra na pozadí zastaví.
 Только элементы одного вида: 	Jen prvky jednoho druhu: 
 Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	Opravdu navždy zmenšit textury? Jediná cesta zpět je odinstalovat aplikaci a nainstalovat hru znovu od nuly (stáhnout z factorio.com nebo rozbalit archiv).\n\nTrvá to pár minut. Hra ukáže zmenšené textury po restartu.
 Транспорт	Vozidlo
@@ -1147,3 +1146,22 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Перейти на версию из Steam	Přejít na verzi ze Steamu
 На этом аккаунте Steam это не куплено.	Tento účet Steam to nevlastní.
 Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными.	Hra z factorio.com se stane verzí ze Steamu a bude se aktualizovat zde. Uložené hry, mody a nastavení zůstanou. Komprimované textury a zvuky budou zase obyčejné.
+Достижения	Achievementy
+Загружаю достижения из Steam…	Načítám achievementy ze Steamu…
+%d из %d	%d z %d
+%s из %s	%s z %s
+Получено: 	Získáno: 
+Есть у %.1f %% игроков.	Má ho %.1f %% hráčů.
+Отправлять достижения в Steam	Posílat achievementy na Steam
+Достижение в Steam	Achievement ve Steamu
+Достижение	Achievement
+Засчитано после загрузки: %d	Uděleno po načtení: %d
+Нажми, чтобы выбрать, что отправить в Steam.	Klepni a vyber, co poslat na Steam.
+Нет связи со Steam. Отправлю при следующем запуске.	Není spojení se Steamem. Pošlu při příštím spuštění.
+Отправить в Steam?	Poslat na Steam?
+Игра засчитала это сразу после загрузки сохранения или всё разом. Отметь, что отправить. Отменить отправленное нельзя.	Hra to udělila hned po načtení nebo vše najednou. Označ, co poslat. Odeslané nejde vrátit.
+Отметить все	Označit vše
+Не отправлять	Neposílat
+Отправить отмеченные	Poslat označené
+Засчитано игрой, не отправлено: %d	Uděleno hrou, neodesláno: %d
+Из твоего аккаунта Steam.	Z tvého účtu Steam.

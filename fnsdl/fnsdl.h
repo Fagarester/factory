@@ -33,7 +33,7 @@ extern SDL_Window *vk_win;  // the window of the Vulkan renderer
 extern int vk_android;      // Vulkan on Android: the window has no OpenGL, fnvk presents itself
 
 // background.c: "Работать в фоне" and the game's audio devices
-extern int bg_block_set;  // SDL_ANDROID_BLOCK_ON_PAUSE=0 was set: the waiting is ours (OpenGL ES on Android)
+extern int bg_block_set;  // SDL_ANDROID_BLOCK_ON_PAUSE=0 was set: the waiting is ours (Android)
 int background_swap(void);        // in the background on our pbuffer: the swap is only paced; 1 = done
 void bg_note_context(void);       // at each swap while the window shows
 void background_live(void);       // at each event poll

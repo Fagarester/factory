@@ -278,6 +278,7 @@ int fn_load(fn_image *img, const char *path) {
   fn_scene_init(img);  // the menu's scenes under the FPS limit (scene.c)
   fn_quickbar_init(img);
   fn_sound_init(img);  // the sounds' unused buffers (sound.c)
+  fn_achieve_init(img);  // the achievements Steam would be told (achieve.c)
   fn_steam_patch(img);  // no notice about Steam (steam.c)
   fn_vehicle_init(img);  // the driving keys' vehicle (vehicle.c)
   fn_vibrate_init(img);

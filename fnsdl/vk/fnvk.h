@@ -9,3 +9,4 @@ void fnvk_set_window_size_fn(void (*fn)(int *w, int *h));
 void fnvk_swap(void);                                 // end of frame (SDL_GL_SwapWindow)
 int fnvk_read_window(int w, int h, void *rgba);       // last frame, GL row order (screenshots)
 void fnvk_set_native_window(void *anw);                // Android: present to this ANativeWindow (NULL: paused)
+void fnvk_drop_window(void);                           // between frames: the swapchain and the surface go now

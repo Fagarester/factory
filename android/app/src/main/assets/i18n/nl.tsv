@@ -593,7 +593,6 @@ Vulkan-рендер не подходит к этой версии игры	De V
 Текстуры сжаты	Texturen verkleind
 Темы кнопок	Knopthema's
 Тест	Test
-Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Alleen met de OpenGL ES-renderer („Grafisch” → „Renderer”): met native Vulkan stopt het spel op de achtergrond.
 Только элементы одного вида: 	Alleen elementen van één soort: 
 Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	De texturen echt voorgoed verkleinen? De enige weg terug is de app verwijderen en het spel helemaal opnieuw installeren (downloaden van factorio.com of het archief uitpakken).\n\nHet duurt een paar minuten. Het spel toont de verkleinde texturen na een herstart.
 Транспорт	Voertuig
@@ -1147,3 +1146,22 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Перейти на версию из Steam	Overstappen op de Steam-versie
 На этом аккаунте Steam это не куплено.	Dit Steam-account bezit dit niet.
 Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными.	Het spel van factorio.com wordt de Steam-versie en wordt hier bijgewerkt. Opgeslagen spellen, mods en instellingen blijven. Gecomprimeerde texturen en geluiden worden weer gewoon.
+Достижения	Prestaties
+Загружаю достижения из Steam…	Prestaties worden van Steam geladen…
+%d из %d	%d van %d
+%s из %s	%s van %s
+Получено: 	Behaald: 
+Есть у %.1f %% игроков.	%.1f %% van de spelers heeft deze.
+Отправлять достижения в Steam	Prestaties naar Steam sturen
+Достижение в Steam	Prestatie in Steam
+Достижение	Prestatie
+Засчитано после загрузки: %d	Gegeven na het laden: %d
+Нажми, чтобы выбрать, что отправить в Steam.	Tik om te kiezen wat naar Steam gaat.
+Нет связи со Steam. Отправлю при следующем запуске.	Geen verbinding met Steam. Wordt bij de volgende start verstuurd.
+Отправить в Steam?	Naar Steam sturen?
+Игра засчитала это сразу после загрузки сохранения или всё разом. Отметь, что отправить. Отменить отправленное нельзя.	Het spel gaf dit meteen na het laden of alles tegelijk. Vink aan wat verstuurd moet worden. Wat verstuurd is, kan niet ongedaan worden gemaakt.
+Отметить все	Alles aanvinken
+Не отправлять	Niet sturen
+Отправить отмеченные	Aangevinkte sturen
+Засчитано игрой, не отправлено: %d	Door het spel gegeven, niet verstuurd: %d
+Из твоего аккаунта Steam.	Van je Steam-account.

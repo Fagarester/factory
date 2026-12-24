@@ -537,7 +537,6 @@ ANGLE (системный, OpenGL ES через Vulkan)	ANGLE (system, OpenGL ES
 Сжато %d из %d PNG, %d МБ → %d МБ. Игра покажет их после перезапуска (кэш атласов соберётся заново, первая загрузка дольше).\nОтчёт: Download/FactorioNative/compression-report.txt	Shrunk %d of %d PNG, %d MB → %d MB. The game shows them after a restart (the atlas cache is built again, the first load takes longer).\nReport: Download/FactorioNative/compression-report.txt
 Работать в фоне	Run in the background
 Свёрнутая игра не останавливается: фабрика, сеть и чат работают дальше, звук не играет. В шторке висит уведомление. Тратит батарею.	The minimized game does not stop: the factory, the network and the chat go on, no sound plays. A notification stays in the shade. Uses battery.
-Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	OpenGL ES renderer only (“Graphics” → “Renderer”): with native Vulkan the game stops in the background.
 Работа в фоне	Background work
 FNative работает в фоне	FNative runs in the background
 Игра и сеть не остановлены. Звук выключен. Нажми, чтобы вернуться.	The game and the network are not stopped. Sound is off. Tap to return.
@@ -1148,3 +1147,22 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Перейти на версию из Steam	Switch to the Steam version
 На этом аккаунте Steam это не куплено.	This Steam account does not own it.
 Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными.	The game from factorio.com becomes the Steam version and is updated here. Saves, mods and settings stay. Compressed textures and sounds become the usual ones.
+Достижения	Achievements
+Загружаю достижения из Steam…	Loading the achievements from Steam…
+%d из %d	%d of %d
+%s из %s	%s of %s
+Получено: 	Reached: 
+Есть у %.1f %% игроков.	%.1f %% of the players have it.
+Отправлять достижения в Steam	Send achievements to Steam
+Достижение в Steam	Achievement in Steam
+Достижение	Achievement
+Засчитано после загрузки: %d	Given after loading: %d
+Нажми, чтобы выбрать, что отправить в Steam.	Tap to choose what goes to Steam.
+Нет связи со Steam. Отправлю при следующем запуске.	No connection to Steam. It will be sent at the next start.
+Отправить в Steam?	Send to Steam?
+Игра засчитала это сразу после загрузки сохранения или всё разом. Отметь, что отправить. Отменить отправленное нельзя.	The game gave these right after a save was loaded, or all at once. Mark what to send. What is sent cannot be undone.
+Отметить все	Mark all
+Не отправлять	Do not send
+Отправить отмеченные	Send the marked
+Засчитано игрой, не отправлено: %d	Given by the game, not sent: %d
+Из твоего аккаунта Steam.	From your Steam account.

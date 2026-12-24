@@ -593,7 +593,6 @@ Vulkan-рендер не подходит к этой версии игры	Ní 
 Текстуры сжаты	Uigeachtaí laghdaithe
 Темы кнопок	Téamaí cnaipí
 Тест	Tástáil
-Только с рендером OpenGL ES («Графика» → «Рендер»): у нативного Vulkan игра в фоне останавливается.	Rindreálaí OpenGL ES amháin («Grafaic» → «Rindreálaí»): le Vulkan dúchasach stopann an cluiche sa chúlra.
 Только элементы одного вида: 	Eilimintí de chineál amháin amháin: 
 Точно сжать текстуры навсегда? Обратно — только удаление приложения и новая установка игры с нуля (скачать с factorio.com или распаковать архив).\n\nЭто займёт несколько минут. Сжатые текстуры игра покажет после перезапуска.	An bhfuil tú cinnte na huigeachtaí a laghdú go deo? An t-aon bhealach ar ais ná an aip a dhíshuiteáil agus an cluiche a shuiteáil arís ón tús (é a íoslódáil ó factorio.com nó an chartlann a dhíphacáil).\n\nTógann sé cúpla nóiméad. Taispeánann an cluiche na huigeachtaí laghdaithe tar éis atosaithe.
 Транспорт	Feithicil
@@ -1147,3 +1146,22 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Перейти на версию из Steam	Athraigh go leagan Steam
 На этом аккаунте Steam это не куплено.	Níl sé seo ag an gcuntas Steam seo.
 Игра с factorio.com станет версией из Steam и будет обновляться здесь. Сохранения, моды и настройки останутся. Сжатые текстуры и звуки станут обычными.	Beidh an cluiche ó factorio.com ina leagan Steam agus nuashonrófar anseo é. Fanann na cluichí sábháilte, na modanna agus na socruithe. Beidh uigeachtaí agus fuaimeanna comhbhrúite mar is gnách arís.
+Достижения	Gnóthachtálacha
+Загружаю достижения из Steam…	Gnóthachtálacha á lódáil ó Steam…
+%d из %d	%d as %d
+%s из %s	%s as %s
+Получено: 	Bainte amach: 
+Есть у %.1f %% игроков.	Tá sé ag %.1f %% de na himreoirí.
+Отправлять достижения в Steam	Seol gnóthachtálacha chuig Steam
+Достижение в Steam	Gnóthachtáil in Steam
+Достижение	Gnóthachtáil
+Засчитано после загрузки: %d	Tugtha tar éis lódála: %d
+Нажми, чтобы выбрать, что отправить в Steam.	Tapáil chun a roghnú cad a théann chuig Steam.
+Нет связи со Steam. Отправлю при следующем запуске.	Níl nasc le Steam. Seolfar é ag an gcéad tosú eile.
+Отправить в Steam?	Seol chuig Steam?
+Игра засчитала это сразу после загрузки сохранения или всё разом. Отметь, что отправить. Отменить отправленное нельзя.	Thug an cluiche iad seo díreach tar éis lódála nó go léir le chéile. Marcáil cad atá le seoladh. Ní féidir an rud a seoladh a chealú.
+Отметить все	Marcáil gach ceann
+Не отправлять	Ná seol
+Отправить отмеченные	Seol na cinn mharcáilte
+Засчитано игрой, не отправлено: %d	Tugtha ag an gcluiche, gan seoladh: %d
+Из твоего аккаунта Steam.	Ó do chuntas Steam.

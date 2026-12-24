@@ -82,6 +82,7 @@ final class SteamSection {
                     Tr.t("Выйти"), () -> {
                         SteamAccount.forget(a);
                         fill();
+                        a.awards.show(null);
                         PadLook.rows(a, box);
                     }));
         }

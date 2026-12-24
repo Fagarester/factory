@@ -6,16 +6,21 @@
 //
 // Background ("Производительность" -> "Работать в фоне"; libfnative's fn_app_background / fn_background_run, set by
 // GameActivity on pause/resume). SDL is told not to block on pause (SDL_ANDROID_BLOCK_ON_PAUSE=0 in SDL_DYNAPI_entry,
-// OpenGL ES only); we do it ourselves when the setting is off — the main thread waits as SDL did. With it on, the
+// both renderers); we do it ourselves when the setting is off — the main thread waits as SDL did. With it on, the
 // game goes on: SDL lets the GL context go (its window surface is gone), so the context is made current again on a
 // small pbuffer (or none), the game keeps drawing there and SwapWindow only paces it to 30 FPS. The game's sound is
 // paused in the background either way; SDL's own resume makes the window surface current again.
+// Vulkan has no context to lose: the swapchain and its surface go before Android takes the window, the frames are drawn
+// into the renderer's own window image and not presented; the new window gets a new swapchain. Whether SDL is paused is
+// told by its events.
 #include <EGL/egl.h>
 #include <dlfcn.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "fnsdl.h"
+#include "vk/fnvk.h"
 
 #define sdllog(...) FNLOG(FNLOG_SDL, __VA_ARGS__)
 
@@ -66,6 +71,7 @@ void game_audio_live(void) {
 // ---------------------------------------------------------------- background run
 int bg_block_set;
 static int bg_audio_paused, bg_gl;
+static int bg_vk, sdl_paused;  // Vulkan: running on without the window; between SDL's pause and its resume
 static EGLDisplay bg_dpy = EGL_NO_DISPLAY;
 static EGLContext bg_ctx = EGL_NO_CONTEXT;
 static EGLSurface bg_surf = EGL_NO_SURFACE;
@@ -79,11 +85,23 @@ static struct {
   EGLSurface (*CreatePbufferSurface)(EGLDisplay, EGLConfig, const EGLint *);
 } egl;
 
+// SDL's pause and resume as it does them (Vulkan)
+static bool SDLCALL watch(void *user, SDL_Event *e) {
+  if (e->type == SDL_EVENT_DID_ENTER_BACKGROUND) sdl_paused = 1;
+  if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) sdl_paused = 0;
+  return true;
+}
+
 // everything the background run needs: the app's state and EGL (looked up once)
 static int bg_ready(void) {
   static int tried, ok;
   if (tried) return ok;
   tried = 1;
+  if (fnvk_active()) {
+    ok = app.app_background && app.background_run;
+    if (ok) real.SDL_AddEventWatch(watch, NULL);
+    return ok;
+  }
   void *e = dlopen("libEGL.so", RTLD_NOW);
   if (e) {
     egl.GetCurrentContext = (EGLContext (*)(void))dlsym(e, "eglGetCurrentContext");
@@ -103,7 +121,7 @@ static int active(void) { return bg_block_set && bg_ready(); }
 
 /* The game's context, noted at each swap while the window shows: made current again in the background. */
 void bg_note_context(void) {
-  if (!active() || bg_gl) return;
+  if (!active() || bg_gl || fnvk_active()) return;
   EGLContext c = egl.GetCurrentContext();
   if (c != EGL_NO_CONTEXT) {
     bg_ctx = c;
@@ -123,9 +141,19 @@ static void bg_pause_audio(int pause) {
 
 /* SDL gave the context up (its pause) and has not taken it back (its resume needs the window surface and focus,
  * which come after the activity's onResume). */
-static int context_gone(void) { return bg_ctx != EGL_NO_CONTEXT && egl.GetCurrentContext() == EGL_NO_CONTEXT; }
+static int context_gone(void) {
+  if (fnvk_active()) return sdl_paused;
+  return bg_ctx != EGL_NO_CONTEXT && egl.GetCurrentContext() == EGL_NO_CONTEXT;
+}
 
 static void keep_running(void) {
+  if (fnvk_active()) {
+    if (bg_vk || (!sdl_paused && !app.app_background())) return;
+    bg_vk = 1;
+    fnvk_drop_window();
+    sdllog("background: running, Vulkan without a window");
+    return;
+  }
   if (!context_gone()) return;  // SDL holds it (the window) or it is on the pbuffer already
   if (bg_surf == EGL_NO_SURFACE) {
     EGLint id = 0, n = 0;
@@ -143,7 +171,50 @@ static void keep_running(void) {
   }
 }
 
+/* FN_TEST_BACKGROUND=start:seconds[:0] (a test, proot): the app is in the background from start for that long, with the
+ * setting on (:0 off), and SDL tells its pause and resume; frames and ticks per second are logged every 2 s. */
+static double test_from, test_to;
+static int test_run = 1;
+static double test_time(void) {
+  static double t0;
+  if (!t0) t0 = fnsdl_now();
+  return fnsdl_now() - t0;
+}
+static int test_background(void) { return test_time() >= test_from && test_time() < test_to; }
+static int test_background_run(void) { return test_run; }
+static void test_live(void) {
+  static int state = -1, told;
+  static double last;
+  static long frames;
+  static uint64_t ticks;
+  if (state == -2) return;
+  if (state == -1) {
+    const char *e = getenv("FN_TEST_BACKGROUND");
+    double len = 0;
+    if (!e || sscanf(e, "%lf:%lf:%d", &test_from, &len, &test_run) < 2) {
+      state = -2;
+      return;
+    }
+    state = 0;
+    test_to = test_from + len;
+    app.app_background = test_background;
+    app.background_run = test_background_run;
+  }
+  frames++;
+  if (told != test_background()) {
+    told = !told;
+    SDL_Event e = {.type = told ? SDL_EVENT_DID_ENTER_BACKGROUND : SDL_EVENT_DID_ENTER_FOREGROUND};
+    real.SDL_PushEvent(&e);
+  }
+  double t = test_time();
+  uint64_t k = app.game_ticks ? app.game_ticks() : 0;
+  if (t - last < 2) return;
+  if (last) sdllog("test: %s %.1f polls/s, %.1f ticks/s", told ? "BACKGROUND" : "window    ", frames / (t - last), (double)(k - ticks) / (t - last));
+  last = t, frames = 0, ticks = k;
+}
+
 void background_live(void) {
+  test_live();
   if (!active()) return;
   int bg = app.app_background();
   bg_pause_audio(bg);
@@ -157,14 +228,25 @@ void background_live(void) {
   // as SDL's own pause: the main thread waits until the app is back AND SDL has the context again (SDL_PumpEvents
   // waits up to 100 ms for Android's lifecycle events, so SDL's pause and resume run from here)
   sdllog("background: paused");
-  while ((app.app_background() || context_gone()) && !app.background_run()) real.SDL_PumpEvents();
+  if (fnvk_active()) fnvk_drop_window();
+  while ((app.app_background() || context_gone()) && !app.background_run() && !real.SDL_HasEvent(SDL_EVENT_QUIT)) {
+    real.SDL_PumpEvents();
+    test_live();
+    real.SDL_Delay(5);  // SDL itself may not be paused yet: its pump does not wait then
+  }
   sdllog("background: back");
   bg_pause_audio(app.app_background());
   if (app.background_run() && app.app_background()) keep_running();  // the setting was switched on meanwhile
 }
 
-/* The game's context is on our pbuffer now (not the window's surface). */
+/* The game's context is on our pbuffer now (not the window's surface); Vulkan: it draws without the window. */
 int bg_on_pbuffer(void) {
+  if (bg_vk) {
+    if (sdl_paused || app.app_background()) return 1;
+    bg_vk = 0;  // the next swap takes the window SDL has now
+    sdllog("background: window back");
+    return 0;
+  }
   if (!bg_gl) return 0;
   if (egl.GetCurrentContext() == bg_ctx && egl.GetCurrentSurface(EGL_DRAW) == bg_surf) return 1;
   bg_gl = 0;  // SDL's resume made the window surface current again (or let the context go: made current again)
@@ -177,6 +259,10 @@ int bg_on_pbuffer(void) {
 int background_swap(void) {
   if (active() && app.background_run()) keep_running();  // SDL's pause came in a call other than ours
   if (!bg_on_pbuffer()) return 0;
+  if (bg_vk) {  // the frame has to end all the same
+    fnvk_set_native_window(NULL);
+    fnvk_swap();
+  }
   static double next;
   double now = fnsdl_now();
   if (next < now - 1.0 / 30) next = now;
