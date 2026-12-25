@@ -119,6 +119,7 @@ final class SteamSign {
 
     /** Signed in from the menu: the saves, the game's own sign-in, the versions. */
     void signedIn() {
+        a.awards.start();
         a.awards.opened();
         if (watch == null) start();
         else SteamService.sync(a, "signed in");

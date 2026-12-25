@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Steam's card: as the demo's, in a slightly deeper blue than the sign-in button (SteamWindow.blueButton), darker while pressed -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <gradient android:angle="270" android:startColor="#FF107DBA" android:endColor="#FF1B4AAB" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="12dp" />
+            <gradient android:angle="270" android:startColor="#FF149FEB" android:endColor="#FF2462E0" />
+        </shape>
+    </item>
+</selector>

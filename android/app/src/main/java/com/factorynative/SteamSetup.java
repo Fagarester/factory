@@ -323,7 +323,7 @@ final class SteamSetup implements SteamSignIn.View {
                 });
             } catch (SteamLink.Denied e) {
                 if (l != null) l.close();
-                SteamAccount.forget(a);
+                SteamAccount.expired(a);
                 ui(of, () -> signIn(Tr.t("Steam просит войти снова.")));
             } catch (SteamDepot.NotOwned e) {
                 l.close();
@@ -738,6 +738,11 @@ final class SteamSetup implements SteamSignIn.View {
             ready.set(game);
             try {
                 if (!stop.get()) SteamService.gameLogin(a, l, game);  // before the first start: no restart for it
+                try {
+                    if (!stop.get()) SteamAwards.load(a, l, Locale.getDefault().getLanguage());  // the game begins with what is reached
+                } catch (IOException e) {
+                    android.util.Log.w("FNative", "Steam achievements: " + e);
+                }
                 if (!stop.get()) SteamService.run(a, l, new File(game, SAVES), true, null, count, stop, 0);
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 android.util.Log.w("FNative", "Steam saves: " + e);  // again at the game's start

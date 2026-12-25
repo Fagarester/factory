@@ -56,7 +56,7 @@ straight through the phone's graphics driver.
 - The build from factorio.com updates itself in its own menu, or becomes the Steam version with one button
 - Saves synchronised with Steam Cloud, with a copy of every save that gets replaced
 - Your Steam achievements with their progress, the base game's and Space Age's; new ones earned on the phone can go to your
-  Steam account (off by default)
+  Steam account (can be switched off)
 - Sign-in with a password or a QR code. The password is not stored; the sign-in key is encrypted by Android Keystore
 - The key to factorio.com is kept inside the app, not in the game folder
 
@@ -81,10 +81,11 @@ The interface is available in 14 languages.
 
 ## Achievements on Steam
 
-With "Отправлять достижения в Steam" (Send achievements to Steam) on, an achievement the game gives appears in your Steam account
-within seconds. The game's own rules apply: with mods nothing counts. What an old save gives right after it is loaded is not sent by
-itself, the app asks first. This is not an official feature of Steam or of Factorio: it works through the open JavaSteam library, and
-what has been sent cannot be taken back. Use it at your own discretion.
+"Отправлять достижения в Steam" (Send achievements to Steam) on the Steam page is on by default. An achievement the game gives
+appears in your Steam account within seconds; the counters of the others follow with your saves, every five minutes and when you
+leave the game. The game's own rules apply: with mods nothing counts. What an old save gives right after it is loaded is not sent
+by itself, the app asks first. This is not an official feature of Steam or of Factorio: it works through the open JavaSteam
+library, and what has been sent cannot be taken back. Use it at your own discretion.
 
 ## How it works
 

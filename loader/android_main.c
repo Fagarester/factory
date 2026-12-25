@@ -106,6 +106,7 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char **argv) {
   // to its closed log and locked a destroyed mutex: the process hung (9300+, Mali, 0.179). The game has saved
   // everything before "Goodbye".
   fn_log("game ended (%d): leaving the process", r);
+  fn_achieve_leave();
   fflush(NULL);
   _exit(r);
 }

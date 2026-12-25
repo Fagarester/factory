@@ -42,7 +42,15 @@ final class SteamAwards {
     }
 
     static File kept(android.content.Context c) {
-        return new File(c.getFilesDir(), "steam-achievements-3.json");
+        return new File(c.getFilesDir(), "steam-achievements-4.json");
+    }
+
+    /** The list and the account's stats, kept. */
+    static void load(android.content.Context c, SteamLink link, String language) throws IOException {
+        String list = new String(QuickHttps.get(SteamAchievements.listUrl(language), 10000, 20000, 4 << 20), StandardCharsets.UTF_8);
+        File f = kept(c), t = new File(f.getPath() + ".new");
+        Files.write(t.toPath(), SteamAchievements.fetch(link, list).getBytes(StandardCharsets.UTF_8));
+        Files.move(t.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     View view() {
@@ -52,36 +60,57 @@ final class SteamAwards {
         return box;
     }
 
-    // ---- sending: what the game gives (loader/achieve.c) goes to Steam, when the player has switched it on. What it gives right
+    // ---- sending: what the game gives (loader/achieve.c) goes to Steam, unless the player has switched it off. What it gives right
     // after a save is loaded, or many at once, is held: old saves give all they have ever reached; the player chooses.
 
-    private static final String PENDING = "achievementsPending", HELD = "achievementsHeld";  // to go; to be asked for
     private static final int MANY = 3;
 
+    static SteamQueue queue(android.content.Context c) {
+        return new SteamQueue(folder(c));
+    }
+
+    private static File folder(android.content.Context c) {
+        return new File(c.getFilesDir(), "steam-awards");
+    }
+
+    private static File off(android.content.Context c) {
+        return new File(folder(c), "off");
+    }
+
+    /** On unless the player has switched it off; that stays so, whoever signs in. */
     static boolean sends(android.content.Context c) {
-        return SteamAccount.signedIn(c) && SteamAccount.prefs(c).getBoolean("achievementsSend", false);
+        return SteamAccount.signedIn(c) && !off(c).exists();
     }
 
-    /** Names given by the game that go to Steam as soon as they can. */
-    static String pending(android.content.Context c) {
-        return SteamAccount.prefs(c).getString(PENDING, "");
+    private static void send(android.content.Context c, boolean on) {
+        try {
+            if (on) off(c).delete();
+            else {
+                Files.createDirectories(folder(c).toPath());
+                off(c).createNewFile();
+            }
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        if (!on) nothing(c);  // nothing goes later either
     }
 
-    static void pending(android.content.Context c, String name, boolean add) {
-        change(c, PENDING, name, add);
+    /** Nothing waits any more: switched off, signed out, or another account. */
+    static void nothing(android.content.Context c) {
+        queue(c).clear();
+        countersFile(c).delete();
     }
 
-    private static synchronized void change(android.content.Context c, String list, String name, boolean add) {
-        java.util.Set<String> s = names(c, list);
-        if (add) s.add(name);
-        else s.remove(name);
-        SteamAccount.prefs(c).edit().putString(list, String.join(",", s)).commit();
-    }
-
-    private static java.util.Set<String> names(android.content.Context c, String list) {
-        java.util.Set<String> s = new java.util.TreeSet<>(java.util.Arrays.asList(SteamAccount.prefs(c).getString(list, "").split(",")));
-        s.remove("");
-        return s;
+    /** What 0.482–0.487 kept in the preferences. */
+    private static void fromBefore(android.content.Context c) {
+        android.content.SharedPreferences p = SteamAccount.prefs(c);
+        if (!p.contains("achievementsSend") && !p.contains("achievementsPending") && !p.contains("achievementsHeld")) return;
+        if (!p.getBoolean("achievementsSend", true)) send(c, false);
+        else {
+            for (String n : p.getString("achievementsPending", "").split(",")) queue(c).add(SteamQueue.GO, n);
+            for (String n : p.getString("achievementsHeld", "").split(",")) queue(c).add(SteamQueue.ASK, n);
+        }
+        p.edit().remove("achievementsSend").remove("achievementsPending").remove("achievementsHeld").commit();
     }
 
     /** Download/FactorioNative/achievements.txt: what the game gave and what became of it. */
@@ -95,11 +124,79 @@ final class SteamAwards {
         }
     }
 
-    /** The game process: the loader takes the achievements down only while the test is on; what was not sent goes now. */
+    private static final long OFTEN = 5 * 60 * 1000L, ANEW = 15000;
+    private boolean started, given;
+
+    /**
+     * The game process, and when the switch is changed or the account comes or goes: the loader takes the achievements down only while they are to be sent; what
+     * was not sent goes now. At the start the game gets what the account has (loader/achieve.c): anew from Steam, or, without an
+     * answer in time, as it was last known.
+     */
     void start() {
-        boolean on = sends(a) && SteamUpdate.fromSteam(a.gameDir());
+        fromBefore(a);
+        boolean steam = SteamAccount.signedIn(a) && SteamUpdate.fromSteam(a.gameDir()), on = sends(a) && steam;
         GameActivity.achievements(on);
-        if (on && !pending(a).isEmpty()) SteamService.unlock(a);
+        if (on) waiting();
+        if (started || !steam) return;
+        started = true;
+        asked = System.currentTimeMillis();
+        SteamService.achievements(a);
+        box.postDelayed(this::give, ANEW);
+        box.postDelayed(this::often, OFTEN);
+    }
+
+    private void give() {
+        if (given || !started) return;
+        try {
+            java.util.Map<String, Integer> m = SteamAchievements.forGame(new String(Files.readAllBytes(kept(a).toPath()), StandardCharsets.UTF_8));
+            int[] v = new int[m.size()];
+            int i = 0;
+            for (int x : m.values()) v[i++] = x;
+            GameActivity.steamAccount(m.keySet().toArray(new String[0]), v);
+            given = true;
+        } catch (IOException | JSONException e) {
+            // nothing known of the account yet: when it comes
+        }
+    }
+
+    private void often() {
+        collect();
+        box.postDelayed(this::often, OFTEN);
+    }
+
+    /** The game's counters off to Steam, and what could not go before: every five minutes, and when the game goes to the background. */
+    void collect() {
+        if (!sends(a) || !SteamUpdate.fromSteam(a.gameDir())) return;
+        GameActivity.steamCounters();
+        waiting();
+    }
+
+    private void waiting() {
+        if (!queue(a).names(SteamQueue.GO).isEmpty() || countersFile(a).isFile()) SteamService.unlock(a, false);
+    }
+
+    /** The end of the game (its own thread, the last moment): what it gave just now, and the counters it has written. */
+    void leaving(List<String> last) {
+        if (off(a).exists() || !SteamUpdate.fromSteam(a.gameDir())) return;
+        synchronized (came) {
+            came.addAll(last);
+        }
+        sorted();
+        SteamService.unlock(a, true);
+    }
+
+    /** The counters the game has written and Steam is to know (loader/achieve.c). */
+    static File countersFile(android.content.Context c) {
+        return new File(FactorioLogin.own(c), "steam-counters.txt");
+    }
+
+    static java.util.Map<String, Integer> counters(android.content.Context c) {
+        return SteamAchievements.written(countersFile(c));
+    }
+
+    /** These have been sent: the file goes, unless the game has written anew meanwhile. */
+    static void countersSent(android.content.Context c, java.util.Map<String, Integer> sent) {
+        SteamAchievements.sent(countersFile(c), sent);
     }
 
     private final List<String> came = new java.util.ArrayList<>();  // in the last moment
@@ -112,36 +209,62 @@ final class SteamAwards {
 
     /** The game has given one (and says it counts for Steam); "*": right after a save was loaded. */
     void gained(String name) {
-        if (!sends(a)) return;
-        came.add(name);
+        if (off(a).exists()) return;  // the sign-in ran out just now: kept for the next one
+        synchronized (came) {
+            came.add(name);
+        }
         box.removeCallbacks(sort);
         box.postDelayed(sort, 1500);  // many at once are seen as many
     }
 
-    private void sort() {
+    /** What came and Steam has not: to go, or to be asked for (not again, once the player said no). {how many to go, how many held}. */
+    private int[] sorted() {
+        List<String> all;
+        synchronized (came) {
+            all = new java.util.ArrayList<>(came);
+            came.clear();
+        }
         java.util.Map<String, SteamAchievements.One> known = known();
-        boolean many = came.size() >= MANY, go = false;
-        int held = 0;
-        for (String s : came) {
+        SteamQueue q = queue(a);
+        all.removeIf(s -> {
+            SteamAchievements.One x = known.get(name(s));
+            return x != null && x.time != 0;
+        });
+        boolean many = all.size() >= MANY;
+        int go = 0, held = 0;
+        for (String s : all) {
             boolean early = s.startsWith("*");
-            String name = early ? s.substring(1) : s;
-            SteamAchievements.One x = known.get(name);
-            if (x != null && x.time != 0) continue;  // Steam has it
+            String name = name(s);
             if (early || many) {
-                change(a, HELD, name, true);
+                if (q.has(SteamQueue.NO, name) || q.has(SteamQueue.GO, name)) continue;
                 held++;
+                if (q.has(SteamQueue.ASK, name)) continue;  // an old save gives the same at every load
+                q.add(SteamQueue.ASK, name);
             } else {
-                pending(a, name, true);
-                go = true;
+                q.move(SteamQueue.ASK, SteamQueue.GO, name);
+                q.remove(SteamQueue.NO, name);
+                go++;
             }
             log(a, name + ": given by the game" + (early ? " after loading" : many ? " with many others" : "") + (early || many ? ", to be asked for" : ", to be sent"));
         }
-        came.clear();
-        if (go) SteamService.unlock(a);
-        if (held > 0) {
+        return new int[] {go, held};
+    }
+
+    private static String name(String given) {
+        return given.startsWith("*") ? given.substring(1) : given;
+    }
+
+    private int told;  // how many were held when the plate said so
+
+    private void sort() {
+        int[] n = sorted();
+        if (n[0] > 0) SteamService.unlock(a, false);
+        int all = queue(a).names(SteamQueue.ASK).size();
+        if (n[1] > 0 && all > told) {  // once a run, and when there are more
+            told = all;
             shown = "";
             show(null);
-            plate.show(null, String.format(Tr.t("Засчитано после загрузки: %d"), names(a, HELD).size()), Tr.t("Нажми, чтобы выбрать, что отправить в Steam."), this::ask);
+            plate.show(null, String.format(Tr.t("Засчитано после загрузки: %d"), all), Tr.t("Нажми, чтобы выбрать, что отправить в Steam."), this::ask);
         }
     }
 
@@ -156,16 +279,32 @@ final class SteamAwards {
         return m;
     }
 
+    private boolean lost;  // said that there is no Steam, until it is there again
+    private final Runnable anew = this::anew;
+
+    private void anew() {
+        SteamService.achievements(a);
+    }
+
     /** Steam has it (or null: not yet). */
     void unlocked(String name) {
+        if ("=".equals(name)) {  // the counters went up: the page shows them, now or when it is opened
+            asked = 0;
+            if (box.isShown()) opened();
+            return;
+        }
         if (name == null) {
+            if (lost) return;
+            lost = true;
             plate.show(null, Tr.t("Достижение"), Tr.t("Нет связи со Steam. Отправлю при следующем запуске."), null);
             return;
         }
+        lost = false;
         SteamAchievements.One x = known().get(name);
         plate.show(x == null ? null : v -> icon(v, x, true), x == null ? name : x.name, x == null || x.text.isEmpty() ? Tr.t("Достижение в Steam") : x.text, null);
         asked = 0;
-        SteamService.achievements(a);
+        box.removeCallbacks(anew);
+        box.postDelayed(anew, 5000);  // several in a row: once
     }
 
     /** What is held: the player marks what goes. */
@@ -175,10 +314,11 @@ final class SteamAwards {
         l.setOrientation(LinearLayout.VERTICAL);
         l.addView(a.menuNote(Tr.t("Игра засчитала это сразу после загрузки сохранения или всё разом. Отметь, что отправить. Отменить отправленное нельзя.")));
         java.util.Map<String, android.widget.CheckBox> marks = new java.util.LinkedHashMap<>();
-        for (String name : names(a, HELD)) {
+        SteamQueue q = queue(a);
+        for (String name : q.names(SteamQueue.ASK)) {
             SteamAchievements.One x = known.get(name);
             if (x != null && x.time != 0) {
-                change(a, HELD, name, false);
+                q.remove(SteamQueue.ASK, name);
                 continue;
             }
             LinearLayout row = new LinearLayout(a);
@@ -201,18 +341,17 @@ final class SteamAwards {
         new PadDialog(a, Tr.t("Отправить в Steam?")).content(l).button(Tr.t("Отметить все"), () -> {
             for (android.widget.CheckBox c : marks.values()) c.setChecked(true);
         }, false).button(Tr.t("Не отправлять"), () -> {
-            for (String name : marks.keySet()) change(a, HELD, name, false);
+            for (String name : marks.keySet()) q.move(SteamQueue.ASK, SteamQueue.NO, name);
             log(a, "not to be sent: " + String.join(", ", marks.keySet()));
             again();
         }).button(Tr.t("Отправить отмеченные"), () -> {
             boolean any = false;
             for (java.util.Map.Entry<String, android.widget.CheckBox> e : marks.entrySet()) {
                 if (!e.getValue().isChecked()) continue;
-                change(a, HELD, e.getKey(), false);
-                pending(a, e.getKey(), true);
+                q.move(SteamQueue.ASK, SteamQueue.GO, e.getKey());
                 any = true;
             }
-            if (any) SteamService.unlock(a);
+            if (any) SteamService.unlock(a, false);
             again();
         }).show();
     }
@@ -228,14 +367,12 @@ final class SteamAwards {
         c.setTextSize(13);
         c.setChecked(sends(a));
         c.setOnCheckedChangeListener((v, on) -> {
-            android.content.SharedPreferences.Editor e = SteamAccount.prefs(a).edit().putBoolean("achievementsSend", on);
-            if (!on) e.remove(PENDING).remove(HELD);  // switched off: nothing goes later either
-            e.commit();
+            send(a, on);
             start();
             box.post(this::again);
         });
         box.addView(c);
-        int held = names(a, HELD).size();
+        int held = queue(a).names(SteamQueue.ASK).size();
         if (held > 0) {
             android.widget.Button b = a.menuButton(String.format(Tr.t("Засчитано игрой, не отправлено: %d"), held));
             b.setOnClickListener(v -> ask());
@@ -254,6 +391,7 @@ final class SteamAwards {
 
     /** What is kept; error: why there is no newer one (or null). */
     void show(String error) {
+        if (error == null && kept(a).lastModified() >= asked - 1000) give();
         boolean in = SteamAccount.signedIn(a);
         box.setVisibility(in ? View.VISIBLE : View.GONE);
         if (!in) {

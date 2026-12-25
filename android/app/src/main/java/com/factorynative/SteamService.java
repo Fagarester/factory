@@ -72,10 +72,10 @@ public final class SteamService extends Service {
         }
     }
 
-    /** What the game has given and Steam is to know (SteamAwards.gained): kept until Steam has it; told by UNLOCKED. */
-    static void unlock(Context c) {
+    /** What the game has given and Steam is to know (SteamAwards.gained): kept until Steam has it; told by UNLOCKED. last: the game ends. */
+    static void unlock(Context c, boolean last) {
         try {
-            c.startForegroundService(new Intent(c, SteamService.class).putExtra("unlock", true));
+            c.startForegroundService(new Intent(c, SteamService.class).putExtra("unlock", true).putExtra("last", last));
         } catch (RuntimeException e) {
             android.util.Log.w("FNative", "Steam unlock: " + e);  // at the next start of the game
         }
@@ -147,7 +147,8 @@ public final class SteamService extends Service {
             synchronized (lock) {
                 planning++;
             }
-            new Thread(this::unlockAll, "steam-unlock").start();
+            cpu.acquire(30 * 60 * 1000L);  // the game may be gone and the screen off
+            new Thread(() -> unlockAll(i.getBooleanExtra("last", false)), "steam-unlock").start();
             return START_NOT_STICKY;
         }
         if (i != null && i.getStringExtra("achievements") != null) {
@@ -215,27 +216,50 @@ public final class SteamService extends Service {
 
     private static final Object UNLOCKING = new Object();
 
-    private void unlockAll() {
+    private static final long GAP = 60000;  // between the counters; Steam wants them in minutes, not seconds
+    private static long countersAt;
+    private static String failed;            // said in the log already
+
+    /** last: the game has ended, the counters do not wait. */
+    private void unlockAll(boolean last) {
         synchronized (UNLOCKING) {  // one after another
-            SteamLink.Key key = SteamAccount.key(this);
-            String now = SteamAwards.pending(this);
-            for (int tries = 0; key != null && !now.isEmpty() && SteamAwards.sends(this) && tries < 3; tries++, now = SteamAwards.pending(this))
-                try (SteamLink link = SteamLink.open(SteamAccount.device())) {
-                    link.logOn(key);
-                    for (String name : now.split(",")) {
-                        boolean fresh = SteamAchievements.unlock(link, name);
-                        SteamAwards.pending(this, name, false);
-                        SteamAwards.log(this, name + ": " + (fresh ? "Steam has it now" : "Steam had it already"));
-                        SteamAwards.kept(this).setLastModified(0);  // the list is old now
-                        tell(UNLOCKED, name);
+            for (int tries = 0; tries < 3; tries++) {
+                SteamLink.Key key = SteamAwards.sends(this) ? SteamAccount.key(this) : null;
+                java.util.Set<String> names = SteamAwards.queue(this).names(SteamQueue.GO);
+                Map<String, Integer> counters = last || countersAt == 0 || android.os.SystemClock.elapsedRealtime() - countersAt >= GAP ? SteamAwards.counters(this) : new HashMap<>();
+                if (key == null || names.isEmpty() && counters.isEmpty()) break;
+                try {
+                    if (network() == null) throw new IOException("no network");
+                    try (SteamLink link = SteamLink.open(SteamAccount.device())) {
+                        link.logOn(key);
+                        for (String name : names) unlockOne(link, name);
+                        if (!counters.isEmpty()) {
+                            int up = SteamAchievements.store(link, counters);
+                            countersAt = android.os.SystemClock.elapsedRealtime();
+                            if (up > 0) {
+                                SteamAwards.log(this, "counters: " + up + " went up in Steam");
+                                SteamAwards.kept(this).setLastModified(0);
+                                tell(UNLOCKED, "=");
+                            }
+                            SteamAwards.countersSent(this, counters);
+                        }
                     }
+                    failed = null;
+                    break;  // what came meanwhile has its own call
+                } catch (SteamLink.Denied e) {
+                    SteamAwards.log(this, "not sent, sign in again: " + e.getMessage());
+                    SteamAccount.expired(this);  // what waits goes after the sign-in
+                    tell(DENIED, null);
+                    break;
                 } catch (IOException | RuntimeException | OutOfMemoryError e) {
-                    boolean again = e instanceof SteamLink.Lost && tries < 2;
-                    SteamAwards.log(this, "not sent, again " + (again ? "now: " : "at the next start: ") + e.getMessage());
-                    if (again) continue;
-                    tell(UNLOCKED, null);
+                    if (e instanceof SteamLink.Lost && tries < 2) continue;
+                    String why = String.valueOf(e.getMessage());
+                    if (!why.equals(failed)) SteamAwards.log(this, "not sent, again later: " + why);
+                    failed = why;
+                    if (!SteamAwards.queue(this).names(SteamQueue.GO).isEmpty()) tell(UNLOCKED, null);  // the counters wait without a word
                     break;
                 }
+            }
         }
         synchronized (lock) {
             planning--;
@@ -243,20 +267,38 @@ public final class SteamService extends Service {
         end();
     }
 
+    private void unlockOne(SteamLink link, String name) throws IOException {
+        try {
+            boolean fresh = SteamAchievements.unlock(link, name);
+            SteamAwards.queue(this).remove(SteamQueue.GO, name);
+            SteamAwards.log(this, name + ": " + (fresh ? "Steam has it now" : "Steam had it already"));
+            SteamAwards.kept(this).setLastModified(0);  // the list is old now
+            tell(UNLOCKED, name);
+        } catch (SteamAchievements.Refused e) {  // the others go on
+            SteamAwards.log(this, name + ": not sent" + (e.unknown ? ": " : ", again later: ") + e.getMessage());
+            if (e.unknown) SteamAwards.queue(this).remove(SteamQueue.GO, name);
+        }
+    }
+
+    /** The network with the internet, or null. */
+    private NetworkCapabilities network() {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        NetworkCapabilities net = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return net != null && net.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ? net : null;
+    }
+
     private void awards(String language) {
         String why = null;
         SteamLink.Key key = SteamAccount.key(this);
-        if (key != null)
+        if (key != null) synchronized (UNLOCKING) {  // what is being sent first: it is in the list then
             try (SteamLink link = SteamLink.open(SteamAccount.device())) {
-                String list = new String(QuickHttps.get(SteamAchievements.listUrl(language), 10000, 20000, 4 << 20), java.nio.charset.StandardCharsets.UTF_8);
                 link.logOn(key);
-                File f = SteamAwards.kept(this), t = new File(f.getPath() + ".new");
-                java.nio.file.Files.write(t.toPath(), SteamAchievements.fetch(link, list).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                java.nio.file.Files.move(t.toPath(), f.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                SteamAwards.load(this, link, language);
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 android.util.Log.w("FNative", "Steam achievements: " + e);
                 why = String.valueOf(e.getMessage());
             }
+        }
         tell(ACHIEVEMENTS, why);
         synchronized (lock) {
             planning--;
@@ -295,9 +337,8 @@ public final class SteamService extends Service {
             if (key == null) tell(DENIED, null);
             return;
         }
-        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
-        NetworkCapabilities net = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
-        if (net == null || !net.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+        NetworkCapabilities net = network();
+        if (net == null) {
             tell(OFFLINE, null);
             later(this);
             return;
@@ -312,9 +353,10 @@ public final class SteamService extends Service {
             SteamSaves.Result r = run(this, link, saves(this), free || SteamAccount.autosavesAnywhere(this), answers, (up, name) -> tell(up ? UP : DOWN, name));
             android.util.Log.i("FNative", "Steam sync: " + r.up + " up, " + r.down + " down, " + r.conflicts.size() + " conflicts" + (r.waits ? ", autosaves wait for Wi-Fi" : ""));
             tell(r.conflicts.isEmpty() ? DONE : ASK, null);
+            if (SteamAwards.sends(this) && SteamAwards.countersFile(this).isFile()) unlock(this, false);  // written with the save
         } catch (SteamLink.Denied e) {
             android.util.Log.w("FNative", "Steam: " + e.getMessage());
-            SteamAccount.forget(this);
+            SteamAccount.expired(this);
             tell(DENIED, null);
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
             android.util.Log.w("FNative", "Steam sync: " + e);

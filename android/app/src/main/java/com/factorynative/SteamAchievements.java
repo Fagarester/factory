@@ -38,12 +38,12 @@ final class SteamAchievements {
     static final class Store extends in.dragonbra.javasteam.steam.handlers.ClientMsgHandler {
         final java.util.concurrent.BlockingQueue<CMsgClientStoreUserStatsResponse.Builder> answers = new java.util.concurrent.LinkedBlockingQueue<>();
 
-        CMsgClientStoreUserStatsResponse.Builder send(int crc, int stat, int value) throws IOException {
+        CMsgClientStoreUserStatsResponse.Builder send(int crc, Map<Integer, Integer> values) throws IOException {
             ClientMsgProtobuf<CMsgClientStoreUserStats2.Builder> m = new ClientMsgProtobuf<>(CMsgClientStoreUserStats2.class, EMsg.ClientStoreUserStats2);
             m.setSourceJobID(client.getNextJobID());
             long me = client.getSteamID().convertToUInt64();
-            m.getBody().setGameId(APP).setSettorSteamId(me).setSetteeSteamId(me).setCrcStats(crc)
-                    .addStats(CMsgClientStoreUserStats2.Stats.newBuilder().setStatId(stat).setStatValue(value));
+            m.getBody().setGameId(APP).setSettorSteamId(me).setSetteeSteamId(me).setCrcStats(crc);
+            values.forEach((stat, value) -> m.getBody().addStats(CMsgClientStoreUserStats2.Stats.newBuilder().setStatId(stat).setStatValue(value)));
             answers.clear();
             client.send(m);
             try {
@@ -85,11 +85,11 @@ final class SteamAchievements {
             UserStatsCallback c = SteamLink.get(link.client.getHandler(SteamUserStats.class).getUserStats(APP, link.client.getSteamID()).toFuture(), 40);
             if (c.getResult() != EResult.OK || c.getSchema().isEmpty()) throw new IOException("Steam: achievements " + c.getResult());
             int[] p = place(name, c.getStats(), c.getSchemaKeyValues());
-            if (p == null) throw new IOException("Steam does not know " + name);
+            if (p == null) throw new Refused("Steam does not know it", true);
             if ((p[2] >>> p[1] & 1) != 0) return i > 0;  // read again after the store: it is there
-            if (i == 3) throw new IOException("Steam did not take it");
-            CMsgClientStoreUserStatsResponse.Builder r = link.store.send(c.getCrcStats(), p[0], p[2] | 1 << p[1]);
-            if (r.getEresult() != EResult.OK.code() && !r.getStatsOutOfDate()) throw new IOException("Steam: " + EResult.from(r.getEresult()));
+            if (i == 3) throw new Refused("Steam did not take it", false);
+            CMsgClientStoreUserStatsResponse.Builder r = link.store.send(c.getCrcStats(), Map.of(p[0], p[2] | 1 << p[1]));
+            if (r.getEresult() != EResult.OK.code() && !r.getStatsOutOfDate()) throw new Refused("Steam: " + EResult.from(r.getEresult()), false);
         }
     }
 
@@ -156,7 +156,9 @@ final class SteamAchievements {
                         .put("icon", a.optString("icon")).put("grey", a.optString("icon_gray")).put("time", time)
                         .put("have", have == null ? -1 : have).put("all", end).put("share", a.optDouble("player_percent_unlocked", 0)).put("spaceAge", expansion.contains(a.optInt("groupid"))));
             }
-            return new JSONObject().put("list", out).toString();
+            JSONObject numbers = new JSONObject();  // the counters by Steam's names, for the game (forGame)
+            if (schema != null) for (Map.Entry<String, int[]> s : whole(stats, schema).entrySet()) numbers.put(s.getKey(), s.getValue()[1]);
+            return new JSONObject().put("list", out).put("stats", numbers).toString();
         } catch (JSONException e) {
             throw new IOException("Steam: the list of achievements: " + e.getMessage(), e);
         }
@@ -189,6 +191,101 @@ final class SteamAchievements {
             }
         }
         return out;
+    }
+
+    /** The counters in whole numbers: Steam's name -> {its stat, its value}. */
+    private static Map<String, int[]> whole(List<Stats> stats, KeyValue schema) {
+        Map<Integer, Integer> raw = new HashMap<>();
+        for (Stats s : stats) raw.put(s.getStatId(), s.getStatValue());
+        Map<String, int[]> out = new java.util.TreeMap<>();
+        for (KeyValue s : schema.get("stats").getChildren()) {
+            String name = s.get("name").getValue(), type = s.get("type").getValue();
+            if (name == null || s.getName() == null || !s.getName().matches("\\d+") || !"1".equals(type) && !"INT".equalsIgnoreCase(type)) continue;
+            int id = Integer.parseInt(s.getName());
+            out.put(name, new int[] {id, raw.getOrDefault(id, 0)});
+        }
+        return out;
+    }
+
+    /** What the game is given (GameActivity.nativeSteamAccount): "name" reached, "=counter", with the values. */
+    static Map<String, Integer> forGame(String kept) throws JSONException {
+        Map<String, Integer> m = new java.util.LinkedHashMap<>();
+        for (One x : read(kept)) if (x.time != 0) m.put(x.id, 1);
+        JSONObject n = new JSONObject(kept).optJSONObject("stats");
+        if (n != null) for (java.util.Iterator<String> i = n.keys(); i.hasNext(); ) {
+            String name = i.next();
+            if (n.getInt(name) > 0) m.put("=" + name, n.getInt(name));
+        }
+        return m;
+    }
+
+    /**
+     * What of the game's counters goes to Steam, stat -> value: only more than Steam has, and never as far as the end of an
+     * achievement that Steam has not got: that one is the player's to send (unlock), the counter must not bring it by itself.
+     */
+    static Map<Integer, Integer> counters(Map<String, Integer> game, List<Stats> stats, KeyValue schema) {
+        Map<String, Integer> most = new HashMap<>();
+        Map<Integer, Integer> bits = new HashMap<>();
+        for (Stats s : stats) bits.put(s.getStatId(), s.getStatValue());
+        for (KeyValue s : schema.get("stats").getChildren())
+            for (KeyValue b : s.get("bits").getChildren()) {
+                String of = b.get("progress").get("value").get("operand1").getValue(), end = b.get("progress").get("max_val").getValue(), at = b.get("bit").getValue() != null ? b.get("bit").getValue() : b.getName();
+                if (of == null || !game.containsKey(of)) continue;
+                if (end == null || !end.matches("\\d{1,9}") || at == null || !at.matches("\\d{1,2}") || !String.valueOf(s.getName()).matches("\\d+")) most.put(of, 0);  // not understood: left alone
+                else if ((bits.getOrDefault(Integer.parseInt(s.getName()), 0) >>> Integer.parseInt(at) & 1) == 0) most.merge(of, Integer.parseInt(end) - 1, Math::min);
+            }
+        Map<Integer, Integer> out = new java.util.TreeMap<>();
+        for (Map.Entry<String, int[]> s : whole(stats, schema).entrySet()) {
+            Integer v = game.get(s.getKey());
+            if (v == null) continue;
+            v = Math.min(v, most.getOrDefault(s.getKey(), Integer.MAX_VALUE));
+            if (v > s.getValue()[1]) out.put(s.getValue()[0], v);
+        }
+        return out;
+    }
+
+    /** What the loader has written down: "name=value" lines; empty: nothing. */
+    static Map<String, Integer> written(java.io.File f) {
+        Map<String, Integer> m = new HashMap<>();
+        try {
+            for (String l : java.nio.file.Files.readAllLines(f.toPath())) {
+                int at = l.lastIndexOf('=');
+                if (at > 0 && l.substring(at + 1).matches("\\d{1,10}")) m.put(l.substring(0, at), (int) Math.min(Integer.MAX_VALUE, Long.parseLong(l.substring(at + 1))));
+            }
+        } catch (IOException ignored) {
+            // none
+        }
+        return m;
+    }
+
+    /** It has been sent: taken away first and looked at then, the game may write a new one at any moment. */
+    static void sent(java.io.File f, Map<String, Integer> sent) {
+        java.io.File t = new java.io.File(f.getPath() + ".sent");
+        if (f.renameTo(t) && !written(t).equals(sent) && !f.exists()) t.renameTo(f);
+        t.delete();
+    }
+
+    /** Steam's own no to this one; the others may go. */
+    static final class Refused extends IOException {
+        final boolean unknown;  // there is no such one: it will never go
+
+        Refused(String why, boolean unknown) {
+            super(why);
+            this.unknown = unknown;
+        }
+    }
+
+    /** The game's counters to this account; how many went up. */
+    static int store(SteamLink link, Map<String, Integer> game) throws IOException {
+        for (int i = 0; ; i++) {
+            UserStatsCallback c = SteamLink.get(link.client.getHandler(SteamUserStats.class).getUserStats(APP, link.client.getSteamID()).toFuture(), 40);
+            if (c.getResult() != EResult.OK || c.getSchema().isEmpty()) throw new IOException("Steam: counters " + c.getResult());
+            Map<Integer, Integer> up = counters(game, c.getStats(), c.getSchemaKeyValues());
+            if (up.isEmpty()) return 0;
+            CMsgClientStoreUserStatsResponse.Builder r = link.store.send(c.getCrcStats(), up);
+            if (r.getEresult() == EResult.OK.code() && r.getStatsFailedValidationCount() == 0) return up.size();
+            if (!r.getStatsOutOfDate() || i == 2) throw new IOException("Steam: counters " + EResult.from(r.getEresult()));
+        }
     }
 
     /** How far each achievement's counter is, by the achievement's internal name. */

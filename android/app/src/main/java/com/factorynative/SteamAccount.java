@@ -38,6 +38,10 @@ final class SteamAccount {
     }
 
     static void keep(Context c, SteamLink.Key k) throws java.io.IOException {
+        if (!k.account.equalsIgnoreCase(name(c))) {  // what the other one was to get is not this one's
+            SteamAwards.nothing(c);
+            SteamAwards.kept(c).delete();
+        }
         SharedPreferences.Editor e = prefs(c).edit().putString("account", k.account).putString("token", seal(k.token));
         if (k.guard != null) e.putString("guard", seal(k.guard));
         if (!e.commit()) throw new java.io.IOException("cannot store the sign-in");
@@ -52,8 +56,14 @@ final class SteamAccount {
 
     /** Signed out on this device; the guard stays (the next sign-in needs no code), the saves stay. */
     static void forget(Context c) {
-        prefs(c).edit().remove("token").remove("gameKey").remove("achievementsSend").remove("achievementsPending").remove("achievementsHeld").commit();
+        prefs(c).edit().remove("token").remove("gameKey").commit();
+        SteamAwards.nothing(c);
         SteamAwards.kept(c).delete();
+    }
+
+    /** Steam wants a new sign-in: what waits to be sent stays for it. */
+    static void expired(Context c) {
+        prefs(c).edit().remove("token").remove("gameKey").commit();
     }
 
     /** The game's own sign-in got by this account (FactorioLogin): {name, key}, or null. */

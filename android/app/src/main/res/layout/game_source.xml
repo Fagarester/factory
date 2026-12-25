@@ -100,7 +100,7 @@
                     android:layout_width="210dp"
                     android:layout_height="150dp"
                     android:layout_marginLeft="0dp"
-                    android:background="@drawable/source_card"
+                    android:background="@drawable/source_card_steam"
                     android:clickable="true"
                     android:focusable="true">
 
@@ -114,10 +114,10 @@
                         <ImageView
                             android:layout_width="56dp"
                             android:layout_height="56dp"
-                            android:background="@drawable/source_icon_box"
+                            android:background="@drawable/source_icon_box_accent"
                             android:padding="13dp"
                             android:src="@drawable/ic_cloud_down"
-                            android:tint="#FFF29A1F"
+                            android:tint="#FFFFFFFF"
                             android:contentDescription="@null" />
 
                         <TextView

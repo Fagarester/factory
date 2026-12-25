@@ -123,6 +123,10 @@ int fn_update_trim(char *json, const char *const *gone, int n);
 // achieve.c: the achievements the game would tell Steam
 void fn_achieve_init(fn_image *img);
 void *fn_achieve_context(void);
+int fn_achieve_flush(void);
+void fn_achieve_leave(void);  // Android
+uintptr_t fn_achieve_alone(fn_image *img, const char *name);
+int fn_game_redirect(const char *name, void *to, void **orig);  // hook.c
 uint64_t fn_world_ticks(void);  // quickbar.c
 
 // steam.c: the game from Steam, without Steam

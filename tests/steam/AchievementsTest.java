@@ -16,6 +16,7 @@ public final class AchievementsTest {
     }
     static KeyValue stat(String id, String name, String type) { return kv(id, kv("name", name), kv("type", type)); }
     static KeyValue bit(String bit, String name, String of) { return kv(bit, kv("name", name), of == null ? kv("x", "") : kv("progress", kv("min_val", "0"), kv("value", kv("operation", "statvalue"), kv("operand1", of)))); }
+    static KeyValue goal(String bit, String of, String end) { KeyValue p = kv("progress", kv("min_val", "0"), kv("value", kv("operation", "statvalue"), kv("operand1", of))); if (end != null) p.getChildren().add(kv("max_val", end)); return kv(bit, kv("name", "a" + bit), kv("bit", bit), p); }
     static String one(String name, int key, String more) { return "{\"internal_name\":\"" + name + "\",\"localized_name\":\"" + name.toUpperCase() + "\",\"localized_desc\":\"d\",\"icon\":\"i\",\"icon_gray\":\"g\",\"hidden\":false,\"internal_key\":" + key + ",\"archived\":false" + more + "}"; }
 
     public static void main(String[] args) throws Exception {
@@ -41,6 +42,31 @@ public final class AchievementsTest {
         l = SteamAchievements.read(SteamAchievements.merge(list, blocks, List.of(new Stats(7, 0), new Stats(1, 4)), schema)); is(l.get(0).name + l.get(1).time, "OLD0", "the bit decides");
         // where one is, and what else is set there
         is(Arrays.toString(SteamAchievements.place("float", List.of(new Stats(7, 1), new Stats(1, 4)), schema)), "[7, 2, 1]", "its place, the others' bits"); is(SteamAchievements.place("nobody", stats, schema), null, "unknown");
+        // the game's counters: only up, and not to the end of an achievement Steam has not got
+        KeyValue sc = kv("427520", kv("stats", stat("3", "plates", "INT"), stat("4", "robots", "INT"), stat("5", "far", "FLOAT"), stat("6", "free", "INT"),
+                kv("7", kv("type", "ACHIEVEMENTS"), kv("bits", goal("0", "plates", "1000"), goal("1", "plates", "5000"), goal("2", "plates", "20000"), goal("3", "robots", "100"), goal("4", "odd", null)))));
+        List<Stats> has = List.of(new Stats(3, 1200), new Stats(4, 60), new Stats(7, 1));
+        is(SteamAchievements.counters(Map.of("plates", 1500, "robots", 70), has, sc).toString(), "{3=1500, 4=70}", "both up");
+        is(SteamAchievements.counters(Map.of("plates", 1100, "robots", 60), has, sc).toString(), "{}", "never down");
+        is(SteamAchievements.counters(Map.of("plates", 90000, "robots", 100), has, sc).toString(), "{3=4999, 4=99}", "up to the next one not reached");
+        is(SteamAchievements.counters(Map.of("plates", 90000), List.of(new Stats(3, 1200), new Stats(7, 7)), sc).toString(), "{3=90000}", "all reached: free");
+        is(SteamAchievements.counters(Map.of("free", 5, "far", 9, "nobody", 1, "odd", 3), has, sc).toString(), "{6=5}", "only whole known ones");
+        is(SteamAchievements.forGame(SteamAchievements.merge(list, blocks, stats, schema)).toString(), "{new=1, old=1, =robots=50}", "for the game");
+        // the loader's file of counters: read; gone when sent, but not what the game has written meanwhile
+        java.nio.file.Path d = java.nio.file.Files.createTempDirectory("awards"), f = d.resolve("steam-counters.txt");
+        java.nio.file.Files.writeString(f, "robots=70\nplates=2147483647\nbad\nx=-1\n");
+        Map<String, Integer> w = SteamAchievements.written(f.toFile());
+        is(w, Map.of("robots", 70, "plates", Integer.MAX_VALUE), "the file, up to the largest number");
+        java.nio.file.Files.writeString(f, "robots=71\n"); SteamAchievements.sent(f.toFile(), w); is(SteamAchievements.written(f.toFile()), Map.of("robots", 71), "written meanwhile: stays");
+        SteamAchievements.sent(f.toFile(), Map.of("robots", 71)); is(d.toFile().list().length, 0, "sent: gone"); is(SteamAchievements.written(f.toFile()), Map.of(), "none");
+        // the lists: two hands at once lose nothing (the game and the service)
+        SteamQueue q1 = new SteamQueue(d.toFile()), q2 = new SteamQueue(d.toFile());
+        for (int i = 0; i < 100; i++) q1.add(SteamQueue.GO, "a" + i);
+        Thread t1 = new Thread(() -> { for (int i = 0; i < 100; i++) q1.remove(SteamQueue.GO, "a" + i); }), t2 = new Thread(() -> { for (int i = 0; i < 100; i++) q2.add(SteamQueue.GO, "b" + i); });
+        t1.start(); t2.start(); t1.join(); t2.join();
+        is(q1.names(SteamQueue.GO).size(), 100, "all new ones there, all sent ones gone"); is(q1.has(SteamQueue.GO, "b7"), true, "one of them");
+        q1.move(SteamQueue.GO, SteamQueue.NO, "b7"); is(q2.has(SteamQueue.GO, "b7") + " " + q2.names(SteamQueue.NO), "false [b7]", "moved");
+        q1.add(SteamQueue.GO, "../x"); q1.add(SteamQueue.GO, ""); is(q1.names(SteamQueue.GO).size(), 99, "no such names"); q1.clear(); is(q1.names(SteamQueue.GO).size() + q1.names(SteamQueue.NO).size(), 0, "cleared");
         // an account that has never played: no blocks, no stats, no schema
         l = SteamAchievements.read(SteamAchievements.merge(list, List.of(), List.of(), null));
         is(l.size(), 7, "all of them"); is(l.get(0).time, 0L, "none reached"); is(l.get(0).name, "COMMON", "the commonest first");

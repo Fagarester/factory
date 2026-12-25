@@ -575,6 +575,36 @@ public class GameActivity extends SDLActivity {
     private static native void nativeAchievements(boolean on);
     private static native String nativeAchievement();
 
+    private static native void nativeSteamAccount(String[] names, int[] values);
+    private static native boolean nativeSteamCounters();
+
+    static void steamAccount(String[] names, int[] values) {
+        try {
+            nativeSteamAccount(names, values);
+        } catch (UnsatisfiedLinkError ignored) {
+            // no loader
+        }
+    }
+
+    /** The game's counters written down for Steam (loader/achieve.c); false: nothing new. */
+    static boolean steamCounters() {
+        try {
+            return nativeSteamCounters();
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
+
+    /** From the loader, on the game's thread: the game has ended, this process goes right after. */
+    @SuppressWarnings("unused")
+    static void leaving() {
+        android.content.Context c = org.libsdl.app.SDLActivity.getContext();
+        if (!(c instanceof GameActivity) || ((GameActivity) c).awards == null) return;
+        java.util.List<String> last = new java.util.ArrayList<>();
+        for (String got = nativeAchievement(); got != null; got = nativeAchievement()) last.add(got);
+        ((GameActivity) c).awards.leaving(last);
+    }
+
     static void achievements(boolean on) {
         try {
             nativeAchievements(on);
@@ -1369,6 +1399,7 @@ public class GameActivity extends SDLActivity {
     protected void onPause() {
         AppLog.i("pause (background run " + (backgroundRunWanted() ? "on" : "off") + ")");
         setBackground(true);
+        if (awards != null) awards.collect();
         if (pads != null) pads.releaseAll();  // nothing stays held while the game is away
         if (netPage != null) netPage.onPause();  // the camera
         if (netChat != null) netChat.onPause();  // the mic
