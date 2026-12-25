@@ -84,8 +84,8 @@ The interface is available in 14 languages.
 "Отправлять достижения в Steam" (Send achievements to Steam) on the Steam page is on by default. An achievement the game gives
 appears in your Steam account within seconds; the counters of the others follow with your saves, every five minutes and when you
 leave the game. The game's own rules apply: with mods nothing counts. What an old save gives right after it is loaded is not sent
-by itself, the app asks first. This is not an official feature of Steam or of Factorio: it works through the open JavaSteam
-library, and what has been sent cannot be taken back. Use it at your own discretion.
+by itself, the app asks first. Sending is FNative's own feature, built on the open JavaSteam library. An achievement stays in your
+account once it is there.
 
 ## How it works
 
