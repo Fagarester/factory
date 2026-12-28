@@ -7,10 +7,12 @@
 #include "vk_internal.h"
 #include "vk_debug.h"
 #include "vk_shader.h"
+#include "../app.h"
 #include "../fn_upscale.h"
 #include "../upscale/sgsr1.h"
 
 #include <GLES3/gl32.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -49,9 +51,24 @@ static struct {
   int fake_rot;
   uint32_t w, h;           // as the game sees it (render scale applied)
   uint32_t rw, rh;         // the real window
+  vk_image *face[7];       // with it: put together from these on the way (up_face_fs)
+  int face_off[4], face_mode;
+  float face_how[6];
+  vk_image *from;          // the whole of this frame is this picture: made smaller straight into the window (fnvk_window_from)
 } win = {.fake_rot = -1};
 static void (*window_size_fn)(int *, int *);
 void nvk_image_gone(vk_image *img);  // nvk_draw.c: its framebuffers with the image go
+
+// How many times the game's picture is larger than the screen ("Графика" above 100%: 1.78 at most). The images of the window are made
+// as large as the screen then, and the picture is made smaller here, once an image. Left to Android it was scaled by
+// SurfaceFlinger on the same GPU at each of the screen's 120 refreshes, about half of all the GPU did (2026-12-26).
+static float surface_over(void) {
+  static float env = -1;  // NVK_OVER: without the app, with NVK_FAKE_WINDOW
+  if (env < 0) env = getenv("NVK_OVER") ? (float)atof(getenv("NVK_OVER")) : 0;
+  float v = env > 0 ? env : app.surface_over ? app.surface_over() : 1;
+  return v > 1.01f && v <= 4 ? v : 1;
+}
+static uint32_t on_screen(uint32_t v) { return (uint32_t)((float)v / surface_over() + 0.5f); }
 
 static void window_ensure(void) {
   int w = 0, h = 0;
@@ -77,6 +94,38 @@ static void window_ensure(void) {
   fnvk_log("window framebuffer %dx%d (window %dx%d)", w, h, rw, rh);
 }
 
+// The game ends its frame with a copy of its finished picture into the window, point by point. When that is to be made smaller it can
+// be left out: once this said yes, the picture is taken as it is. Anything else drawn into the window: never again.
+static int from_never;
+int fnvk_window_from(vk_image *img) {
+  if (from_never || !img || surface_over() <= 1 || img->w != win.w || img->h != win.h || img->pending) return 0;
+  win.from = img;
+  return 1;
+}
+// Can the window be put together from a frame between, the game's world and its finished picture at once? Not when the game's picture
+// is smaller than the screen: the upscaler wants the whole
+static int face_failed(void);
+static int face_room(void);
+int fnvk_window_faces(void) {
+  static int on = -1;
+  if (on < 0) on = !getenv("NVK_FG_DIRECT") || atoi(getenv("NVK_FG_DIRECT"));  // 0: at full size first
+  return on && !face_failed() && !(from_never && surface_over() > 1) && vk.push_descriptors && win.w == win.rw && win.h == win.rh && face_room();
+}
+int fnvk_window_face(const fnvk_face *f) {
+  vk_image *whole = f->img[3];
+  if (!fnvk_window_faces() || whole->w != win.w || whole->h != win.h || whole->pending) return 0;
+  memcpy(win.face, f->img, sizeof win.face);
+  memcpy(win.face_off, f->off, sizeof win.face_off);
+  memcpy(win.face_how, f->how, sizeof win.face_how);
+  win.face_mode = f->net;
+  win.from = whole;
+  return 1;
+}
+void fnvk_window_drawn(void) {
+  win.face[0] = NULL;
+  if (win.from) from_never = 1, win.from = NULL;
+}
+
 static vk_image *depth_for(int rot) {
   if (!(rot & 1)) return win.depth;
   if (!win.depth_turned)
@@ -94,7 +143,7 @@ static vk_image *fake_target(void) {
   if (win.fake_rot < 0) return NULL;
   if (!win.fake) {
     int t = win.fake_rot & 1;
-    win.fake = vk_image_create(VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_VIEW_TYPE_2D, t ? win.rh : win.rw, t ? win.rw : win.rh,
+    win.fake = vk_image_create(VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_VIEW_TYPE_2D, on_screen(t ? win.rh : win.rw), on_screen(t ? win.rw : win.rh),
                                1, 1, 1);
     fnvk_log("fake window image %ux%u, turned %d", win.fake->w, win.fake->h, win.fake_rot);
   }
@@ -103,7 +152,7 @@ static vk_image *fake_target(void) {
 // The game draws straight into it when not scaled (else into win.color, then the upscale pass into it)
 static vk_image *fake_direct(void) {
   vk_image *f = fake_target();
-  return f && win.w == win.rw && win.h == win.rh ? f : NULL;
+  return f && surface_over() <= 1 && win.w == win.rw && win.h == win.rh ? f : NULL;
 }
 static vk_image *sc_target(void);
 
@@ -229,6 +278,8 @@ static void GL_APIENTRY v_glGetFloatv(GLenum pname, GLfloat *v) {
   *v = (GLfloat)i;
 }
 
+#define IMAGES 64  // of the window, at most (the driver may make more than asked for)
+
 // ---------------------------------------------------------------- upscale pass
 // The game drew into the offscreen window image (render scale < 1, FN_RENDER_SCALE / "Графика"; or no swapchain
 // image could be had for the frame): one full-screen triangle draws it into the swapchain image, scaled with
@@ -240,11 +291,11 @@ static const char up_vs[] =
     "layout(location=0) out highp vec4 in_TEXCOORD0;\n"
     "void main() {\n"
     "  vec2 p = vec2(float((gl_VertexIndex << 1) & 2), float(gl_VertexIndex & 2));\n"
-    "  in_TEXCOORD0 = vec4(p, 0.0, 0.0);\n"
+    "  in_TEXCOORD0 = vec4(p.x, pc.rot > 3 ? 1.0 - p.y : p.y, 0.0, 0.0);\n"  // the game's picture has its rows the other way than its window
     "  vec2 c = vec2(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0);\n"  // GL's bottom row last: rows top-down
-    "  if (pc.rot == 1) c = vec2(-c.y, c.x);\n"             // turned clockwise with the swapchain
-    "  else if (pc.rot == 2) c = -c;\n"
-    "  else if (pc.rot == 3) c = vec2(c.y, -c.x);\n"
+    "  if ((pc.rot & 3) == 1) c = vec2(-c.y, c.x);\n"             // turned clockwise with the swapchain
+    "  else if ((pc.rot & 3) == 2) c = -c;\n"
+    "  else if ((pc.rot & 3) == 3) c = vec2(c.y, -c.x);\n"
     "  gl_Position = vec4(c, 0.0, 1.0);\n"
     "}\n";
 static const char up_bilinear_fs[] =
@@ -255,15 +306,142 @@ static const char up_bilinear_fs[] =
     "layout(location=0) out vec4 out_Target0;\n"
     "void main() { out_Target0 = vec4(textureLod(ps0, in_TEXCOORD0.xy, 0.0).rgb, 1.0); }\n";
 
+// The picture is larger than the window: four places of each of its points, each the mean of four texels
+static const char up_down_fs[] =
+    "#version 310 es\n"
+    "precision mediump float;\n"
+    "layout(set=0, binding=1) uniform mediump sampler2D ps0;\n"
+    "layout(location=0) in highp vec4 in_TEXCOORD0;\n"
+    "layout(location=0) out vec4 out_Target0;\n"
+    "void main() {\n"
+    "  highp vec2 x = in_TEXCOORD0.xy, a = dFdx(x) * 0.25, b = dFdy(x) * 0.25;\n"
+    "  vec3 c = textureLod(ps0, x + a + b, 0.0).rgb + textureLod(ps0, x + a - b, 0.0).rgb + textureLod(ps0, x - a + b, 0.0).rgb + textureLod(ps0, x - a - b, 0.0).rgb;\n"
+    "  out_Target0 = vec4(c * 0.25, 1.0);\n"
+    "}\n";
+
+// A frame between with the game's windows on it (nvk/nvk_warp.h, face_fs), put together and made smaller at once: the whole at full
+// size was written and read again for each, at 4K for a screen of a third of its points
+// mode 1: by the network, straight from the game's two pictures and its ways (nvk/nvk_npu.h): no frame between is made at full size at
+// all; part: 0 half way, -0.5, 0.5 the quarters beside. mode 0: a picture moved by the camera. 2 more: as large as the window, one
+// place a point is enough
+// Each mode is a program of its own, all its loops of a known length: as one for both it was half as slow again
+static const char up_face_fs[] =
+    "precision highp float;\n"
+    "layout(push_constant) uniform Face { vec4 vp; int rot; int mode; ivec2 off, other; vec2 cam, grid; float scale, part; } pc;\n"
+    "layout(set=0, binding=0) uniform mediump sampler2D first;\n"
+    "layout(set=0, binding=1) uniform mediump sampler2D second;\n"
+    "layout(set=0, binding=2) uniform mediump sampler2D was;\n"
+    "layout(set=0, binding=3) uniform mediump sampler2D whole;\n"
+    "layout(set=0, binding=4) uniform highp sampler2D ways;\n"
+    "layout(set=0, binding=5) uniform mediump sampler2D adds;\n"
+    "layout(set=0, binding=6) uniform mediump sampler2D where;\n"  // an eighth of the size: 0 where there is no window
+    "layout(location=0) in vec4 in_TEXCOORD0;\n"
+    "layout(location=0) out vec4 o;\n"
+    "mediump vec3 at(mediump sampler2D s, vec2 x) { return textureLod(s, x, 0.0).rgb; }\n"
+    "bool inside(vec2 x) { return all(greaterThanEqual(x, vec2(0.0))) && all(lessThan(x, vec2(1.0))); }\n"
+    "mediump float most(mediump vec3 v) { return max(v.r, max(v.g, v.b)); }\n"
+    "vec4 wayAt(vec2 m) { return textureLod(ways, m / pc.scale / pc.grid, 0.0); }\n"
+    "vec2 only(vec4 w) { return w.w < 0.5 ? vec2(0.0) : w.xy; }\n"
+    "vec2 A, B;\n"
+    "#ifdef ONE\n"  // as large as the window: point for point
+    "mediump vec3 mean(mediump sampler2D s, vec2 x) { return at(s, x); }\n"
+    "#else\n"
+    "mediump vec3 mean(mediump sampler2D s, vec2 x) { return (at(s, x + A + B) + at(s, x + A - B) + at(s, x - A + B) + at(s, x - A - B)) * 0.25; }\n"
+    "#endif\n"
+    "#ifdef NET\n"
+    "mediump vec3 world(vec2 x) {\n"
+    "  vec2 size = pc.vp.zw, land = x * size + vec2(pc.off) - pc.cam;\n"  // this point of the land in the frame half way
+    "  vec2 m = land, w = -pc.cam, a = vec2(0.0);\n"
+    "  bool bare = false;\n"
+    "  if (pc.part != 0.0) {\n"
+    // what is seen here in the quarter was or will be on by a part of its way: first of all whom the camera follows
+    "    if (dot(w, w) > 1.0 && distance(only(wayAt(land - w * pc.part)), w) < 1.0) m = land - w * pc.part;\n"
+    "    else {\n"
+    "      a = only(wayAt(land)), w = only(wayAt(land - a * pc.part));\n"
+    "      if (dot(w, w) > 0.25) m = land - w * pc.part;\n"
+    "      else bare = dot(a, a) > 0.25;\n"
+    "    }\n"
+    "  }\n"
+    "  vec4 v = wayAt(m);\n"
+    "  vec2 now = vec2(pc.off) / size, last = vec2(pc.other) / size;\n"
+    // it has left this point, or is not here yet: the picture that shows what stands behind
+    "  if (bare) return pc.part < 0.0 ? mean(second, x + last) : mean(first, x + now);\n"
+    "  if (v.w <= 0.001) return mean(first, x + now);\n"
+    "  mediump vec3 c = vec3(0.0);\n"
+    "  if (v.z > 0.002) c += mean(first, x + now + v.xy * (1.0 - pc.part) / size) * v.z;\n"
+    "  if (v.z < 0.998) c += mean(second, x + last - v.xy * (1.0 + pc.part) / size) * (1.0 - v.z);\n"
+    "  c += (textureLod(adds, m / pc.scale / pc.grid, 0.0).rgb * 255.0 - 128.0) / 510.0;\n"
+    "  return v.w > 0.999 ? c : mix(mean(first, x + now), c, v.w);\n"
+    "}\n"
+    "#else\n"
+    "mediump vec3 world(vec2 x) {\n"
+    "  vec2 a = vec2(pc.off) * pc.vp.xy, b = vec2(pc.other) * pc.vp.xy;\n"
+    "#ifdef STAY\n"  // ways: who stands on the screen (nvk/nvk_warp.h, face_stay_fs)
+    "  if (textureLod(ways, x, 0.0).r > 0.5) return mean(first, x);\n"
+    "  if (inside(x + a) && inside(x + b) && textureLod(ways, x + a, 0.0).r > 0.5 && textureLod(ways, x + b, 0.0).r <= 0.5) return mean(second, x + b);\n"
+    "#else\n"
+    "  if (pc.part != 0.0) {\n"  // out of the network's frame, with half of each thing's way
+    "    vec2 m = x * pc.vp.zw + vec2(pc.part > 0.0 ? pc.off : pc.other), s = -pc.cam, g = vec2(0.0);\n"
+    "    if (dot(s, s) > 1.0 && distance(only(wayAt(m + s * pc.part)), s) < 1.0) g = s;\n"
+    "    else {\n"
+    "      vec2 u = only(wayAt(m)), v = only(wayAt(m + u * pc.part));\n"
+    "      if (dot(v, v) > 0.25) g = v;\n"
+    "      else if (pc.part > 0.0 && dot(u, u) > 0.25 && inside(x + b)) return mean(second, x + b);\n"
+    "    }\n"
+    "    a += g * 0.5 * pc.vp.xy;\n"
+    "  }\n"
+    "#endif\n"
+    "  return inside(x + a) || !inside(x + b) ? mean(first, x + a) : mean(second, x + b);\n"
+    "}\n"
+    "#endif\n"
+    "void main() {\n"
+    "  vec2 x = in_TEXCOORD0.xy;\n"
+    "  A = dFdx(x) * 0.25, B = dFdy(x) * 0.25;\n"
+    "  float k = 1.0;\n"
+    "  bool look = textureLod(where, x, 0.0).r > 0.0;\n"
+    "#ifdef ONE\n"
+    "  mediump vec3 whole1 = vec3(0.0), was1 = vec3(0.0);\n"
+    "  if (look) whole1 = at(whole, x), was1 = at(was, x), look = most(abs(whole1 - was1)) >= 0.003, A *= 8.0, B *= 8.0;\n"  // the four around tell a shade
+    "#endif\n"
+    "  if (look) {\n"
+    "    mediump vec3 w0 = at(was, x + A + B), w1 = at(was, x + A - B), w2 = at(was, x - A + B), w3 = at(was, x - A - B);\n"
+    "    mediump vec3 f0 = at(whole, x + A + B), f1 = at(whole, x + A - B), f2 = at(whole, x - A + B), f3 = at(whole, x - A - B);\n"
+    "#ifdef ONE\n"
+    "    {\n"
+    "#else\n"
+    "    if (max(max(most(abs(f0 - w0)), most(abs(f1 - w1))), max(most(abs(f2 - w2)), most(abs(f3 - w3)))) >= 0.003) {\n"
+    "#endif\n"
+    // not the bare world: a window, or only a shade over it
+    "      mediump vec3 f = f0 + f1 + f2 + f3;\n"
+    "      k = dot(f, vec3(1.0)) / max(dot(w0 + w1 + w2 + w3, vec3(1.0)), 0.001);\n"
+    "      if (k >= 1.0 || max(max(most(abs(f0 - w0 * k)), most(abs(f1 - w1 * k))), max(most(abs(f2 - w2 * k)), most(abs(f3 - w3 * k)))) >= 0.014\n"
+    "#ifdef ONE\n"
+    "          || most(abs(whole1 - was1 * k)) >= 0.014\n"  // the point itself, too: a thin letter on a shade
+    "#endif\n"
+    "      ) {\n"
+    "#ifdef ONE\n"
+    "        o = vec4(whole1, 1.0);\n"
+    "#else\n"
+    "        o = vec4(f * 0.25, 1.0);\n"
+    "#endif\n"
+    "        return;\n"
+    "      }\n"
+    "    }\n"
+    "  }\n"
+    "  o = vec4(world(x) * k, 1.0);\n"
+    "}\n";
+
 static struct {
   VkFormat format;  // of the render pass and pipelines
   VkRenderPass rp;
   VkDescriptorSetLayout dsl;
   VkPipelineLayout layout;
-  VkPipeline pipe[2];  // bilinear, GSR
+  VkPipeline pipe[9];  // bilinear, GSR, smaller, smaller with the windows put on: moved, by the network, but whom the camera follows; those as large
+  VkDescriptorSetLayout face_dsl;
+  VkPipelineLayout face_layout;
   VkSampler sampler;
-  VkFramebuffer fb[8];  // per swapchain image
-  int failed[2];
+  VkFramebuffer fb[IMAGES];  // per swapchain image
+  int failed[9];
   VkRenderPass rp_keep;  // the same, ending in COLOR_ATTACHMENT_OPTIMAL (fake window image of the tests)
   VkFramebuffer fake_fb;
   VkImageView fake_view;
@@ -288,14 +466,16 @@ static char *gsr_source(void) {
   return out;
 }
 
+static int face_failed(void) { return up.failed[3] || up.failed[4] || up.failed[5] || up.failed[6] || up.failed[7] || up.failed[8]; }
 static VkPipeline up_pipeline(int gsr) {
   if (up.pipe[gsr] || up.failed[gsr]) return up.pipe[gsr];
-  char *gs = gsr ? gsr_source() : NULL;
+  char *gs = gsr == 1 ? gsr_source() : NULL;
+  if (gsr > 2 && asprintf(&gs, "#version 310 es\n%s%s%s", (const char *[]){"", "#define NET\n", "#define STAY\n"}[(gsr - 3) % 3], gsr > 5 ? "#define ONE\n" : "", up_face_fs) < 0) gs = NULL;
   fnvk_spirv sp;
-  int ok = fnvk_compile_raw(up_vs, gsr ? gs : up_bilinear_fs, &sp);
+  int ok = fnvk_compile_raw(up_vs, gs ? gs : gsr == 2 ? up_down_fs : up_bilinear_fs, &sp);
   free(gs);
   if (!ok) {
-    fnvk_log("upscale: %s shader failed: %s", gsr ? "GSR" : "bilinear", sp.log);
+    fnvk_log("upscale: %s shader failed: %s", gsr == 1 ? "GSR" : gsr == 2 ? "the smaller" : gsr > 2 ? "the windows'" : "bilinear", sp.log);
     up.failed[gsr] = 1;
     fnvk_free_spirv(&sp);
     return VK_NULL_HANDLE;
@@ -337,7 +517,7 @@ static VkPipeline up_pipeline(int gsr) {
   ci.pMultisampleState = &ms;
   ci.pColorBlendState = &cb;
   ci.pDynamicState = &dy;
-  ci.layout = up.layout;
+  ci.layout = gsr > 2 ? up.face_layout : up.layout;
   ci.renderPass = up.rp;
   VkResult r = vkCreateGraphicsPipelines(vk.dev, VK_NULL_HANDLE, 1, &ci, NULL, &up.pipe[gsr]);
   vkDestroyShaderModule(vk.dev, mod[0], NULL);
@@ -355,7 +535,7 @@ static int up_ensure(VkFormat format) {
   if (up.rp && up.format == format) return 1;
   if (up.rp) {
     vk_finish();
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 9; i++) {
       if (up.pipe[i]) vkDestroyPipeline(vk.dev, up.pipe[i], NULL);
       up.pipe[i] = VK_NULL_HANDLE;
       up.failed[i] = 0;
@@ -386,6 +566,13 @@ static int up_ensure(VkFormat format) {
     VkPushConstantRange pr = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 20};
     VkPipelineLayoutCreateInfo li = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &up.dsl, 1, &pr};
     VKCHECK(vkCreatePipelineLayout(vk.dev, &li, NULL, &up.layout));
+    if (vk.push_descriptors) {
+      VkDescriptorSetLayoutBinding fb[7];
+      for (uint32_t i = 0; i < 7; i++) fb[i] = (VkDescriptorSetLayoutBinding){i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
+      di.bindingCount = 7, di.pBindings = fb, pr.size = 64, li.pSetLayouts = &up.face_dsl;
+      VKCHECK(vkCreateDescriptorSetLayout(vk.dev, &di, NULL, &up.face_dsl));
+      VKCHECK(vkCreatePipelineLayout(vk.dev, &li, NULL, &up.face_layout));
+    }
     VkSamplerCreateInfo si = {VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     si.magFilter = si.minFilter = VK_FILTER_LINEAR;
     si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
@@ -398,10 +585,18 @@ static int up_ensure(VkFormat format) {
 
 // Records the pass: win.color scaled (and turned `rot` quarter turns clockwise) into the framebuffer.
 static void up_draw(VkRenderPass rp, VkFramebuffer fb, uint32_t w, uint32_t h, int rot) {
-  VkPipeline pipe = up_pipeline(fn_upscale_gsr() && (win.w != win.rw || win.h != win.rh));
+  uint32_t to = w > h ? w : h, of = win.w > win.h ? win.w : win.h;
+  VkPipeline pipe = up_pipeline(of > to ? 2 : of < to && fn_upscale_gsr() ? 1 : 0);
+  int faced = win.from && win.face[0];
+  if (faced && !(pipe = up_pipeline(3 + win.face_mode + (of > to ? 0 : 3)))) faced = 0, win.face[0] = NULL;  // the game's own picture once more, then the former way
   if (!pipe) pipe = up_pipeline(0);
-  vk_materialize(win.color);
-  vk_image_layout(win.color, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  vk_image *src = win.from ? win.from : win.color;
+  if (win.from) rot |= 4;
+  win.from = NULL;
+  if (faced)
+    for (int i = 0; i < 7; i++) vk_image_layout(win.face[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  vk_materialize(src);
+  vk_image_layout(src, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
   VkCommandBuffer c = vk_cmd();
   VkRenderPassBeginInfo bi = {VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, NULL, rp, fb, {{0, 0}, {w, h}}, 0, NULL};
   vkCmdBeginRenderPass(c, &bi, VK_SUBPASS_CONTENTS_INLINE);
@@ -411,7 +606,27 @@ static void up_draw(VkRenderPass rp, VkFramebuffer fb, uint32_t w, uint32_t h, i
     VkRect2D sr = {{0, 0}, {w, h}};
     vkCmdSetViewport(c, 0, 1, &v);
     vkCmdSetScissor(c, 0, 1, &sr);
-    VkDescriptorImageInfo ii = {up.sampler, win.color->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    if (faced) {
+      VkDescriptorImageInfo fi[7];
+      VkWriteDescriptorSet fw[7];
+      for (uint32_t i = 0; i < 7; i++) {
+        fi[i] = (VkDescriptorImageInfo){up.sampler, win.face[i]->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        fw[i] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, VK_NULL_HANDLE, i, 0, 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, &fi[i], NULL, NULL};
+      }
+      vk.push_descriptors(c, VK_PIPELINE_BIND_POINT_GRAPHICS, up.face_layout, 0, 7, fw);
+      struct {
+        float vp[4];
+        int32_t rot, mode, off[4];
+        float how[6];
+      } pc = {{1.0f / win.w, 1.0f / win.h, (float)win.w, (float)win.h}, rot, win.face_mode, {win.face_off[0], win.face_off[1], win.face_off[2], win.face_off[3]}, {0}};
+      memcpy(pc.how, win.face_how, sizeof pc.how);
+      vkCmdPushConstants(c, up.face_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, &pc);
+      vkCmdDraw(c, 3, 1, 0, 0);
+      vkCmdEndRenderPass(c);
+      win.face[0] = NULL;
+      return;
+    }
+    VkDescriptorImageInfo ii = {up.sampler, src->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet wr = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     wr.dstBinding = 1;
     wr.descriptorCount = 1;
@@ -460,18 +675,26 @@ static struct {
   void *window;
   VkSurfaceKHR surface;
   VkSwapchainKHR chain;
-  VkImage images[8];
-  vk_image *wrap[8];
-  VkSemaphore done[8];
-  VkSemaphore acquired[FNVK_FRAMES];
+  VkImage images[IMAGES];
+  vk_image *wrap[IMAGES];
+  VkSemaphore done[IMAGES];
+  VkSemaphore acquired[4 * FNVK_FRAMES];  // the second ones: a generated frame's
+  int parked[3], nparked;  // finished pictures of this frame that wait for the rest of it: the game's own, then generated ones
+  int parked_place[3], place;  // which of the frame's pictures in turn they are, and the one being drawn
   uint32_t count, w, h;
   VkFormat format;
   int rot;           // images pre-rotated rot * 90 degrees clockwise (prerotate_on); 0 = the system turns them
   int transform_ok;  // SUBOPTIMAL checked: the surface transform is the one used (no new swapchain)
   int stale, failed;
+  int free, no_free;  // the screen takes the newest picture there is (mailbox), any others are left out; it cannot
   int frame_idx;  // image acquired for the frame being recorded, -1 none
 } sc = {.frame_idx = -1};
 static int present_on;
+static int screen_hz, screen_free;
+static void pace_drain(void);
+extern double fnsdl_idle;  // frame.c
+uint64_t fnvk_shown;  // frames the screen has shown while two are made
+int fnvk_two_frames;  // frame generation is on: a swapchain with one image more
 #define swaplog(...) FNLOG(FNLOG_VKSWAP, __VA_ARGS__)
 
 void fnvk_set_native_window(void *w) {
@@ -487,6 +710,8 @@ static void wrap_free(void *p) {
 
 static void chain_destroy(void) {
   if (!sc.chain) return;
+  if (vk_queue_hook) vk_queue_hook(1);
+  pace_drain();
   vk_finish();
   for (uint32_t i = 0; i < sc.count; i++) {
     vkDestroySemaphore(vk.dev, sc.done[i], NULL);
@@ -498,6 +723,7 @@ static void chain_destroy(void) {
   sc.chain = VK_NULL_HANDLE;
   sc.count = 0;
   sc.frame_idx = -1;
+  sc.nparked = 0;
 }
 
 static void *surface_window;
@@ -567,6 +793,7 @@ static int chain_create(void) {
   VkExtent2D ext = caps.currentExtent;
   if (ext.width == 0xffffffffu) ext = (VkExtent2D){win.rw, win.rh};
   if (!ext.width || !ext.height) return 0;
+  ext = (VkExtent2D){on_screen(ext.width), on_screen(ext.height)};
   // pre-rotation: the images in the panel's own orientation, turned by us (Android reports currentExtent in the
   // turned orientation: width and height swapped for 90/270)
   int rot = 0;
@@ -577,9 +804,24 @@ static int chain_create(void) {
           : tr == VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR ? 3
                                                           : 0;
   if (rot & 1) ext = (VkExtent2D){ext.height, ext.width};
-  uint32_t n = caps.minImageCount + 1;
+  // Frame generation holds two at once, and both are ready at the same moment: with one image more than usual the next frame could not
+  // be sent before the screen had shown both, the GPU stood idle for that time (busy 60-80%, so its clock stayed at 389 of 1200 MHz:
+  // 25 to 40 frames a second at 4785x2164, 2026-12-26). Enough for a whole frame to be drawn while the one before is shown.
+  uint32_t n = caps.minImageCount + (fnvk_two_frames ? 2 + 2 * (uint32_t)fnvk_two_frames : 1), least = 3 + 2 * (uint32_t)fnvk_two_frames;
+  if (fnvk_two_frames && n < least) n = least;
+  sc.free = 0;
+  if (fnvk_two_frames && screen_free) {
+    VkPresentModeKHR m[8];
+    uint32_t nm = 8;
+    vkGetPhysicalDeviceSurfacePresentModesKHR(vk.pd, sc.surface, &nm, m);
+    for (uint32_t i = 0; i < nm; i++) sc.free |= m[i] == VK_PRESENT_MODE_MAILBOX_KHR;
+    sc.no_free = !sc.free;
+    // A frame drawn, one with the GPU, one being given, and what the screen has: Android takes all it is given and gives those it did not
+    // show back only a refresh or two later. Of 14 for four a frame the game waited 13-21 ms for one (52 frames of 60, 2026-12-26).
+    if (sc.free) n = fnvk_two_frames > 1 ? 22 : 16;
+  }
   if (caps.maxImageCount && n > caps.maxImageCount) n = caps.maxImageCount;
-  if (n > 8) n = 8;
+  if (n > IMAGES) n = IMAGES;
   VkSwapchainCreateInfoKHR ci = {VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
   ci.surface = sc.surface;
   ci.minImageCount = n;
@@ -596,7 +838,7 @@ static int chain_create(void) {
   ci.compositeAlpha = (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)
                           ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
                           : VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
-  ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+  ci.presentMode = sc.free ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
   ci.clipped = VK_TRUE;
   VkResult r = vkCreateSwapchainKHR(vk.dev, &ci, NULL, &sc.chain);
   if (r) {
@@ -604,7 +846,7 @@ static int chain_create(void) {
     sc.chain = VK_NULL_HANDLE;
     return 0;
   }
-  sc.count = 8;
+  sc.count = IMAGES;
   vkGetSwapchainImagesKHR(vk.dev, sc.chain, &sc.count, sc.images);
   VkSemaphoreCreateInfo si = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
   for (uint32_t i = 0; i < sc.count; i++) {
@@ -626,7 +868,7 @@ static int chain_create(void) {
     sc.wrap[i] = w;
   }
   if (!sc.acquired[0])
-    for (int i = 0; i < FNVK_FRAMES; i++) VKCHECK(vkCreateSemaphore(vk.dev, &si, NULL, &sc.acquired[i]));
+    for (int i = 0; i < 4 * FNVK_FRAMES; i++) VKCHECK(vkCreateSemaphore(vk.dev, &si, NULL, &sc.acquired[i]));
   sc.w = ext.width;
   sc.h = ext.height;
   sc.format = use.format;
@@ -655,14 +897,17 @@ void fnvk_drop_window(void) {
   if (sc.frame_idx < 0) chain_maintain();
 }
 
+static int face_room(void) { return present_on && sc.chain && !sc.stale && !sc.failed; }
+
 static vk_image *sc_target(void) {
   if (sc.frame_idx >= 0) return sc.wrap[sc.frame_idx];
   if (vk_lost) return NULL;
   uint32_t lw = sc.rot & 1 ? sc.h : sc.w, lh = sc.rot & 1 ? sc.w : sc.h;  // as the game sees it
   if (!sc.chain || sc.stale || lw != win.w || lh != win.h || sc.format != VK_FORMAT_R8G8B8A8_UNORM) return NULL;
-  VkSemaphore acq = sc.acquired[vk_frame_slot()];
+  VkSemaphore acq = sc.acquired[vk_frame_slot() + FNVK_FRAMES * sc.nparked];
   uint32_t idx = 0;
   uint64_t t0 = vk_now_ns();
+  if (vk_queue_hook) vk_queue_hook(!sc.free);
   VkResult r = vkAcquireNextImageKHR(vk.dev, sc.chain, 1000000000ull, acq, VK_NULL_HANDLE, &idx);
   uint64_t dt = vk_now_ns() - t0;
   vks.acquire_ns += dt;
@@ -678,11 +923,30 @@ static vk_image *sc_target(void) {
   return sc.wrap[idx];
 }
 
-static void queue_present(uint32_t idx) {
+// at: not shown before this moment (VK_GOOGLE_display_timing, CLOCK_MONOTONIC). A time stays with the window for all that follow
+// (native_window_set_buffers_timestamp), 0 leaves the last one: NO_TIME, Android's NATIVE_WINDOW_TIMESTAMP_AUTO, takes it away.
+#define NO_TIME ((uint64_t)INT64_MIN)
+static struct {  // the last pictures, by their numbers: when they were given and which of a frame's they are (1 the first between, 3 another, 2 the game's)
+  uint32_t id;
+  int which;
+  uint64_t given;
+} given[32];
+static double between_ns;  // from the giving of a generated one to the screen
+static double step_ns[4];  // how long each kind stayed, for the log
+static uint32_t step_n[4];
+static void queue_present(uint32_t idx, uint64_t at, int which) {
   if (vk_lost) return;  // the image was not drawn, its semaphore never signals
   VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &sc.done[idx], 1, &sc.chain, &idx, NULL};
+  static uint32_t id;
+  VkPresentTimeGOOGLE when = {++id, at};
+  VkPresentTimesInfoGOOGLE times = {VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE, NULL, 1, &when};
+  if (fnvk_two_frames && vk.has_timing) pi.pNext = &times;
   uint64_t t0 = vk_now_ns();
+  given[id % 32].id = id, given[id % 32].which = which, given[id % 32].given = t0;
+  pthread_mutex_lock(&vk_queue_m);
   VkResult r = vkQueuePresentKHR(vk.queue, &pi);
+  pthread_mutex_unlock(&vk_queue_m);
+  if (sc.free && app.stat_shown) app.stat_shown();
   uint64_t dt = vk_now_ns() - t0;
   vks.present_ns += dt;
   vks.presents++;
@@ -714,10 +978,10 @@ static void queue_present(uint32_t idx) {
   if (r == VK_ERROR_DEVICE_LOST) vk_set_lost("vkQueuePresentKHR", r);
 }
 
-// End of frame. Returns 1 when the frame was submitted (with a present).
-static int present(void) {
+// The window's picture into the swapchain image it is shown from; that image, or -1: it cannot be shown.
+static int window_finish(void) {
   if (sc.frame_idx >= 0) {  // drawn straight into the swapchain image
-    uint32_t idx = (uint32_t)sc.frame_idx;
+    int idx = sc.frame_idx;
     vk_image *img = sc.wrap[idx];
     vk_materialize(img);  // cleared and never drawn
     VkImageMemoryBarrier b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
@@ -730,17 +994,15 @@ static int present(void) {
     b.subresourceRange = (VkImageSubresourceRange){VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdPipelineBarrier(vk_cmd(), ss, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1, &b);
     img->layout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    vk_submit_signal(sc.done[idx]);
-    vk_end_frame();
     sc.frame_idx = -1;
-    queue_present(idx);
-    return 1;
+    return idx;
   }
   // the offscreen window image (render scale, or no swapchain image this frame): the upscale pass draws it
-  if (vk_lost || !present_on || !sc.chain || sc.stale || !win.color || !up_ensure(sc.format)) return 0;
-  VkSemaphore acq = sc.acquired[vk_frame_slot()];
+  if (vk_lost || !present_on || !sc.chain || sc.stale || !win.color || !up_ensure(sc.format)) return -1;
+  VkSemaphore acq = sc.acquired[vk_frame_slot() + FNVK_FRAMES * sc.nparked];
   uint32_t idx = 0;
   uint64_t t0 = vk_now_ns();
+  if (vk_queue_hook) vk_queue_hook(!sc.free);
   VkResult r = vkAcquireNextImageKHR(vk.dev, sc.chain, 1000000000ull, acq, VK_NULL_HANDLE, &idx);
   uint64_t dt = vk_now_ns() - t0;
   vks.acquire_ns += dt;
@@ -749,7 +1011,7 @@ static int present(void) {
           vk_frame_slot(), vk_result_name(r), idx, dt / 1e6, win.w, win.h, sc.w, sc.h, sc.rot);
   if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_ERROR_SURFACE_LOST_KHR) sc.stale = 1, vks.out_of_date++;
   if (r == VK_ERROR_DEVICE_LOST) vk_set_lost("vkAcquireNextImageKHR", r);
-  if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) return 0;
+  if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR) return -1;
   if (!up.fb[idx]) {
     VkFramebufferCreateInfo fi = {VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO, NULL, 0, up.rp, 1,
                                   &sc.wrap[idx]->attach_view, sc.w, sc.h, 1};
@@ -759,9 +1021,259 @@ static int present(void) {
   up_draw(up.rp, up.fb[idx], sc.w, sc.h, sc.rot);
   sc.wrap[idx]->layout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
   vk_submit_wait(acq, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
-  vk_submit_signal(sc.done[idx]);
-  vk_end_frame();
-  queue_present(idx);
+  return (int)idx;
+}
+
+int fnvk_can_free(void) { return !sc.no_free; }
+
+void fnvk_frame_gen(int on, int hz, int free) {
+  if (on && screen_free != free) screen_free = free, sc.stale = 1;
+  screen_hz = hz;
+  if (fnvk_two_frames == on) return;
+  fnvk_two_frames = on;
+  sc.stale = 1;  // a swapchain for it
+}
+
+int fnvk_window_shown(void) { return present_on && sc.window && !sc.failed && !vk_lost; }
+
+static int nothing_more;
+void fnvk_window_same(void) { nothing_more = sc.nparked > 0; }
+
+// The picture drawn is finished, it is the place-th to be shown of this frame's; the next is begun
+int fnvk_window_next(int place) {
+  if (!fnvk_window_shown() || !sc.chain || sc.stale || sc.nparked == 3) return 0;
+  if (vk_end_pass_hook) vk_end_pass_hook();
+  int idx = window_finish();
+  if (idx < 0) return 0;
+  sc.parked_place[sc.nparked] = place;
+  sc.parked[sc.nparked++] = idx;
+  return 1;
+}
+void fnvk_window_place(int place) { sc.place = place; }  // of the last one
+
+
+// How many frames the screen has really shown, from Android's own times of them
+static void count_shown(void) {
+  static uint64_t last;
+  if (!fnvk_two_frames || !vk.has_timing || !vkGetPastPresentationTimingGOOGLE || !sc.chain) return;
+  VkPastPresentationTimingGOOGLE t[16];
+  uint32_t n = 16;
+  VkResult r = vkGetPastPresentationTimingGOOGLE(vk.dev, sc.chain, &n, t);
+  if (r != VK_SUCCESS && r != VK_INCOMPLETE) return;
+  for (uint32_t i = 0; i < n; i++)
+    if (t[i].actualPresentTime > last) {
+      static int before;
+      int g = t[i].presentID % 32, which = given[g].id == t[i].presentID ? given[g].which : 0;
+      if (last && before) step_ns[before] += (double)(t[i].actualPresentTime - last), step_n[before]++;
+      before = which;
+      if (which == 1) {
+        double d = (double)(t[i].actualPresentTime - given[g].given);
+        if (d > 0 && d < 1e8) between_ns = between_ns > 0 ? between_ns + (d - between_ns) * 0.1 : d;
+      }
+      last = t[i].actualPresentTime;
+      fnvk_shown++;
+      if (!sc.free && app.stat_shown) app.stat_shown();
+    }
+}
+
+typedef struct {
+  int idx[4], n;  // the images to be shown, in their order
+} showing;
+static showing show;
+int fnvk_later;  // this frame's submit and present are another thread's (nvk_fg.h)
+
+// How long the generated and the game's stayed on the screen since the last time asked, ms; 0: not known
+void fnvk_steps(double ms[2]) {
+  for (int k = 1; k < 3; k++) {
+    ms[k - 1] = step_n[k] ? step_ns[k] / step_n[k] / 1e6 : 0;
+    step_ns[k] = 0, step_n[k] = 0;
+  }
+}
+
+// When the game's own is to follow the generated one: half a frame later. Each of the pair takes the screen's next frame, that is
+// even on a screen of twice the frames; 30 -> 60 at 120 Hz would show one for 8 ms and the other for 25. A time is given only when
+// the game waits for its limit: SurfaceFlinger keeps its queue only for pictures without one, of two that are late it shows the
+// last (0.489, 0.490: 120 made, 59 shown; 0.500 in a battle below 45 frames a second: 31 of 62).
+static uint64_t follow_at(void) {
+  static uint64_t last;
+  static double frame_ns;
+  uint64_t now = vk_now_ns();
+  double d = last ? (double)(now - last) : 0;
+  last = now;
+  if (d > 0 && d < 1e8) frame_ns = frame_ns > 0 ? frame_ns + (d - frame_ns) * 0.1 : d;
+  if (!vk.has_timing || screen_hz <= 0 || between_ns <= 0 || fnsdl_idle < 0.2 || screen_hz * frame_ns / 1e9 < 3.2) return NO_TIME;
+  if (between_ns > frame_ns) return NO_TIME;  // as late as that it would meet the next pair
+  return now + (uint64_t)(between_ns + frame_ns / 2 - 0.5e9 / screen_hz);
+}
+
+// More pictures than the screen can show: it takes the newest at each of its refreshes. All of a frame are ready at the same moment,
+// given at once only the last would ever be seen, so a thread gives them one after another, evenly over the frame's time.
+#define PACED 4
+static struct {
+  pthread_mutex_t m;
+  pthread_cond_t go, idle;
+  int made, hurry;
+  VkFence waits;  // for this one just now
+  uint32_t head, tail;  // batches given to it, done
+  struct {
+    int idx[4], n;
+    VkFence fence;
+    double frame;  // ns
+  } b[PACED];
+} pace = {.m = PTHREAD_MUTEX_INITIALIZER};
+
+static double pace_lag;  // ms, for the log
+double fnvk_lag(void) { return pace_lag; }
+static void *pace_main(void *arg) {
+  (void)arg;
+  double due = 0;
+  pthread_mutex_lock(&pace.m);
+  for (;;) {
+    while (pace.head == pace.tail) pthread_cond_wait(&pace.go, &pace.m);
+    __typeof__(pace.b[0]) b = pace.b[pace.tail % PACED];
+    pace.waits = b.fence;
+    pthread_mutex_unlock(&pace.m);
+    if (b.fence) vkWaitForFences(vk.dev, 1, &b.fence, VK_TRUE, 500000000ull);
+    pthread_mutex_lock(&pace.m);
+    pace.waits = VK_NULL_HANDLE;
+    pthread_cond_broadcast(&pace.idle);
+    pthread_mutex_unlock(&pace.m);
+    // It must not set the pace itself: the game waits for the pictures it holds, so given in the time of a slow frame the next would be
+    // as slow, for ever (stuck at 30 with the GPU a third busy, 0.516). When another waits already it hurries.
+    pthread_mutex_lock(&pace.m);
+    if (pace.head - pace.tail > 1) b.frame *= 0.4;
+    pthread_mutex_unlock(&pace.m);
+    double now = (double)vk_now_ns(), next = due + b.frame;
+    // As evenly as the frames before, unless it is late. What it lies behind the GPU is made up little by little: kept, each hitch (the
+    // render scale changed) added its own, the pictures were held longer and the game waited for them: 60, 48, 41, 38 (0.518).
+    due = next > now && next < now + b.frame * 0.7 ? now + (next - now) * 0.85 : now;
+    pace_lag += ((due - now) / 1e6 - pace_lag) * 0.1;
+    for (int i = 0; i < b.n; i++) {
+      double at = due + b.frame * i / b.n;
+      struct timespec ts = {(time_t)(at / 1e9), (long)(at - floor(at / 1e9) * 1e9)};
+      pthread_mutex_lock(&pace.m);
+      while (!pace.hurry && !(pace.head - pace.tail > 1 && i < b.n - 1 && (double)vk_now_ns() + b.frame * 0.6 / b.n > at) && (double)vk_now_ns() < at) pthread_cond_timedwait(&pace.go, &pace.m, &ts);
+      pthread_mutex_unlock(&pace.m);
+      queue_present((uint32_t)b.idx[i], NO_TIME, i == b.n - 1 ? 2 : i ? 3 : 1);
+    }
+    count_shown();
+    pthread_mutex_lock(&pace.m);
+    pace.tail++;
+    pthread_cond_broadcast(&pace.idle);
+  }
+  return NULL;
+}
+
+// Until no more than `left` batches wait
+static void pace_wait(uint32_t left, int hurry) {
+  if (pace.made <= 0) return;
+  pthread_mutex_lock(&pace.m);
+  while (pace.head - pace.tail > left) {
+    if (hurry) pace.hurry = 1, pthread_cond_broadcast(&pace.go);
+    pthread_cond_wait(&pace.idle, &pace.m);
+  }
+  pace.hurry = 0;
+  pthread_mutex_unlock(&pace.m);
+}
+// A frame's fence is done and is taken back for a new one: the thread that waited for the new one instead lost half a second a
+// frame, for good (2 frames a second, 0.527)
+static void pace_forget(VkFence f) {
+  if (pace.made <= 0) return;
+  pthread_mutex_lock(&pace.m);
+  for (uint32_t i = pace.tail; i != pace.head; i++)
+    if (pace.b[i % PACED].fence == f) pace.b[i % PACED].fence = VK_NULL_HANDLE;
+  while (pace.waits == f) pthread_cond_wait(&pace.idle, &pace.m);
+  pthread_mutex_unlock(&pace.m);
+}
+
+static void pace_drain(void) { pace_wait(0, 1); }
+
+static int pace_give(const showing *w, VkFence fence) {
+  if (!pace.made) {
+    pthread_condattr_t a;
+    pthread_condattr_init(&a);
+    pthread_condattr_setclock(&a, CLOCK_MONOTONIC);
+    pthread_cond_init(&pace.go, &a);
+    pthread_cond_init(&pace.idle, &a);
+    vk_fence_hook = pace_forget;
+    pthread_t t;
+    pace.made = pthread_create(&t, NULL, pace_main, NULL) ? -1 : 1;
+    if (pace.made > 0) pthread_setname_np(t, "fnative-show"), pthread_detach(t);
+  }
+  if (pace.made < 0) return 0;
+  static uint64_t last;
+  static double frame;
+  uint64_t now = vk_now_ns();
+  double d = last ? (double)(now - last) : 0;
+  last = now;
+  if (d > 0 && d < 1e8) frame = frame > 0 ? frame + (d - frame) * 0.1 : d;
+  pace_wait(1, 0);  // its fence is used anew three frames later
+  pthread_mutex_lock(&pace.m);
+  __typeof__(pace.b[0]) *b = &pace.b[pace.head % PACED];
+  memcpy(b->idx, w->idx, sizeof b->idx);
+  b->n = w->n;
+  b->fence = fence;
+  b->frame = (frame > 0 ? frame : 16.7e6) * 0.94;  // a little quicker than the game: it must never be this that the game waits for
+  pace.head++;
+  pthread_cond_broadcast(&pace.go);
+  pthread_mutex_unlock(&pace.m);
+  return 1;
+}
+
+static void show_now(const showing *w, VkFence fence) {
+  if (!w->n || (sc.free && pace_give(w, fence))) return;
+  uint64_t at = w->n == 2 ? follow_at() : NO_TIME;  // four on a screen of four times the frames go evenly by themselves
+  for (int i = 0; i < w->n; i++)
+    queue_present((uint32_t)w->idx[i], i && i == w->n - 1 ? at : NO_TIME, w->n == 1 ? 0 : i == w->n - 1 ? 2 : i ? 3 : 1);
+  count_shown();
+}
+
+// The other thread's part of the frame's end
+void fnvk_frame_out(void) {
+  vk_submit_now();
+  show_now(&show, vk_sent_fence());
+}
+
+// The same in two: taken by the other thread, done by a third, the next frame may end meanwhile
+static showing show_taken;
+void fnvk_frame_take(void) {
+  vk_submit_take();
+  show_taken = show;
+}
+void fnvk_frame_taken_out(void) {
+  vk_submit_taken();
+  show_now(&show_taken, vk_taken_fence());
+}
+
+static void frame_end(void) {
+  if (fnvk_later) vk_end_frame_later();
+  else {
+    vk_end_frame();
+    show_now(&show, vk_sent_fence());
+  }
+  fnvk_later = 0;
+}
+
+// End of frame. Returns 1 when the frame was submitted (with a present).
+static int present(void) {
+  int idx = nothing_more ? -1 : window_finish(), at[4], n = 0;
+  nothing_more = 0;
+  // first of all: the other thread may not have taken the frame before yet, it was given this one's pictures (the frame between showed
+  // the next one's, back and forth on the run, 0.532)
+  if (vk_queue_hook) vk_queue_hook(!fnvk_later || !sc.free);
+  for (int i = 0; i < sc.nparked; i++) show.idx[n] = sc.parked[i], at[n++] = sc.parked_place[i];
+  sc.nparked = 0;
+  if (idx >= 0) show.idx[n] = idx, at[n++] = sc.place;
+  sc.place = 0;
+  for (int i = 1; i < n; i++)  // by their places
+    for (int k = i; k > 0 && at[k] < at[k - 1]; k--) {
+      int a = at[k], b = show.idx[k];
+      at[k] = at[k - 1], at[k - 1] = a, show.idx[k] = show.idx[k - 1], show.idx[k - 1] = b;
+    }
+  show.n = n;
+  if (!n) return 0;
+  for (int i = 0; i < n; i++) vk_submit_signal(sc.done[show.idx[i]]);
+  frame_end();
   return 1;
 }
 
@@ -855,10 +1367,22 @@ vk_image *fnvk_window_target(int *flip, int *rot, vk_image **depth, uint32_t *w,
 
 void fnvk_window_size(uint32_t *w, uint32_t *h) { *w = win.w, *h = win.h; }
 
+// More images are more frames that may wait for the screen, and what the player does would be seen later. When the GPU has done
+// its work in time the queue is let run down again, a little each frame.
+static void keep_queue_short(void) {
+  if (fnvk_two_frames && !sc.free && screen_hz > 0 && between_ns > 4.3e9 / screen_hz && vk_last_done()) usleep(1500);
+}
+
+double fnvk_latency(void) { return between_ns / 1e6; }
+uint32_t fnvk_images(void) { return sc.count; }
+
 void fnvk_present_frame(void) {
+  keep_queue_short();
   if (vk_end_pass_hook) vk_end_pass_hook();
   if (!sc.chain) up_fake();
-  if (!present()) vk_end_frame();
+  if (!present()) frame_end();
+  // No image could be had for it (the app left the screen): not kept for a later frame, its pictures may be gone by then
+  win.from = NULL, win.face[0] = NULL;
   vks.frames++;
   if (vk_lost) {  // nothing paces the game now
     usleep(16000);

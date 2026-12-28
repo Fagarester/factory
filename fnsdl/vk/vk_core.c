@@ -4,6 +4,7 @@
 #include "../tex/astc.h"
 #include "../tex/direct.h"
 
+#include <pthread.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,8 @@ fnvk_device vk;
 int vk_core_native;
 uint64_t vk_frame_serial = 1, vk_cmd_epoch;
 void (*vk_end_pass_hook)(void);
+void (*vk_release_hook)(int all);
+static int release_all;  // vk_finish: the memory of the frame just made too
 
 static int has_ext(VkExtensionProperties *e, uint32_t n, const char *name) {
   for (uint32_t i = 0; i < n; i++)
@@ -43,6 +46,8 @@ typedef struct {
   VkCommandBuffer *cbs;  // in the order they are submitted; used: begun in this frame
   uint64_t *epochs;      // vk_cmd_epoch of each
   unsigned ncbs, used;
+  VkCommandBuffer *seq;  // as they are submitted: each as it was begun, some once more (vk_cmd_again)
+  unsigned nseq, capseq;
   unsigned main;         // the one vk_cmd gives; main - 1 is its early one after a split
   int early, split;
   VkFence fence;
@@ -58,6 +63,19 @@ typedef struct {
 
 static frame frames[FNVK_FRAMES];
 static unsigned cur;
+int vk_cmd_twice;  // command buffers begun now may be submitted more than once
+
+static int seq_add(frame *f, VkCommandBuffer c) {
+  if (f->nseq == f->capseq) {
+    unsigned cap = f->capseq ? f->capseq * 2 : 32;
+    VkCommandBuffer *s = realloc(f->seq, cap * sizeof *s);
+    if (!s) return 0;
+    f->seq = s;
+    f->capseq = cap;
+  }
+  f->seq[f->nseq++] = c;
+  return 1;
+}
 
 // GPU time per command buffer ("vkgpu"): a timestamp at its start and end, read once its fence has signalled
 static VkQueryPool timestamps;
@@ -105,6 +123,7 @@ static void slice_free(vk_slice s);
 static void vk_trim(void);
 static void frame_release(frame *f) {
   static unsigned n;
+  if (vk_release_hook) vk_release_hook(release_all);
   for (size_t i = 0; i < f->nretired; i++) slice_free(f->retired[i]);
   f->nretired = 0;
   if (++n % 64 == 0) vk_trim();
@@ -130,6 +149,7 @@ void vk_set_lost(const char *where, VkResult r) {
   fclose(f);
 }
 
+void (*vk_fence_hook)(VkFence);
 static void frame_wait(frame *f) {
   if (!f->submitted) return;
   uint64_t t0 = vk_now_ns();
@@ -143,6 +163,7 @@ static void frame_wait(frame *f) {
     vk_set_lost("vkWaitForFences", wr);
     return;  // what the frame used is kept: the GPU may still be on it
   }
+  if (vk_fence_hook) vk_fence_hook(f->fence);
   VKCHECK(vkResetFences(vk.dev, 1, &f->fence));
   f->submitted = 0;
   timestamps_read((unsigned)(f - frames));
@@ -163,13 +184,14 @@ static int cb_next(frame *f) {
     f->ncbs++;
   }
   VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
-                                 VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
+                                 vk_cmd_twice ? VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT : VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL};
   VkResult r = vkBeginCommandBuffer(f->cbs[f->used], &bi);
   if (r) {
     fnvk_log("vkBeginCommandBuffer: %s", vk_result_name(r));
     if (f->used) return 0;  // the first is needed whatever happens
   }
   static uint64_t epochs;
+  if (!seq_add(f, f->cbs[f->used])) return 0;
   f->epochs[f->used++] = ++epochs;
   return 1;
 }
@@ -191,6 +213,27 @@ int vk_cmd_split(void) {
   return 1;
 }
 
+int vk_cmd_cut(void) {
+  vk_cmd();
+  frame *f = &frames[cur];
+  if (f->early || !cb_next(f)) return -1;
+  f->main = f->used - 1;
+  f->split = 0;
+  vk_cmd_epoch = f->epochs[f->main];
+  return (int)f->nseq - 1;
+}
+
+int vk_cmd_again(int from, int to) {
+  frame *f = &frames[cur];
+  if (!f->recording || f->early || from < 0 || to > (int)f->nseq || to <= from) return 0;
+  unsigned had = f->nseq;
+  for (int i = from; i < to; i++)
+    if (!seq_add(f, f->seq[i])) return f->nseq = had, 0;
+  if (vk_cmd_cut() >= 0) return 1;
+  f->nseq = had;
+  return 0;
+}
+
 void vk_cmd_early(int on) {
   frame *f = &frames[cur];
   if (!f->recording || !f->split) return;
@@ -198,13 +241,15 @@ void vk_cmd_early(int on) {
   vk_cmd_epoch = f->epochs[f->main - (on ? 1 : 0)];
 }
 
+void (*vk_cmd_hook)(void);
 VkCommandBuffer vk_cmd(void) {
+  if (vk_cmd_hook) vk_cmd_hook();
   frame *f = &frames[cur];
   if (!f->recording) {
     VKCHECK(vkResetCommandPool(vk.dev, f->pool, 0));
     for (unsigned i = 0; i < f->ndpools; i++) VKCHECK(vkResetDescriptorPool(vk.dev, f->dpools[i], 0));
     f->curdpool = 0;
-    f->used = f->main = 0;
+    f->used = f->main = f->nseq = 0;
     f->early = f->split = 0;
     cb_next(f);
     f->recording = 1;
@@ -217,10 +262,150 @@ VkCommandBuffer vk_cmd(void) {
   return f->cbs[f->main - (f->early ? 1 : 0)];
 }
 
-static VkSemaphore sub_wait, sub_signal;
-static VkPipelineStageFlags sub_stage;
+static VkSemaphore sub_wait[4], sub_signal[4];  // each generated frame has a window image of its own
+static VkPipelineStageFlags sub_stage[4];
+static uint32_t sub_nwait, sub_nsignal;
 
-static void submit_current(void) {
+void (*vk_queue_hook)(int all);
+void (*vk_later_hook)(void);
+
+typedef struct {  // the submit that is put off (vk_end_frame_later)
+  frame *f;
+  VkSemaphore wait[4], signal[4];
+  VkPipelineStageFlags stage[4];
+  uint32_t nwait, nsignal;
+  uint32_t hooked;  // the part that comes after vk_between_hook, 0: none
+  uint64_t nth;     // of all with one
+  int turn;         // 0, 1 by frames with one: two of all that the one still in hand may use
+  int sent;         // the first parts are with the GPU already (vk_submit_early); 2: before the last part of the frame before
+  uint32_t first;   // the parts sent first of all
+  uint32_t of[4], from[7], nparts;  // which part each waiting is for; the command buffer each begins with
+} put_off;
+static put_off later, taken;
+int vk_hook_turn;
+static uint32_t sub_of[4], sub_from[7] = {0}, sub_nparts, sub_hooked, sub_first;  // the first part is always there
+
+// What is recorded from here on may wait for an image of the window, what is before need not: the GPU goes on with the world
+// while the screen still has the image (it stood idle a quarter of the time, so its clock stayed low, 2026-12-26). Right after
+// vk_cmd_cut or vk_cmd_again.
+void vk_submit_part(void) {
+  frame *f = &frames[cur];
+  if (!f->recording || f->early || sub_nparts == 6 || !f->nseq) return;
+  sub_from[++sub_nparts] = f->nseq - 1;
+}
+
+int vk_submit_first(int at) {
+  frame *f = &frames[cur];
+  int me = (int)f->nseq - 3;
+  if (!f->recording || f->early || at < 0 || at > me || sub_nparts > 4) return 0;
+  VkCommandBuffer c[2] = {f->seq[me], f->seq[me + 1]};
+  memmove(f->seq + at + 2, f->seq + at, (size_t)(me - at) * sizeof *f->seq);
+  f->seq[at] = c[0], f->seq[at + 1] = c[1];
+  uint32_t k = 1;  // the part that begins after it
+  for (uint32_t i = 1; i <= sub_nparts; i++) {
+    if (sub_from[i] >= (uint32_t)at) sub_from[i] += 2;
+    if (sub_from[i] <= (uint32_t)at + 1) k = i + 1;
+  }
+  memmove(sub_from + k + 1, sub_from + k, (sub_nparts + 1 - k) * sizeof *sub_from);
+  sub_from[k] = (uint32_t)at + 1;
+  sub_nparts++;
+  for (uint32_t i = 0; i < sub_nwait; i++)
+    if (sub_of[i] + 1 >= k) sub_of[i]++;  // the window's images are asked for after the world
+  sub_first = k;
+  return 1;
+}
+
+void (*vk_between_hook)(int turn);
+void vk_submit_after_hook(void) {
+  uint32_t n = sub_nparts;
+  vk_submit_part();
+  if (sub_nparts > n) sub_hooked = sub_nparts;
+}
+
+pthread_mutex_t vk_queue_m = PTHREAD_MUTEX_INITIALIZER;  // the queue: frames are sent by one thread, shown by another (vk_window.c)
+
+// A frame with a hook goes in three: the world and what the NPU is to see; the game's windows; after the hook the frame between.
+// The next frame's world may go before that last one (vk_submit_early): the GPU has work while the NPU has the frame, else both took
+// turns and 60 at 4K were 52 (0.531). The last one draws where the next world stands already, so the next frame puts its world back
+// first, from its copy: the command buffer its second part begins with, left out when nothing came between.
+static VkFence half[2];
+// The numbers of the newest frames with a hook whose first part, whose last part is sent; under vk_queue_m. (One flag for all did not
+// do: with each frame begun before the one before was ended every second world was not put back, 0.532.)
+static uint64_t firsts, lasts;
+
+static int half_sent(const put_off *o, const VkSubmitInfo *si, int early) {
+  VkFenceCreateInfo fi = {VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+  VkFence *h = &half[o->turn];
+  if (!*h) {
+    VkResult made = vkCreateFence(vk.dev, &fi, NULL, h);
+    if (made) return vk_set_lost("the fence before the NPU", made), 0;
+  }
+  pthread_mutex_lock(&vk_queue_m);
+  if (early && firsts + 1 != o->nth) return pthread_mutex_unlock(&vk_queue_m), 0;  // the one before is not even begun: in its turn
+  int over = lasts < firsts;
+  VkResult r = vkQueueSubmit(vk.queue, o->first, si, *h);
+  if (!r) firsts = o->nth;
+  pthread_mutex_unlock(&vk_queue_m);
+  if (r) vk_set_lost("the submit before the NPU", r);
+  return r ? 0 : 1 + over;
+}
+
+static void submit_go(put_off *o, int early) {
+  frame *f = o->f;
+  VkSubmitInfo si[7];
+  VkSemaphore wait[7][4];
+  VkPipelineStageFlags stage[7][4];
+  uint32_t n = o->nparts + 1;
+  for (uint32_t k = 0; k < n; k++) {
+    uint32_t end = k + 1 < n ? o->from[k + 1] : f->nseq, w = 0;
+    si[k] = (VkSubmitInfo){VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    si[k].commandBufferCount = end - o->from[k];
+    si[k].pCommandBuffers = f->seq + o->from[k];
+    for (uint32_t i = 0; i < o->nwait; i++)
+      if (o->of[i] == k) wait[k][w] = o->wait[i], stage[k][w++] = o->stage[i];
+    si[k].waitSemaphoreCount = w;
+    si[k].pWaitSemaphores = wait[k];
+    si[k].pWaitDstStageMask = stage[k];
+  }
+  si[n - 1].signalSemaphoreCount = o->nsignal;
+  si[n - 1].pSignalSemaphores = o->signal;
+  uint32_t first = 0;
+  if (o->hooked && o->first && vk_between_hook && !vk_lost) {
+    if (!o->sent) o->sent = half_sent(o, si, early);
+    if (early || !o->sent) return;
+    uint32_t k = o->first;
+    if (o->sent == 1) si[k].pCommandBuffers++, si[k].commandBufferCount--;
+    pthread_mutex_lock(&vk_queue_m);
+    VkResult hr = vkQueueSubmit(vk.queue, o->hooked - k, si + k, VK_NULL_HANDLE);
+    pthread_mutex_unlock(&vk_queue_m);
+    first = o->hooked;
+    if (!hr) hr = vkWaitForFences(vk.dev, 1, &half[o->turn], VK_TRUE, 5000000000ull);
+    if (hr) return vk_set_lost("the submit before the NPU", hr);
+    vkResetFences(vk.dev, 1, &half[o->turn]);
+    vk_between_hook(o->turn);
+  }
+  if (early) return;
+  if (vk_lost) return;  // never submitted: its memory goes with the next wait for it
+  pthread_mutex_lock(&vk_queue_m);
+  VkResult sr = vkQueueSubmit(vk.queue, n - first, si + first, f->fence);
+  if (sr && sr != VK_ERROR_DEVICE_LOST) {  // no memory: once more when the GPU has done all it was given
+    fnvk_log("vkQueueSubmit: %s (frame %llu), again", vk_result_name(sr), (unsigned long long)vk_frame_serial);
+    vkQueueWaitIdle(vk.queue);
+    sr = vkQueueSubmit(vk.queue, n - first, si + first, f->fence);
+  }
+  if (o->hooked) lasts = o->nth;
+  pthread_mutex_unlock(&vk_queue_m);
+  vks.submits++;
+  if (sr) {
+    vk_set_lost("vkQueueSubmit", sr);
+    return;  // its fence never signals: not waited for
+  }
+  f->submitted = 1;
+}
+
+// All of the frame is recorded; what its submit takes is put by
+static void submit_ready(int all) {
+  if (vk_queue_hook) vk_queue_hook(all);  // the last one put off is out
   frame *f = &frames[cur];
   if (vk_end_pass_hook) vk_end_pass_hook();
   vk_cmd();  // an empty frame still gets a submit, so its fence and retirements work the same way
@@ -230,48 +415,62 @@ static void submit_current(void) {
   }
   for (unsigned i = 0; i < f->used; i++) VKCHECK(vkEndCommandBuffer(f->cbs[i]));
   f->recording = 0;
-  VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO};
-  si.commandBufferCount = f->used;
-  si.pCommandBuffers = f->cbs;
-  // copies: the globals are cleared before the submit reads the pointers
-  VkSemaphore wait = sub_wait, signal = sub_signal;
-  VkPipelineStageFlags stage = sub_stage;
-  sub_wait = sub_signal = VK_NULL_HANDLE;
-  if (wait) {
-    si.waitSemaphoreCount = 1;
-    si.pWaitSemaphores = &wait;
-    si.pWaitDstStageMask = &stage;
-  }
-  if (signal) {
-    si.signalSemaphoreCount = 1;
-    si.pSignalSemaphores = &signal;
-  }
-  if (vk_lost) {
-    frame_release(f);  // never submitted
-    return;
-  }
-  VkResult sr = vkQueueSubmit(vk.queue, 1, &si, f->fence);
-  if (sr && sr != VK_ERROR_DEVICE_LOST) {  // no memory: once more when the other frames have given theirs back
-    fnvk_log("vkQueueSubmit: %s (frame %llu), again", vk_result_name(sr), (unsigned long long)vk_frame_serial);
-    for (unsigned i = 1; i < FNVK_FRAMES; i++) frame_wait(&frames[(cur + i) % FNVK_FRAMES]);
-    sr = vkQueueSubmit(vk.queue, 1, &si, f->fence);
-  }
-  vks.submits++;
-  if (sr) {
-    vk_set_lost("vkQueueSubmit", sr);
-    return;  // its fence never signals: not waited for
-  }
-  f->submitted = 1;
+  later.f = f;
+  later.nwait = sub_nwait, later.nsignal = sub_nsignal;
+  memcpy(later.wait, sub_wait, sizeof later.wait);
+  memcpy(later.signal, sub_signal, sizeof later.signal);
+  memcpy(later.stage, sub_stage, sizeof later.stage);
+  memcpy(later.of, sub_of, sizeof later.of);
+  memcpy(later.from, sub_from, sizeof later.from);
+  later.nparts = sub_nparts;
+  later.hooked = sub_hooked, later.first = sub_first, later.turn = vk_hook_turn, later.sent = 0;
+  static uint64_t nth;
+  if (sub_hooked) vk_hook_turn ^= 1, later.nth = ++nth;
+  sub_hooked = sub_first = 0;
+  sub_nwait = sub_nsignal = sub_nparts = 0;
+}
+
+static void submit_current(void) {
+  submit_ready(1);
+  frame *f = later.f;
+  submit_go(&later, 0);
+  if (vk_lost && !f->submitted) frame_release(f);
+}
+
+void vk_submit_now(void) { submit_go(&later, 0); }
+void vk_submit_early(void) { submit_go(&later, 1); }
+// Put aside for a third thread: the next frame may be put off meanwhile. One at a time
+void vk_submit_take(void) { taken = later; }
+void vk_submit_taken(void) { submit_go(&taken, 0); }
+VkFence vk_taken_fence(void) { return taken.f && taken.f->submitted ? taken.f->fence : VK_NULL_HANDLE; }
+VkFence vk_sent_fence(void) { return later.f && later.f->submitted ? later.f->fence : VK_NULL_HANDLE; }
+
+// As vk_end_frame, but the submit is another thread's (vk_submit_now), which vk_later_hook wakes; vk_queue_hook waits for it
+void vk_end_frame_later(void) {
+  submit_ready(0);
+  vk_later_hook();
+  vk_frame_serial++;
+  cur = (cur + 1) % FNVK_FRAMES;
+  frame_wait(&frames[cur]);
 }
 
 void vk_submit_wait(VkSemaphore wait, VkPipelineStageFlags stage) {
-  sub_wait = wait;
-  sub_stage = stage;
+  if (sub_nwait == 4) return;
+  sub_wait[sub_nwait] = wait;
+  sub_of[sub_nwait] = sub_nparts;
+  sub_stage[sub_nwait++] = stage;
 }
 
-void vk_submit_signal(VkSemaphore signal) { sub_signal = signal; }
+void vk_submit_signal(VkSemaphore signal) {
+  if (sub_nsignal < 4) sub_signal[sub_nsignal++] = signal;
+}
 
 unsigned vk_frame_slot(void) { return cur; }
+
+int vk_last_done(void) {
+  frame *f = &frames[(cur + FNVK_FRAMES - 1) % FNVK_FRAMES];
+  return !f->submitted || vkGetFenceStatus(vk.dev, f->fence) == VK_SUCCESS;
+}
 
 void vk_end_frame(void) {
   submit_current();
@@ -284,7 +483,9 @@ void vk_finish(void) {
   uint64_t t0 = vk_now_ns();
   submit_current();
   vk_frame_serial++;
+  release_all = 1;
   for (unsigned i = 0; i < FNVK_FRAMES; i++) frame_wait(&frames[(cur + 1 + i) % FNVK_FRAMES]);
+  release_all = 0;
   vks.finishes++;
   vks.finish_ns += vk_now_ns() - t0;
 }
@@ -392,7 +593,7 @@ static int add_chunk(uint32_t c) {
   chunk ch = {0};
   VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
   bi.size = size;
-  bi.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
+  bi.usage = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT |
              VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT |
              VK_BUFFER_USAGE_TRANSFER_DST_BIT;
   if (vkCreateBuffer(vk.dev, &bi, NULL, &ch.buf) != VK_SUCCESS) return 0;
@@ -641,7 +842,7 @@ static int core_init(void) {
     free(ext);
     return 0;
   }
-  const char *dext[5];
+  const char *dext[10];
   unsigned ndext = nneed;
   memcpy(dext, need, nneed * sizeof *need);
   int has_push = has_ext(ext, ne, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME) && !getenv("FNVK_NO_PUSH");
@@ -650,7 +851,14 @@ static int core_init(void) {
   if (vk.has_surface && has_ext(ext, ne, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
     dext[ndext++] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     vk.has_swapchain = 1;
+    if (has_ext(ext, ne, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME)) {
+      dext[ndext++] = VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME;
+      vk.has_timing = 1;
+    }
   }
+  static const char *const shared[] = {VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME};
+  vk.has_shared = vk_core_native && has_ext(ext, ne, shared[0]) && has_ext(ext, ne, shared[1]);
+  if (vk.has_shared) dext[ndext++] = shared[0], dext[ndext++] = shared[1];
   free(ext);
   VkPhysicalDeviceFeatures have;
   vkGetPhysicalDeviceFeatures(vk.pd, &have);
@@ -738,6 +946,7 @@ static int is_depth(VkFormat f) {
   return f == VK_FORMAT_D16_UNORM || f == VK_FORMAT_D24_UNORM_S8_UINT || f == VK_FORMAT_D32_SFLOAT_S8_UINT;
 }
 
+static void image_known(vk_image *img);
 vk_image *vk_image_create(VkFormat fmt, VkImageViewType type, uint32_t w, uint32_t h, uint32_t d, uint32_t layers,
                           uint32_t levels) {
   vk_image *img = calloc(1, sizeof *img);
@@ -809,11 +1018,77 @@ vk_image *vk_image_create(VkFormat fmt, VkImageViewType type, uint32_t w, uint32
     usage.usage = ci.usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
     VKCHECK(vkCreateImageView(vk.dev, &vi, NULL, &img->attach_view));
   }
+  image_known(img);
   return img;
+}
+
+// All images there are, for vk_images_mark
+static vk_image **all_images;
+static size_t nall, capall;
+
+static void image_known(vk_image *img) {
+  if (nall == capall) {
+    size_t cap = capall ? capall * 2 : 256;
+    vk_image **a = realloc(all_images, cap * sizeof *a);
+    if (!a) return;
+    all_images = a;
+    capall = cap;
+  }
+  img->place = nall;
+  all_images[nall++] = img;
+}
+
+static uint32_t mark[2];
+void vk_images_mark(int k) {
+  mark[k]++;
+  for (size_t i = 0; i < nall; i++) all_images[i]->then[k] = all_images[i]->layout, all_images[i]->marked[k] = mark[k];
+}
+
+void vk_images_keep(int k) {
+  for (size_t i = 0; i < nall; i++) all_images[i]->after[k] = all_images[i]->layout, all_images[i]->ended[k] = mark[k];
+}
+
+// Into the current command buffer: `from`, a copy of `to` made right before vk_images_mark(k), goes into it once more. It will run
+// where vk_images_mark was, how `to` was left there does not matter; what is known of the two stays as it is
+void vk_image_restore(vk_image *from, vk_image *to, int k) {
+  VkImageMemoryBarrier b[2];
+  for (int i = 0; i < 2; i++) {
+    vk_image *m = i ? to : from;
+    b[i] = (VkImageMemoryBarrier){VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT, i ? VK_ACCESS_TRANSFER_WRITE_BIT : VK_ACCESS_TRANSFER_READ_BIT,
+        i ? VK_IMAGE_LAYOUT_UNDEFINED : m->layout, i ? VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, m->image, {m->aspect, 0, 1, 0, 1}};
+  }
+  VkCommandBuffer c = vk_cmd();
+  vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 2, b);
+  VkImageCopy r = {{from->aspect, 0, 0, 1}, {0, 0, 0}, {to->aspect, 0, 0, 1}, {0, 0, 0}, {to->w, to->h, 1}};
+  vkCmdCopyImage(c, from->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &r);
+  for (int i = 0; i < 2; i++) {
+    b[i].srcAccessMask = i ? VK_ACCESS_TRANSFER_WRITE_BIT : 0, b[i].dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+    b[i].oldLayout = b[i].newLayout;
+    b[i].newLayout = i ? (to->marked[k] == mark[k] && to->then[k] != VK_IMAGE_LAYOUT_UNDEFINED ? to->then[k] : to->layout) : from->layout;
+  }
+  vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, 2, b);
+}
+
+void vk_images_back(int k) {
+  for (size_t i = 0; i < nall; i++) {
+    vk_image *img = all_images[i];
+    if (img->marked[k] == mark[k] && img->then[k] != VK_IMAGE_LAYOUT_UNDEFINED && img->then[k] != img->layout) vk_image_layout(img, img->then[k]);
+    img->up_level = -1;
+  }
+}
+
+void vk_images_after(int k) {
+  for (size_t i = 0; i < nall; i++)
+    if (all_images[i]->ended[k] == mark[k]) all_images[i]->layout = all_images[i]->after[k];
 }
 
 static void image_free(void *p) {
   vk_image *img = p;
+  if (img->place < nall && all_images[img->place] == img) {
+    all_images[img->place] = all_images[--nall];
+    all_images[img->place]->place = img->place;
+  }
   vkDestroyImageView(vk.dev, img->view, NULL);
   if (img->attach_view) vkDestroyImageView(vk.dev, img->attach_view, NULL);
   vkDestroyImage(vk.dev, img->image, NULL);

@@ -143,7 +143,6 @@ factorio.com не сообщил размер	factorio.com nie podał rozmiaru
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Wibracje w trybie klawiatury i myszy (Dotyk, Kursor)
 Ограничение FPS: 	Limit FPS: 
 нет	brak
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Mniej klatek — mniejsze zużycie baterii, ta sama prędkość gry (UPS). 30 klatek — około jednej piątej mniej watów.
 Подключён геймпад «%s» — экранное управление скрыто	Podłączono gamepad „%s” — sterowanie ekranowe ukryte
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Podłączono klawiaturę lub mysz „%s” — sterowanie ekranowe ukryte
 Внешнее управление отключено — экранное управление снова на экране	Zewnętrzne sterowanie odłączone — sterowanie ekranowe wraca
@@ -1165,3 +1164,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Wyślij zaznaczone
 Засчитано игрой, не отправлено: %d	Przyznane przez grę, niewysłane: %d
 Из твоего аккаунта Steam.	Z twojego konta Steam.
+Экран сейчас: %d Гц	Ekran teraz: %d Hz
+Выключен	Wyłączone
+Генератор кадров (Vulkan)	Generator klatek (Vulkan)
+Нативный ×2	Natywny ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	Najlepszy obraz: klatka jest rysowana od nowa. Najcięższy.
+Ещё ×2: до 240 FPS	Jeszcze ×2: do 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Dodaje lekkie klatki. Ekran bierze tyle, ile potrafi.
+Дым, огонь и взрывы без генерации	Dym, ogień i wybuchy bez generowania
+Кровь и ошмётки без генерации	Krew i szczątki bez generowania
+Меньше нагрузка в боях.	Mniejsze obciążenie w walce.
+Облегчённый ×2	Lekki ×2
+Стандартный ×2	Standardowy ×2
+Нейросеть (NPU) ×2	Neuronowy (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Próbny: sieć neuronowa sama znajduje ruch na podstawie dwóch klatek. Jeśli NPU nie nadąża, działa lekki.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	Najlżejszy: płynna staje się kamera. Ruchome przedmioty lekko się dwoją.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Wszystko porusza się płynnie: kamera i przedmioty. Krawędzie w ruchu są lekko miękkie.
+Нужен рендер Vulkan.	Wymaga renderera Vulkan.

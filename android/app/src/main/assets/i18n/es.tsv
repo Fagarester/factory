@@ -143,7 +143,6 @@ factorio.com не сообщил размер	factorio.com no indicó el tamaño
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Vibración en modo teclado y ratón (Táctil, Cursor)
 Ограничение FPS: 	Límite de FPS: 
 нет	ninguno
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Menos fotogramas — menos consumo de batería, la misma velocidad de juego (UPS). 30 fotogramas — alrededor de una quinta parte menos de vatios.
 Подключён геймпад «%s» — экранное управление скрыто	Mando «%s» conectado — controles en pantalla ocultos
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Teclado o ratón «%s» conectado — controles en pantalla ocultos
 Внешнее управление отключено — экранное управление снова на экране	Controles externos desconectados — vuelven los controles en pantalla
@@ -1165,3 +1164,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Enviar los marcados
 Засчитано игрой, не отправлено: %d	Concedidos por el juego, no enviados: %d
 Из твоего аккаунта Steam.	De tu cuenta de Steam.
+Экран сейчас: %d Гц	Pantalla ahora: %d Hz
+Выключен	Desactivado
+Генератор кадров (Vulkan)	Generador de fotogramas (Vulkan)
+Нативный ×2	Nativo ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	La mejor imagen: el fotograma se dibuja de nuevo. El más pesado.
+Ещё ×2: до 240 FPS	Otro ×2: hasta 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Añade fotogramas ligeros. La pantalla toma los que puede.
+Дым, огонь и взрывы без генерации	Humo, fuego y explosiones sin generar
+Кровь и ошмётки без генерации	Sangre y restos sin generar
+Меньше нагрузка в боях.	Menos carga en combate.
+Облегчённый ×2	Ligero ×2
+Стандартный ×2	Estándar ×2
+Нейросеть (NPU) ×2	Neuronal (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	De prueba: una red neuronal halla por sí sola el movimiento entre dos fotogramas. Si la NPU no llega a tiempo, funciona el ligero.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	El más ligero: la cámara se vuelve fluida. Los objetos en movimiento se ven algo duplicados.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Todo se mueve con fluidez: la cámara y los objetos. Los bordes se suavizan un poco al moverse.
+Нужен рендер Vulkan.	Requiere el renderizador Vulkan.

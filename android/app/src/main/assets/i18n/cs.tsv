@@ -143,7 +143,6 @@ factorio.com не сообщил размер	factorio.com neuvedl velikost
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Vibrace v režimu klávesnice a myši (Dotyk, Kurzor)
 Ограничение FPS: 	Omezení FPS: 
 нет	žádné
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Méně snímků — menší spotřeba baterie, stejná rychlost hry (UPS). 30 snímků — zhruba o pětinu méně wattů.
 Подключён геймпад «%s» — экранное управление скрыто	Připojen gamepad „%s“ — ovládání na obrazovce skryto
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Připojena klávesnice nebo myš „%s“ — ovládání na obrazovce skryto
 Внешнее управление отключено — экранное управление снова на экране	Vnější ovládání odpojeno — ovládání na obrazovce je zpět
@@ -1165,3 +1164,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Poslat označené
 Засчитано игрой, не отправлено: %d	Uděleno hrou, neodesláno: %d
 Из твоего аккаунта Steam.	Z tvého účtu Steam.
+Экран сейчас: %d Гц	Obrazovka nyní: %d Hz
+Выключен	Vypnuto
+Генератор кадров (Vulkan)	Generátor snímků (Vulkan)
+Нативный ×2	Nativní ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	Nejlepší obraz: snímek se kreslí znovu. Nejtěžší.
+Ещё ×2: до 240 FPS	Ještě ×2: až 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Přidává lehké snímky. Obrazovka si vezme, kolik umí.
+Дым, огонь и взрывы без генерации	Kouř, oheň a výbuchy negenerovat
+Кровь и ошмётки без генерации	Krev a zbytky negenerovat
+Меньше нагрузка в боях.	Menší zátěž v bitvách.
+Облегчённый ×2	Odlehčený ×2
+Стандартный ×2	Standardní ×2
+Нейросеть (NPU) ×2	Neuronová síť (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Zkušební: neuronová síť sama najde pohyb ze dvou snímků. Pokud NPU nestíhá, pracuje odlehčený.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	Nejlehčí: plynulou se stane kamera. Pohybující se předměty se mírně zdvojují.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Vše se pohybuje plynule: kamera i předměty. Okraje jsou v pohybu mírně měkké.
+Нужен рендер Vulkan.	Vyžaduje renderer Vulkan.

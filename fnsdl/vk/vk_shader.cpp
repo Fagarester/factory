@@ -255,6 +255,26 @@ extern "C" int fnvk_compile_raw(const char *vs, const char *fs, fnvk_spirv *out)
   return to_spirv(vs, fs, out);
 }
 
+extern "C" int fnvk_compile_compute(const char *cs, fnvk_spirv *out) {
+  memset(out, 0, sizeof *out);
+  glslang::InitializeProcess();
+  std::string log;
+  glslang::TProgram prog;
+  glslang::TShader sh(EShLangCompute);
+  bool ok = compile(prog, sh, cs, EShLangCompute, log) && prog.link((EShMessages)(EShMsgSpvRules | EShMsgVulkanRules));
+  if (ok) {
+    std::vector<unsigned> code;
+    glslang::SpvOptions opt;
+    opt.disableOptimizer = true;
+    glslang::GlslangToSpv(*prog.getIntermediate(EShLangCompute), code, &opt);
+    out->words[0] = code.size();
+    out->code[0] = (uint32_t *)malloc(code.size() * 4);
+    memcpy(out->code[0], code.data(), code.size() * 4);
+  }
+  snprintf(out->log, sizeof out->log, "%s%s", log.c_str(), ok ? "" : prog.getInfoLog());
+  return ok;
+}
+
 // Changes with every build of this file: a SPIR-V cache of an older rewrite is not used (nvk_draw.c).
 extern "C" const char *fnvk_rewrite_id(void) { return __DATE__ " " __TIME__; }
 

@@ -32,6 +32,14 @@ straight through the phone's graphics driver.
 - Resolution scale with Snapdragon GSR upscaling, changeable while playing
 - Custom Vulkan drivers such as Turnip on Adreno GPUs
 
+**Frame generation** (Vulkan renderer)
+- Shows a new frame between every two of the game's: 60 become 120, and up to 240 on a screen that can show them
+- *Native*: the frame between is drawn anew from the game's own sprites, each half way. The best picture, the most work
+- *Standard*: the finished pictures are moved by the known ways of the camera and of each sprite
+- *Light*: only the camera's movement becomes smoother, for very little work
+- *Neural network*: a small network of our own finds the movement from two frames, on the NPU of recent Snapdragon chips
+- Menus, map and text are not touched, so they stay sharp. The speed of the factory (UPS) does not change
+
 **Controls**
 - Touch controls made for Factorio: stick, multi-function keys, themes, a tutorial
 - A layout editor over the running game, with profiles you can save and share
@@ -44,9 +52,9 @@ straight through the phone's graphics driver.
 - End-to-end encrypted, with chat and a walkie-talkie
 
 **Performance**
-- HUD with FPS, UPS, watts, CPU, GPU, RAM and ping
+- HUD with FPS (the game's own and what the screen shows), UPS, watts, CPU, GPU, RAM and ping
 - Keeps running in the background if you want it, with both renderers
-- FPS limit that saves battery and leaves the speed of the factory alone
+- FPS limit that saves battery and leaves the speed of the factory alone; with frame generation, 30 can be shown as 60
 - Sounds kept in memory at 32, 16 or 8 bits, switched while playing
 - Optional compression of the game's textures and sounds to save storage
 - A performance test on the first start that picks the graphics settings
@@ -67,17 +75,36 @@ The interface is available in 14 languages.
 | | |
 |---|---|
 | **System** | Android 10 or newer, 64-bit ARM |
-| **Graphics** | OpenGL ES 3.2; Vulkan is optional |
+| **Graphics** | OpenGL ES 3.2; Vulkan is optional, frame generation needs it |
+| **Neural network** | Optional: Android 12 and one of the Snapdragon chips [below](#which-file) |
 | **Game** | Factorio for Linux ARM64, 2.1.19 or newer |
 | **Storage** | About 2.5 GB for the base game, more with Space Age |
 
 ## Getting started
 
-1. Download the APK from [Releases](../../releases/latest) and install it.
+1. Download the APK [for your chip](#which-file) from [Releases](../../releases/latest) and install it.
 2. Start it and allow access to files: the game runs from its folder on the phone's storage.
 3. Choose the game: a folder, or the `.tar.xz` archive of the Linux ARM64 build from
    [factorio.com](https://www.factorio.com/download), or sign in to Steam and download it there. To look first, download the free demo from the app.
 4. Play. The gear on the screen opens controls, graphics, performance, network, chat and Steam.
+
+### Which file
+
+The files differ only in the part for the NPU, that is the neural network of the frame generator. Everything else, the other three kinds
+of frame generation included, is in each of them. With a file for another chip the game works too, only without the neural network.
+
+| File | Chip | Neural network (NPU) |
+|---|---|---|
+| `FNative-<version>-V81.apk` | Snapdragon 8 Elite Gen 5 (SM8850), 8 Gen 5 (SM8845) | yes, experimental |
+| `FNative-<version>-V79.apk` | Snapdragon 8 Elite (SM8750) | yes |
+| `FNative-<version>-V75.apk` | Snapdragon 8 Gen 3 (SM8650) | yes, experimental |
+| `FNative-<version>-V73.apk` | Snapdragon 8 Gen 2 (SM8550), 8s Gen 3 (SM8635), 7+ Gen 3 (SM7675) | yes, experimental |
+| `FNative-<version>-V69.apk` | Snapdragon 8+ Gen 1 (SM8475), 8 Gen 1 (SM8450) | yes, experimental |
+| `FNative-<version>-V68.apk` | Snapdragon 888 (SM8350) | yes, experimental |
+| `FNative-<version>.apk` | every other chip: MediaTek, Exynos, Tensor, other Snapdragons; or when in doubt | no |
+
+"Experimental" means that the network gives the right answers for that NPU, but its speed inside the game is not measured there. When an
+NPU is too slow, the light kind works instead. The app's own update check offers the file for your chip.
 
 ## Achievements on Steam
 
@@ -101,7 +128,7 @@ account once it is there.
 | Part | What it does |
 |---|---|
 | [`loader/`](loader) | ELF loader for the game: glibc to bionic, TLS, small hooks for the app (UPS, quick bar, game state, ping), mimalloc |
-| [`fnsdl/`](fnsdl) | SDL3 layer, OpenGL to OpenGL ES, texture formats and caches, upscaling, the Vulkan renderer |
+| [`fnsdl/`](fnsdl) | SDL3 layer, OpenGL to OpenGL ES, texture formats and caches, upscaling, the Vulkan renderer, frame generation |
 | [`android/`](android) | The app: first start, on-screen controls, gear menu, multiplayer, Steam |
 | [`fntex/`](fntex), [`fnxz/`](fnxz) | Texture and sound compression; fast unpacking of the game's archive |
 | [`common/`](common) | Log categories shared by the native parts |
@@ -112,7 +139,8 @@ Further reading: [controls and Lua](docs/CONTROLS.md) · [layout profiles](docs/
 ## Building
 
 The scripts in [`tools/`](tools) build each native part with the Android NDK; `tools/build-apk.sh` puts the APK together.
-[`third_party/README`](third_party/README) lists the sources that are fetched separately. The scripts expect an ARM64
+[`third_party/README`](third_party/README) lists the sources that are fetched separately. Without Qualcomm's library, which is not part
+of this repository, the build has no neural network and all the rest. The scripts expect an ARM64
 Linux host and may need their paths adjusted.
 
 ## Credits
@@ -139,6 +167,7 @@ FNative stands on the work of these projects:
 | [Protocol Buffers](https://github.com/protocolbuffers/protobuf) | needed by JavaSteam | BSD-3-Clause |
 | [Bouncy Castle](https://www.bouncycastle.org) | cryptography | Bouncy Castle (MIT-style) |
 | [Zstandard](https://github.com/facebook/zstd), [zstd-jni](https://github.com/luben/zstd-jni) | unpacking Steam downloads | BSD |
+| [Qualcomm AI Runtime](https://www.qualcomm.com/developer/software/qualcomm-ai-engine-direct-sdk) | running the neural network on the NPU; only inside the APKs named after an NPU | Qualcomm's own; its text and notices are in those APKs |
 
 Thanks also to **[Winlator](https://github.com/brunodev85/winlator)**, whose on-screen controls inspired the layout
 profiles, and to the **[Mesa](https://www.mesa3d.org)** developers for Turnip, which can be used as a custom driver.

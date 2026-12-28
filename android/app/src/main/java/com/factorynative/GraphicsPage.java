@@ -194,13 +194,15 @@ final class GraphicsPage {
                 LinearLayout.LayoutParams.WRAP_CONTENT);
         arl.setMargins(0, a.dp(4), 0, a.dp(4));
         res.addView(aspectRow, arl);
+        res.addView(rotate);
+        PadLook.line(a, res);  // the screen above, the upscale below
         res.addView(upOn);
         res.addView(scaleText);
         res.addView(scaleBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         res.addView(kind);
         res.addView(info);
         describe.run();
-        g.addView(rotate);  // between the resolution's box and the renderer's
+        g.addView(a.framesBox(), a.boxLp());  // between the resolution's box and the renderer's
         addRendererChoice(g, lp);
         android.widget.ScrollView sv = new android.widget.ScrollView(a);
         sv.addView(g);
@@ -522,8 +524,8 @@ final class GraphicsPage {
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(a.dp(40), a.dp(32));
         tl.setMargins(a.dp(6), a.dp(2), 0, a.dp(2));
         cacheRow.addView(trash, tl);
-        g.addView(cacheRow);
-        g.addView(restart, a.fullWidth(a.dp(10)));  // at the very bottom
+        box.addView(cacheRow);  // with the formats it keeps
+        box.addView(restart, a.fullWidth(a.dp(10)));
     }
 
     /** The game's trash icon (core/graphics/icons/mip/trash.png: 32 x 32 and its mips side by side), or null. */

@@ -350,6 +350,7 @@ static void adpf_frame(double work_start, double work_end) {
 // ---------------------------------------------------------------- FPS limit and frame statistics
 // The FPS limit (gear menu -> Performance, libfnative's fn_fps_limit; FN_FPS_LIMIT=N without it): the frame waits
 // before its swap. The frame's work time for the performance hint is taken before the wait.
+double fnsdl_idle;  // the part of the last frame it waited here
 static void limit_fps(void) {
   static int env_limit = -1;
   static double next;
@@ -358,13 +359,18 @@ static void limit_fps(void) {
     env_limit = e ? atoi(e) : 0;
   }
   int limit = app.fps_limit ? app.fps_limit() : env_limit;
+  fnsdl_idle = 0;
   if (limit <= 0) {
     next = 0;
     return;
   }
   double period = 1.0 / limit, now = fnsdl_now();
-  if (next == 0 || now - next > period) next = now;  // a start, a change, or far behind: no burst
+  if (next == 0) next = now;
   next += period;
+  // Late already: this one goes at once and the time is counted from it, no burst after a long stop. (It slept a whole frame after
+  // each late one: 30 with frame generation were 24, 2026-12-26.)
+  if (next < now) next = now;
+  if (next > now) fnsdl_idle = (next - now) / period;
   fnsdl_sleep_until(next);
 }
 

@@ -126,6 +126,52 @@ __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_
 }
 #endif
 
+// Frame generation (gear menu -> Performance, live; fnsdl/nvk/nvk_fg.h) and how many frames it has made since the start
+static volatile int frame_gen;  // 0 off, else the screen's frames a second
+static volatile int effects_still = 1;  // 1: smoke, fire, explosions stay as they are in the frames between; 2: blood and guts too
+static atomic_uint generated, shown;
+__attribute__((visibility("default"))) int fn_effects_still(void) { return effects_still; }
+static volatile int frame_gen_kind;  // 0: the world is drawn anew, 1: its picture moved with the camera, 2: and with what moves in it, 3: 0 and two of 2, 4: 1 and a network on the NPU that finds what moves, 5: 4 and two of 1
+__attribute__((visibility("default"))) int fn_frame_gen_kind(void) { return frame_gen_kind; }
+__attribute__((visibility("default"))) int fn_frame_gen(void) {
+  static int env = -1;  // FN_FRAMEGEN=1: without the app
+  if (env < 0) {
+    const char *e = getenv("FN_FRAMEGEN");
+    env = e ? atoi(e) : 0;
+  }
+  return frame_gen ? frame_gen : env;
+}
+__attribute__((visibility("default"))) void fn_stat_generated(void) { atomic_fetch_add(&generated, 1); }
+// one frame the screen has really shown, while there is frame generation
+__attribute__((visibility("default"))) void fn_stat_shown(void) { atomic_fetch_add(&shown, 1); }
+#ifdef __ANDROID__
+__attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSetFrameGen(JNIEnv *env, jclass cls, jint hz) {
+  (void)env;
+  (void)cls;
+  frame_gen = hz;
+}
+__attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSetFrameGenKind(JNIEnv *env, jclass cls, jint kind) {
+  (void)env;
+  (void)cls;
+  frame_gen_kind = kind;
+}
+__attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSetEffectsStill(JNIEnv *env, jclass cls, jint on) {
+  (void)env;
+  (void)cls;
+  effects_still = on;
+}
+__attribute__((visibility("default"))) jint Java_com_factorynative_GameActivity_nativeGenerated(JNIEnv *env, jclass cls) {
+  (void)env;
+  (void)cls;
+  return (jint)atomic_load(&generated);
+}
+__attribute__((visibility("default"))) jint Java_com_factorynative_GameActivity_nativeShown(JNIEnv *env, jclass cls) {
+  (void)env;
+  (void)cls;
+  return (jint)atomic_load(&shown);
+}
+#endif
+
 // The app in the background (GameActivity pause/resume) and whether the game runs on there ("Работать в фоне"):
 // libfnsdl waits in the event poll as SDL did, or keeps the game going (background_live in fnsdl.c).
 static volatile int app_background, background_run;
@@ -165,10 +211,17 @@ __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_
 // swap (graphics_live in fnsdl.c).
 static volatile int graphics_seq, graphics_gsr = 1;
 static volatile float graphics_scale = 1.0f;
+static volatile float surface_over = 1.0f;  // the surface is so many times larger than what is seen of it on the screen
+__attribute__((visibility("default"))) float fn_surface_over(void) { return surface_over; }
 __attribute__((visibility("default"))) int fn_graphics_seq(void) { return graphics_seq; }
 __attribute__((visibility("default"))) float fn_graphics_scale(void) { return graphics_scale; }
 __attribute__((visibility("default"))) int fn_graphics_gsr(void) { return graphics_gsr; }
 #ifdef __ANDROID__
+__attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSetSurfaceOver(JNIEnv *env, jclass cls, jfloat over) {
+  (void)env;
+  (void)cls;
+  surface_over = over;
+}
 __attribute__((visibility("default"))) void Java_com_factorynative_GameActivity_nativeSetRenderScale(JNIEnv *env, jclass cls, jfloat scale,
                                                                                                     jboolean gsr) {
   (void)env;

@@ -97,6 +97,8 @@ public class GameActivity extends SDLActivity {
     // a checkbox shows a frame time graph.
 
     static native void nativeStats(float[] out);
+    static native int nativeGenerated();  // frames made between the game's, since the start
+    static native int nativeShown();      // frames the screen has shown, as Android tells (only with frame generation)
     static native void nativeFrames(float[] out);
     // the HUD's multiplayer ping (loader/netping.c): {peers, with a ping, lowest ms, highest ms, loopback without}
     static native void nativeGamePing(int[] out);
@@ -536,27 +538,21 @@ public class GameActivity extends SDLActivity {
             }
     }
 
+    private TextView genScreen;  // the screen's frames a second, under the frame generation
+    private int toldPlaying = -1;
+    private ScreenRate screen;
+
     /**
      * The system told what runs, as games do: the surface's frame rate (60, or the FPS limit) and the game state
      * (playing / loading, Android 13+). MediaTek's frame governor (FPSGO) and the makers' game modes set the CPU clocks
      * by them: without them a Mali phone (9300+) kept the render thread at 0.7-1.5 GHz at ~30 FPS, its frame preparation
      * taking 19 ms (timeline 2026-12-12); a Snapdragon raises the clocks anyway. Sent on a change only.
      */
-    private int toldPlaying = -1, toldRate;
-
     private void tellSystemPlaying(boolean playing) {
         int limit = getSharedPreferences("game", MODE_PRIVATE).getInt("fpsLimit", 0);
-        int rate = limit > 0 ? limit : 60;
-        if (android.os.Build.VERSION.SDK_INT >= 30 && mSurface != null && rate != toldRate) {
-            android.view.Surface sf = mSurface.getHolder().getSurface();
-            if (sf != null && sf.isValid()) try {
-                sf.setFrameRate(rate, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
-                toldRate = rate;
-                AppLog.i("surface frame rate: " + rate);
-            } catch (RuntimeException e) {
-                AppLog.i("surface frame rate refused: " + e);
-            }
-        }
+        if (screen == null) screen = new ScreenRate(this);
+        int base = limit > 0 ? limit : 60;
+        screen.tick(mSurface, !frameGen() ? base : Math.min(base * (frameGenFour() ? 4 : 2), screen.most()), frameGen());
         int now = playing ? 1 : 0;
         if (android.os.Build.VERSION.SDK_INT >= 33 && now != toldPlaying) {
             android.app.GameManager gm = getSystemService(android.app.GameManager.class);
@@ -626,6 +622,9 @@ public class GameActivity extends SDLActivity {
             // unknown (still starting, or a game version without the hooks): hidden at first, shown after 15 s
             boolean world = state > 0;  // the hooks saw a game world (not the 15 s guess below)
             tellSystemPlaying(world);
+            if (genScreen != null && genScreen.isShown())
+                genScreen.setText(screen.text());
+            if (sdlReady && frameGen()) applyFpsLimit();  // the screen may have changed its rate
             if (state < 0) state = android.os.SystemClock.uptimeMillis() - gameStateSince > 15000 ? 1 : 0;
             showKeys(state != 0);
             firstWorldTutorial(world);
@@ -1438,8 +1437,17 @@ public class GameActivity extends SDLActivity {
         super.onDestroy();
     }
 
+    private void tellSurfaceOver() {
+        try {
+            nativeSetSurfaceOver(Math.max(1f, outputScale));
+        } catch (UnsatisfiedLinkError ignored) {
+            // the game library is not loaded yet: told again with the FPS limit
+        }
+    }
+
     void applyOutputScale(int viewW, int viewH) {
         if (viewW <= 0 || viewH <= 0) return;
+        tellSurfaceOver();
         if (Math.abs(outputScale - 1f) < 0.001f) {  // native size again (after a live change); above 1: more pixels
             if (fixedW != 0) mSurface.getHolder().setSizeFromLayout();
             fixedW = fixedH = 0;
@@ -1655,6 +1663,7 @@ public class GameActivity extends SDLActivity {
     // render scale goes to libfnsdl (fn_upscale.c) through libfnative. Saved in the launcher's settings (multi-process
     // read there), so the next start uses them too.
     static native void nativeSetRenderScale(float scale, boolean gsr);
+    private static native void nativeSetSurfaceOver(float over);  // above 1: the renderer itself makes the picture as large as the screen
 
     // ---- the game's sound volume (1 = as set in the game): the walkie-talkie lowers it while someone talks (NetChat);
     // libfnsdl moves the game's audio devices to it smoothly
@@ -1811,6 +1820,26 @@ public class GameActivity extends SDLActivity {
     // ---- the FPS limit (gear menu -> Performance): libfnsdl waits before each swap (libfnative's fn_fps_limit)
     private static final int[] FPS_STEPS = {20, 25, 30, 35, 40, 45, 50, 55, 0};  // 0: none (the last step)
     private static native void nativeSetFpsLimit(int n);
+    private static native void nativeSetFrameGen(int hz);  // the screen's frames a second, 0: off
+    private static native void nativeSetFrameGenKind(int kind);  // 0: the world drawn anew, 1: moved with the camera, 2: and what moves in it, 3: the first and two of the last
+    private static native void nativeSetEffectsStill(int level);  // 1: smoke, fire, explosions not between; 2: blood too
+
+    /** The frame generator: the Vulkan renderer makes one more between two of the game's (fnsdl/nvk/nvk_fg.h). */
+    private boolean frameGen() {
+        return launcherPrefs().getBoolean("vulkan", false) && gamePrefs().getBoolean("frameGen", false);
+    }
+
+    /** This chip's NPU has a network of the generator, and this APK has its files (one for each version of the NPU: Updates.pick). */
+    private boolean npuKnown() {
+        int v = Updates.npu();
+        return v > 0 && new java.io.File(getApplicationInfo().nativeLibraryDir, "libQnnHtpV" + v + "Skel.so").exists();
+    }
+
+    /** Two light frames beside the native one: four in all. */
+    private boolean frameGenFour() {
+        int kind = gamePrefs().getInt("frameGenKind", 0);
+        return kind == 0 && gamePrefs().getBoolean("frameGenFour", false) || kind == 4 && gamePrefs().getBoolean("frameGenNpuFour", false);
+    }
 
     private String fpsLimitText(int n) {
         return Tr.t("Ограничение FPS: ") + (n > 0 ? String.valueOf(n) : Tr.t("нет"));
@@ -1819,9 +1848,124 @@ public class GameActivity extends SDLActivity {
     private void applyFpsLimit() {
         try {
             nativeSetFpsLimit(getSharedPreferences("game", MODE_PRIVATE).getInt("fpsLimit", 0));
+            nativeSetFrameGen(frameGen() ? Math.max(1, screen == null ? 1 : screen.hz()) : 0);
+            nativeSetSurfaceOver(Math.max(1f, outputScale));
+            int kind = gamePrefs().getInt("frameGenKind", 0);
+            nativeSetFrameGenKind(!frameGenFour() ? kind : kind == 4 ? 5 : 3);
+            nativeSetEffectsStill(!gamePrefs().getBoolean("effectsStill", true) ? 0 : gamePrefs().getBoolean("bloodStill", false) ? 2 : 1);
         } catch (UnsatisfiedLinkError ignored) {
             // the game library is not loaded yet: done again once SDL runs
         }
+    }
+
+    /** "Графика": frame generation and under it the FPS limit, in one framed box. */
+    LinearLayout framesBox() {
+        // the FPS limit, changed live: fewer frames, less power; the game's speed (UPS) stays
+        TextView fpsText = menuNote("");
+        fpsText.setTextSize(15);
+        android.widget.SeekBar fpsBar = new android.widget.SeekBar(this);
+        fpsBar.setMax(FPS_STEPS.length - 1);
+        int limit = gamePrefs().getInt("fpsLimit", 0), at = FPS_STEPS.length - 1;
+        for (int i = 0; i < FPS_STEPS.length; i++) if (FPS_STEPS[i] == limit) at = i;
+        fpsBar.setProgress(at);
+        fpsText.setText(fpsLimitText(FPS_STEPS[at]));
+        fpsBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) {
+                int n = FPS_STEPS[Math.max(0, Math.min(FPS_STEPS.length - 1, p))];
+                fpsText.setText(fpsLimitText(n));
+                getSharedPreferences("game", MODE_PRIVATE).edit().putInt("fpsLimit", n).apply();
+                applyFpsLimit();
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
+        });
+        // frame generation and the FPS limit in a framed box
+        LinearLayout limits = kindBox();
+        limits.setBackground(PadLook.choiceBox(this, false));
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        fl.topMargin = dp(4);
+        // the kinds of frame generation, or none (fnsdl/nvk/nvk_fg.h, nvk_warp.h); the native one has its own options under it
+        TextView genHead = menuNote(Tr.t("Генератор кадров (Vulkan)"));
+        genHead.setTextSize(15);
+        limits.addView(genHead, fl);
+        LinearLayout nativeBox = new LinearLayout(this);
+        nativeBox.setOrientation(LinearLayout.VERTICAL);
+        nativeBox.setPadding(dp(24), 0, 0, dp(4));
+        android.widget.CheckBox four = new android.widget.CheckBox(this), still = new android.widget.CheckBox(this), blood = new android.widget.CheckBox(this);
+        four.setText(Tr.t("Ещё ×2: до 240 FPS"));
+        still.setText(Tr.t("Дым, огонь и взрывы без генерации"));
+        blood.setText(Tr.t("Кровь и ошмётки без генерации"));
+        four.setChecked(gamePrefs().getBoolean("frameGenFour", false));
+        still.setChecked(gamePrefs().getBoolean("effectsStill", true));
+        blood.setChecked(gamePrefs().getBoolean("bloodStill", false));
+        blood.setEnabled(still.isChecked());
+        for (android.widget.CheckBox c : new android.widget.CheckBox[] {four, still, blood}) {
+            c.setTextSize(14);
+            nativeBox.addView(c);
+            if (c == four) nativeBox.addView(menuNote(Tr.t("Добавляет облегчённые кадры. Экран берёт сколько может.")));
+        }
+        nativeBox.addView(menuNote(Tr.t("Меньше нагрузка в боях.")));
+        four.setOnCheckedChangeListener((b, on) -> {
+            gamePrefs().edit().putBoolean("frameGenFour", on).apply();
+            applyFpsLimit();
+        });
+        still.setOnCheckedChangeListener((b, on) -> {
+            gamePrefs().edit().putBoolean("effectsStill", on).apply();
+            blood.setEnabled(on);
+            applyFpsLimit();
+        });
+        blood.setOnCheckedChangeListener((b, on) -> {
+            gamePrefs().edit().putBoolean("bloodStill", on).apply();
+            applyFpsLimit();
+        });
+        LinearLayout npuBox = new LinearLayout(this);
+        npuBox.setOrientation(LinearLayout.VERTICAL);
+        npuBox.setPadding(dp(24), 0, 0, dp(4));
+        android.widget.CheckBox npuFour = new android.widget.CheckBox(this);
+        npuFour.setText(Tr.t("Ещё ×2: до 240 FPS"));
+        npuFour.setTextSize(14);
+        npuFour.setChecked(gamePrefs().getBoolean("frameGenNpuFour", false));
+        npuFour.setOnCheckedChangeListener((b, on) -> {
+            gamePrefs().edit().putBoolean("frameGenNpuFour", on).apply();
+            applyFpsLimit();
+        });
+        npuBox.addView(npuFour);
+        npuBox.addView(menuNote(Tr.t("Добавляет облегчённые кадры. Экран берёт сколько может.")));
+        android.widget.RadioGroup gen = new android.widget.RadioGroup(this);
+        String[] genNames = {Tr.t("Выключен"), Tr.t("Нативный ×2"), Tr.t("Стандартный ×2"), Tr.t("Облегчённый ×2"), Tr.t("Нейросеть (NPU) ×2")};
+        String[] genNotes = {null, Tr.t("Лучшая картинка: кадр рисуется заново. Самый тяжёлый."), Tr.t("Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны."), Tr.t("Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся."), Tr.t("Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.")};
+        int[] kinds = {-1, 0, 2, 1, 4};  // as kept and told to the renderer
+        int genNow = gamePrefs().getBoolean("frameGen", false) ? gamePrefs().getInt("frameGenKind", 0) : -1;
+        for (int i = 0; i < genNames.length; i++) {
+            int n = i;
+            if (kinds[i] == 4 && !npuKnown()) continue;
+            android.widget.RadioButton r = new android.widget.RadioButton(this);
+            r.setId(View.generateViewId());
+            r.setText(genNames[i]);
+            r.setTextSize(15);
+            r.setOnClickListener(v -> {
+                android.content.SharedPreferences.Editor e = gamePrefs().edit().putBoolean("frameGen", n > 0);
+                if (n > 0) e.putInt("frameGenKind", kinds[n]);
+                e.apply();
+                nativeBox.setVisibility(n == 1 ? View.VISIBLE : View.GONE);
+                npuBox.setVisibility(kinds[n] == 4 ? View.VISIBLE : View.GONE);
+                applyFpsLimit();
+            });
+            gen.addView(r);
+            if (genNotes[i] != null) gen.addView(menuNote(genNotes[i]));
+            if (i == 1) gen.addView(nativeBox);
+            if (kinds[i] == 4) gen.addView(npuBox);
+            if (kinds[i] == genNow) gen.check(r.getId());
+        }
+        nativeBox.setVisibility(genNow == 0 ? View.VISIBLE : View.GONE);
+        npuBox.setVisibility(genNow == 4 ? View.VISIBLE : View.GONE);
+        limits.addView(gen, fl);
+        if (!launcherPrefs().getBoolean("vulkan", false)) limits.addView(menuNote(Tr.t("Нужен рендер Vulkan.")));
+        genScreen = menuNote("");
+        limits.addView(genScreen);
+        limits.addView(fpsText, fl);
+        limits.addView(fpsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return limits;
     }
 
     /** A framed box for one kind of keys in the gear menu. */
@@ -2462,34 +2606,6 @@ public class GameActivity extends SDLActivity {
         });
         hudDim.run();
         perf.addView(hudBox, boxLp());
-        // the FPS limit, changed live: fewer frames, less power; the game's speed (UPS) stays
-        TextView fpsText = menuNote("");
-        fpsText.setTextSize(15);
-        android.widget.SeekBar fpsBar = new android.widget.SeekBar(this);
-        fpsBar.setMax(FPS_STEPS.length - 1);
-        int limit = prefs.getInt("fpsLimit", 0), at = FPS_STEPS.length - 1;
-        for (int i = 0; i < FPS_STEPS.length; i++) if (FPS_STEPS[i] == limit) at = i;
-        fpsBar.setProgress(at);
-        fpsText.setText(fpsLimitText(FPS_STEPS[at]));
-        fpsBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) {
-                int n = FPS_STEPS[Math.max(0, Math.min(FPS_STEPS.length - 1, p))];
-                fpsText.setText(fpsLimitText(n));
-                getSharedPreferences("game", MODE_PRIVATE).edit().putInt("fpsLimit", n).apply();
-                applyFpsLimit();
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
-            @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
-        });
-        // the FPS limit in a framed box
-        LinearLayout limits = kindBox();
-        limits.setBackground(PadLook.choiceBox(this, false));
-        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        fl.topMargin = dp(4);
-        limits.addView(fpsText, fl);
-        limits.addView(fpsBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        limits.addView(menuNote(Tr.t("Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.")));
-        perf.addView(limits, boxLp());
         android.widget.CheckBox bgRun = new android.widget.CheckBox(this);
         bgRun.setText(Tr.t("Работать в фоне"));
         bgRun.setTextSize(15);
@@ -2556,14 +2672,14 @@ public class GameActivity extends SDLActivity {
         mute.setOnCheckedChangeListener((b, on) -> launcherPrefs().edit().putBoolean("disableAudio", on).commit());
         soundBody.addView(mute, ml);
         soundBody.addView(menuNote(Tr.t("Игра запускается совсем без звука: звуки не загружаются в память (на большой базе около 0,6 ГБ и 0,4 Вт). Действует после перезапуска игры.")));
-        perf.addView(sound, boxLp());
+        perf.addView(sound, perf.indexOfChild(hudBox) + 1, boxLp());  // the folded boxes together, under the HUD's
         // the game's files made smaller, for good: folded away
         LinearLayout pack = kindBox();
         pack.setBackground(PadLook.choiceBox(this, false));
         LinearLayout packBody = foldable(pack, Tr.t("Сжатие внутренних файлов"), gamePrefs(), "compressionOpen");
         packBody.addView(files.textureCompressionSection());
         packBody.addView(files.soundCompressionSection(), fullWidth(dp(12)));
-        perf.addView(pack, boxLp());
+        perf.addView(pack, perf.indexOfChild(sound) + 1, boxLp());
         LinearLayout place = kindBox();
         place.setBackground(PadLook.choiceBox(this, false));
         place.addView(files.gameLocationSection());

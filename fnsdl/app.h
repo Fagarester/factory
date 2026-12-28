@@ -9,6 +9,12 @@ typedef struct {
   int (*fps_limit)(void);
   int (*app_background)(void);
   int (*background_run)(void);
+  int (*frame_gen)(void);
+  int (*effects_still)(void);
+  int (*frame_gen_kind)(void);
+  float (*surface_over)(void);
+  void (*stat_generated)(void);
+  void (*stat_shown)(void);
   float (*game_volume)(void);
   int (*sound_bits)(void);  // loader/sound.c
   int (*sound_samples)(void ***list);

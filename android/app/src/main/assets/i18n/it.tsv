@@ -143,7 +143,6 @@ factorio.com не сообщил размер	factorio.com non ha indicato la di
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Vibrazione in modalità tastiera e mouse (Tocco, Cursore)
 Ограничение FPS: 	Limite FPS: 
 нет	nessuno
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Meno fotogrammi — meno consumo di batteria, stessa velocità di gioco (UPS). 30 fotogrammi — circa un quinto di watt in meno.
 Подключён геймпад «%s» — экранное управление скрыто	Gamepad «%s» collegato — controlli a schermo nascosti
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Tastiera o mouse «%s» collegati — controlli a schermo nascosti
 Внешнее управление отключено — экранное управление снова на экране	Controlli esterni scollegati — tornano i controlli a schermo
@@ -1165,3 +1164,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Invia i selezionati
 Засчитано игрой, не отправлено: %d	Assegnati dal gioco, non inviati: %d
 Из твоего аккаунта Steam.	Dal tuo account Steam.
+Экран сейчас: %d Гц	Schermo ora: %d Hz
+Выключен	Disattivato
+Генератор кадров (Vulkan)	Generatore di fotogrammi (Vulkan)
+Нативный ×2	Nativo ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	Immagine migliore: il fotogramma viene ridisegnato. Il più pesante.
+Ещё ×2: до 240 FPS	Ancora ×2: fino a 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Aggiunge fotogrammi leggeri. Lo schermo ne prende quanti può.
+Дым, огонь и взрывы без генерации	Fumo, fuoco ed esplosioni non generati
+Кровь и ошмётки без генерации	Sangue e resti non generati
+Меньше нагрузка в боях.	Meno carico in battaglia.
+Облегчённый ×2	Leggero ×2
+Стандартный ×2	Standard ×2
+Нейросеть (NPU) ×2	Neurale (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	In prova: una rete neurale trova da sola il movimento tra due fotogrammi. Se la NPU è troppo lenta, lavora quello leggero.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	Il più leggero: la camera diventa fluida. Gli oggetti in movimento appaiono un po’ sdoppiati.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Tutto si muove fluido: la camera e gli oggetti. I bordi in movimento sono un po’ morbidi.
+Нужен рендер Vulkan.	Serve il renderer Vulkan.

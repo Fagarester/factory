@@ -6,7 +6,9 @@ work/
 third_party/SDL3/
 fnsdl/fngl_stubs.h
 third_party/gsr/
+third_party/qnn/
 analysis/
 __pycache__/
 android/build/
 javac.*.args
+android/app/src/main/assets/qualcomm/

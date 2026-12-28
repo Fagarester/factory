@@ -26,6 +26,7 @@ typedef struct {
 
 int fnvk_compile_program(const char *vs, const char *fs, fnvk_spirv *out);
 int fnvk_compile_raw(const char *vs, const char *fs, fnvk_spirv *out);  // Vulkan GLSL as it is
+int fnvk_compile_compute(const char *cs, fnvk_spirv *out);  // into code[0]
 void fnvk_free_spirv(fnvk_spirv *s);
 const char *fnvk_rewrite_id(void);  // the SPIR-V cache key part of this build
 

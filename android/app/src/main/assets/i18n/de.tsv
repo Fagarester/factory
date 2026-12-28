@@ -143,7 +143,6 @@ factorio.com не сообщил размер	factorio.com hat die Größe nicht
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Vibration im Tastatur-und-Maus-Modus (Touch, Cursor)
 Ограничение FPS: 	FPS-Begrenzung: 
 нет	keine
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Weniger Bilder — weniger Akkuverbrauch, gleiche Spielgeschwindigkeit (UPS). 30 Bilder — etwa ein Fünftel weniger Watt.
 Подключён геймпад «%s» — экранное управление скрыто	Gamepad „%s“ verbunden — Bildschirmsteuerung ausgeblendet
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Tastatur oder Maus „%s“ verbunden — Bildschirmsteuerung ausgeblendet
 Внешнее управление отключено — экранное управление снова на экране	Externe Steuerung getrennt — Bildschirmsteuerung wieder da
@@ -1165,3 +1164,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Markierte senden
 Засчитано игрой, не отправлено: %d	Vom Spiel vergeben, nicht gesendet: %d
 Из твоего аккаунта Steam.	Aus deinem Steam-Konto.
+Экран сейчас: %d Гц	Bildschirm jetzt: %d Hz
+Выключен	Aus
+Генератор кадров (Vulkan)	Frame-Generator (Vulkan)
+Нативный ×2	Nativ ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	Bestes Bild: Das Bild wird neu gezeichnet. Am schwersten.
+Ещё ×2: до 240 FPS	Noch ×2: bis 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Fügt leichte Bilder hinzu. Der Bildschirm nimmt, was er kann.
+Дым, огонь и взрывы без генерации	Rauch, Feuer und Explosionen nicht generieren
+Кровь и ошмётки без генерации	Blut und Überreste nicht generieren
+Меньше нагрузка в боях.	Weniger Last in Kämpfen.
+Облегчённый ×2	Leicht ×2
+Стандартный ×2	Standard ×2
+Нейросеть (NPU) ×2	Neuronal (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Test: Ein neuronales Netz findet die Bewegung selbst aus zwei Bildern. Ist die NPU zu langsam, arbeitet der leichte.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	Am leichtesten: Die Kamera wird flüssig. Bewegte Dinge wirken leicht doppelt.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Alles bewegt sich flüssig: Kamera und Dinge. Ränder sind in Bewegung leicht weich.
+Нужен рендер Vulkan.	Braucht den Vulkan-Renderer.

@@ -136,6 +136,16 @@ final class PadLook {
         return g;
     }
 
+    /** A line across a framed box between two groups of it, in the frame's colour; the box's own padding (6 dp, about a millimetre)
+     * keeps it off the frame at both ends. */
+    static void line(GameActivity a, android.widget.LinearLayout box) {
+        android.view.View v = new android.view.View(a);
+        v.setBackgroundColor(a.skinned() ? 0xFF5A5A5A : a.style.stroke);
+        android.widget.LinearLayout.LayoutParams l = new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, a.dp(1));
+        l.setMargins(0, a.dp(8), 0, a.dp(8));
+        box.addView(v, l);
+    }
+
     static int darker(int c) {
         int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
         return (c & 0xFF000000) | ((r * 4 / 5) << 16) | ((g * 4 / 5) << 8) | (b * 4 / 5);

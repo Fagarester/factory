@@ -327,7 +327,6 @@ HUD	HUD
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Vibration in keyboard and mouse mode (Touch, Cursor)
 Ограничение FPS: 	FPS limit: 
 нет	none
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Fewer frames — less battery use, the same game speed (UPS). 30 frames — about a fifth fewer watts.
 Подключён геймпад «%s» — экранное управление скрыто	Gamepad “%s” connected — on-screen controls hidden
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Keyboard or mouse “%s” connected — on-screen controls hidden
 Внешнее управление отключено — экранное управление снова на экране	External controls gone — on-screen controls are back
@@ -1166,3 +1165,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Send the marked
 Засчитано игрой, не отправлено: %d	Given by the game, not sent: %d
 Из твоего аккаунта Steam.	From your Steam account.
+Экран сейчас: %d Гц	Screen now: %d Hz
+Выключен	Off
+Генератор кадров (Vulkan)	Frame generator (Vulkan)
+Нативный ×2	Native ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	Best picture: the frame is drawn anew. The heaviest.
+Ещё ×2: до 240 FPS	×2 more: up to 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Adds light frames. The screen takes as many as it can.
+Дым, огонь и взрывы без генерации	Smoke, fire and explosions not generated
+Кровь и ошмётки без генерации	Blood and guts not generated
+Меньше нагрузка в боях.	Less load in battles.
+Облегчённый ×2	Light ×2
+Стандартный ×2	Standard ×2
+Нейросеть (NPU) ×2	Neural (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Trial: a neural network finds the motion from two frames by itself. If the NPU is too slow, the light one works.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	The lightest: the camera becomes smooth. Moving things look slightly doubled.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Everything moves smoothly: the camera and the things. Edges are slightly soft in motion.
+Нужен рендер Vulkan.	Needs the Vulkan renderer.

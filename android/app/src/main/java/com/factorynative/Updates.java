@@ -13,7 +13,7 @@ import org.json.JSONObject;
  * A newer FNative on GitHub: the latest release of the project (one request to GitHub's public API, nothing sent but
  * the request) compared with this app's version. At the game's start when "Проверять обновления при запуске" is on
  * (gear menu → Производительность, on by default), and by its "Проверить сейчас". A newer one: a window in the menu's
- * look with the release's short list of changes, "Скачать" (the APK in the browser), "Позже", "Пропустить" (this
+ * look with the release's short list of changes, "Скачать" (the APK for this phone's chip in the browser), "Позже", "Пропустить" (this
  * version is not offered by itself again).
  *
  * The short list: the release text's "### Коротко" (or "### In short") section's lines; without one, the bold
@@ -47,10 +47,10 @@ final class Updates {
                 tag = o.optString("tag_name", null);
                 body = o.optString("body", "");
                 JSONArray assets = o.optJSONArray("assets");
-                for (int i = 0; assets != null && i < assets.length(); i++) {
-                    String n = assets.getJSONObject(i).optString("name");
-                    if (n.endsWith(".apk")) apk = assets.getJSONObject(i).optString("browser_download_url", null);
-                }
+                String[] names = new String[assets == null ? 0 : assets.length()];
+                for (int i = 0; i < names.length; i++) names[i] = assets.getJSONObject(i).optString("name");
+                int which = pick(names, npu());
+                if (which >= 0) apk = assets.getJSONObject(which).optString("browser_download_url", null);
             } catch (Exception e) {
                 failed = true;
             }
@@ -71,6 +71,29 @@ final class Updates {
                 show(a, t, shortList(b), url);
             });
         }, "fn-update-check").start();
+    }
+
+    /**
+     * The version of the NPU (Hexagon) of the chips the frame generator has a network for (fnsdl/npu/npu.c), 0: another chip:
+     * Snapdragon 888; 8 and 8+ Gen 1; 8 Gen 2, 8s Gen 3, 7+ Gen 3; 8 Gen 3; 8 Elite; 8 Elite Gen 5, 8 Gen 5.
+     */
+    static int npu() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return 0;
+        String[][] chips = {{"68", "SM8350"}, {"69", "SM8450", "SM8475"}, {"73", "SM8550", "SM8635", "SM7675"}, {"75", "SM8650"}, {"79", "SM8750"}, {"81", "SM8850", "SM8845"}};
+        for (String[] c : chips)
+            for (int i = 1; i < c.length; i++) if (android.os.Build.SOC_MODEL.startsWith(c[i])) return Integer.parseInt(c[0]);
+        return 0;
+    }
+
+    /** Of a release's files the APK for this phone: "FNative-0.546-V79.apk" for that version of the NPU, else the one without "-V". -1: none. */
+    static int pick(String[] names, int npu) {
+        int plain = -1;
+        for (int i = 0; i < names.length; i++) {
+            if (!names[i].endsWith(".apk")) continue;
+            if (npu > 0 && names[i].endsWith("-V" + npu + ".apk")) return i;
+            if (!names[i].matches(".*-V\\d+\\.apk")) plain = i;
+        }
+        return plain;
     }
 
     private static void toast(GameActivity a, String s) {

@@ -222,4 +222,24 @@ const char *nvk_shader_source(uint32_t name);
 vk_image *fnvk_window_target(int *flip, int *rot, vk_image **depth, uint32_t *w, uint32_t *h);
 void fnvk_window_size(uint32_t *w, uint32_t *h);
 void fnvk_present_frame(void);
+void fnvk_window_same(void);  // after fnvk_window_next: nothing was drawn, the one put by is shown alone
+int fnvk_window_next(int place);  // the picture drawn is finished, shown as the place-th of this frame's; 0: there will be no other
+void fnvk_window_place(int place);  // of the last one drawn
+extern uint64_t fnvk_shown;  // frames the screen has shown since frame generation is on
+extern int fnvk_two_frames;
+void fnvk_steps(double ms[2]);
+int fnvk_window_faces(void);
+int fnvk_window_face(const fnvk_face *f);  // 1: the window is this
+int fnvk_window_from(vk_image *img);  // 1: the copy into the window is not to be drawn
+void fnvk_window_drawn(void);
+double fnvk_latency(void);  // ms from the giving of a generated frame to the screen
+uint32_t fnvk_images(void);
+double fnvk_lag(void);  // ms the giving of the pictures lies behind the GPU
+int fnvk_can_free(void);  // the screen may leave pictures out (not known before the first window: yes)
+void fnvk_frame_gen(int on, int hz, int free);  // from the next frame on: two pictures at once
+extern int fnvk_later;        // this frame's submit and present are left to fnvk_frame_out, on another thread
+void fnvk_frame_out(void);
+void fnvk_frame_take(void);
+void fnvk_frame_taken_out(void);
+int fnvk_window_shown(void);  // there is a window to show frames in
 void *fnvk_get_proc(const char *name);

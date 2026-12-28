@@ -21,6 +21,12 @@ void app_init(void) {
   GET(fps_limit, "fn_fps_limit");
   GET(app_background, "fn_app_background");
   GET(background_run, "fn_background_run");
+  GET(frame_gen, "fn_frame_gen");
+  GET(effects_still, "fn_effects_still");
+  GET(frame_gen_kind, "fn_frame_gen_kind");
+  GET(surface_over, "fn_surface_over");
+  GET(stat_generated, "fn_stat_generated");
+  GET(stat_shown, "fn_stat_shown");
   GET(game_volume, "fn_game_volume");
   GET(sound_bits, "fn_sound_bits");
   GET(sound_samples, "fn_sound_samples");

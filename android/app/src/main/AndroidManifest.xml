@@ -30,6 +30,9 @@
         android:extractNativeLibs="true"
         android:hardwareAccelerated="true">
 
+        <!-- the way to the NPU (fnsdl/npu/npu.c) -->
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+
         <activity
             android:name=".LauncherActivity"
             android:exported="true"

@@ -4,12 +4,14 @@
 //
 // Images keep GL's row order (row 0 = GL's bottom row), as in the GL-on-Vulkan renderer: offscreen targets need
 // no flip. Only the swapchain image (rows top-down) is drawn with a mirrored viewport and scissor.
+#include <math.h>
 #include <stdio.h>
 #include <time.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../../common/fncat.h"
+#include "../app.h"
 #include "../tex/astc.h"
 #include "../vk/vk_debug.h"
 #include "../vk/vk_shader.h"
@@ -454,10 +456,14 @@ void nvk_clear_color(float r, float g, float b, float a) {
   S.clear[0] = r, S.clear[1] = g, S.clear[2] = b, S.clear[3] = a;
 }
 
+static void fg_clear(uint32_t fbo, const float rgba[4], uint32_t what, float d, uint32_t s);  // nvk_fg.h
+static void fg_break(const char *why);
+
 // Clear of the target `fbo` (the bound one for glClear). An open pass on it clears in place; else the images
 // keep the clear and the next pass loads it as CLEAR (no extra pass for clear-then-draw).
 static void clear_target(uint32_t fbo, const float rgba[4], int color0, int color1, int depth, int stencil, float dv,
                          uint32_t sv) {
+  fg_clear(fbo, rgba, (color0 ? 1 : 0) | (color1 ? 2 : 0) | (depth ? 4 : 0) | (stencil ? 8 : 0), dv, sv);
   if (H.on && fbo == H.fbo) hoist_leave();
   nvk_targets t;
   nvk_targets_of(fbo, &t);
@@ -749,6 +755,8 @@ typedef struct nvk_pso {
   int scissor;
   pipe_entry *pipes;
   size_t npipes;
+  char vs[40], fs[40];  // the shaders' names (the sprite dump)
+  unsigned is;          // what frame generation asks of them at each draw (nvk_fg.h, FG_IS_*)
 } nvk_pso;
 
 static const VkBlendOp blend_ops[5] = {VK_BLEND_OP_ADD, VK_BLEND_OP_SUBTRACT, VK_BLEND_OP_REVERSE_SUBTRACT,
@@ -777,6 +785,7 @@ typedef struct {
 } vec;
 
 static void *(*fetch_shader)(void *gi, const void *name, uint32_t type, int flag);
+static unsigned fg_kind_of(const nvk_pso *p);  // nvk_fg.h
 
 // createPipelineStateObject(spec) -> unique_ptr<PipelineStateObject>: the game's object (bindBindings reads its
 // binding list) with our pipeline data behind PSO_NVK
@@ -788,6 +797,8 @@ void nvk_t_createPipelineStateObject_c(void *gi, const uint8_t *spec, void **ret
   const uint8_t *fsh = fetch_shader(gi, spec + PSS_FS_NAME, 0x8b30, !(flags & 1));
   nvk_pso *p = calloc(1, sizeof *p);
   p->prog = program_get(vsh ? F32(vsh, SHADER_ID) : 0, fsh ? F32(fsh, SHADER_ID) : 0);
+  snprintf(p->vs, sizeof p->vs, "%s", (const char *)FP(spec, PSS_VS_NAME));
+  snprintf(p->fs, sizeof p->fs, "%s", (const char *)FP(spec, PSS_FS_NAME));
   const vec *bind = (const vec *)(spec + PSS_BINDINGS);
   size_t nb = ((char *)bind->e - (char *)bind->b) / 16;
   p->nbind = nb > MAXB ? MAXB : (int)nb;
@@ -820,6 +831,7 @@ void nvk_t_createPipelineStateObject_c(void *gi, const uint8_t *spec, void **ret
   }
   p->stride = off;
   p->instanced = (flags >> 2) & 1;
+  p->is = fg_kind_of(p);
   uint8_t topo = spec[PSS_TOPOLOGY] < 5 ? spec[PSS_TOPOLOGY] : 1;
   p->topo = topologies[topo];
   const uint8_t *bl = spec + PSS_BLEND;
@@ -859,7 +871,7 @@ void nvk_t_createPipelineStateObject_c(void *gi, const uint8_t *spec, void **ret
 }
 
 // ---------------------------------------------------------------- bound state
-static struct {
+typedef struct {
   void *pso;             // PipelineStateObjectOpenGL*
   nvk_pso *p;
   const uint8_t *ds;     // DepthStencilState*
@@ -869,7 +881,8 @@ static struct {
   uint32_t tex[MAXB];    // nvk_tex name
   uint32_t samp[MAXB];   // sampler name
   uint32_t texel[MAXB];  // VideoBuffer name (texel buffer)
-} B;
+} bound;
+static bound B;
 
 static void v_bindPipelineState(void *gi, void *pso) {
   if (FP(gi, GI_CUR_PSO) == pso) return;
@@ -1148,6 +1161,8 @@ static struct {
 } D, Dlast;
 static VkPipelineLayout dlast_layout;
 
+static int fg_uniform(int i, VkDescriptorBufferInfo *out);  // nvk_fg.h: a draw that is run again
+static int fg_is_playing(void);
 static void write_descriptors(nvk_pso *p) {
   program *g = p->prog;
   int nres = g->sp.nres;
@@ -1176,6 +1191,7 @@ static void write_descriptors(nvk_pso *p) {
     switch (g->sp.res[r].kind) {
       case FNVK_RES_UBO: {
         nvk_buf *b = nvk_buf_get(B.ubo[i]);
+        if (fg_uniform(i, &D.buf[r])) break;
         if (b && b->cur.buf) D.buf[r] = (VkDescriptorBufferInfo){b->cur.buf, b->cur.off, b->size ? b->size : 256};
         break;
       }
@@ -1262,6 +1278,75 @@ static void trace_draw(const char *kind, uint32_t count) {
   nvk_trace("draw %s", line);
 }
 
+// ---------------------------------------------------------------- the sprite dump (proot: tools/sprite-pairs.py)
+// NVK_SPRITE_DUMP=<file>,<first game tick>,<frames>: every draw of some frames in a row with its vertices, as the game gave them
+static struct {
+  FILE *f;
+  int read, first, frames, on;
+  char path[256];
+} sd;
+typedef struct {
+  char magic[8];  // DRAW; FRAM: a frame ends (count: the game's tick)
+  uint32_t kind, count, first, instances, fbo, stride, nattr, w, h, blend, tex, vbytes, ibytes, ubytes, scissor[4];
+  char vs[40], fs[40];
+} sd_head;
+
+static void sd_draw(int kind, void *vbo, void *ibo, uint32_t count, uint32_t first, uint32_t instances) {
+  nvk_pso *p = B.p;
+  nvk_buf *v = vbo ? nvk_buf_get(F32(vbo, VB_NAME)) : NULL, *x = ibo ? nvk_buf_get(F32(ibo, VB_NAME)) : NULL;
+  if (!sd.on || !p) return;
+  nvk_targets t;
+  nvk_targets_of(S.fbo, &t);
+  sd_head h = {.magic = "DRAW", .kind = (uint32_t)kind, .count = count, .first = first, .instances = instances, .fbo = S.fbo,
+               .stride = p->stride, .nattr = p->nattr, .w = t.w, .h = t.h, .blend = p->blend.blendEnable};
+  if (S.scissor_on) h.scissor[0] = S.sx, h.scissor[1] = S.sy, h.scissor[2] = S.sw, h.scissor[3] = S.sh;
+  memcpy(h.vs, p->vs, sizeof h.vs);
+  memcpy(h.fs, p->fs, sizeof h.fs);
+  const uint8_t *u = NULL;
+  for (int i = 0; i < p->nbind; i++) {
+    if (!h.tex) h.tex = B.tex[i];
+    if (B.ubo[i] && p->slot[i] >= 0 && !u && p->prog->sp.res[p->slot[i]].name[0] == 'v') {  // vsConstants
+      nvk_buf *b = nvk_buf_get(B.ubo[i]);
+      if (b && b->cur.ptr) u = b->cur.ptr, h.ubytes = 64;
+    }
+  }
+  const uint32_t *ix = x && x->cur.ptr ? (const uint32_t *)x->cur.ptr + first : NULL;
+  uint32_t from = first, n = count;
+  if (kind == 1) {
+    uint32_t lo = ~0u, hi = 0;
+    for (uint32_t i = 0; ix && i < count; i++) lo = ix[i] < lo ? ix[i] : lo, hi = ix[i] > hi ? ix[i] : hi;
+    from = lo, n = ix && count ? hi - lo + 1 : 0;
+    h.first = lo;
+    h.ibytes = ix ? count * 4 : 0;
+  } else if (kind == 2) from = 0, n = instances;
+  h.vbytes = v && v->cur.ptr && p->nattr ? n * p->stride : 0;
+  fwrite(&h, sizeof h, 1, sd.f);
+  if (h.ubytes) fwrite(u, 1, h.ubytes, sd.f);
+  if (h.vbytes) fwrite(v->cur.ptr + (size_t)from * p->stride, 1, h.vbytes, sd.f);
+  if (h.ibytes) fwrite(ix, 1, h.ibytes, sd.f);
+}
+
+static void sd_frame(void) {
+  if (!sd.read) {
+    sd.read = 1;
+    const char *e = getenv("NVK_SPRITE_DUMP");
+    if (e && sscanf(e, "%255[^,],%d,%d", sd.path, &sd.first, &sd.frames) != 3) sd.frames = 0;
+  }
+  if (sd.frames <= 0) return;
+  uint32_t tick = app.game_ticks ? (uint32_t)app.game_ticks() : 0;
+  if (sd.on) {
+    sd_head h = {.magic = "FRAM", .count = tick};
+    fwrite(&h, sizeof h, 1, sd.f);
+    if (--sd.frames == 0) {
+      fclose(sd.f);
+      sd.on = 0;
+      nvk_log("sprites written: %s", sd.path);
+    }
+  } else if (tick >= (uint32_t)sd.first && (sd.f = fopen(sd.path, "wb"))) {
+    sd.on = 1;
+  }
+}
+
 // ---------------------------------------------------------------- draws
 static void (*bind_bindings)(void *gi, const void *bindings);
 static uint64_t draws;
@@ -1300,10 +1385,101 @@ static uint64_t skipped[6];
 static const char *const skip_names[6] = {"no PSO", "program failed", "no pass", "no pipeline", "no vertex buffer",
                                           "no index buffer"};
 
+// The vertices and indices bound last, and where (another command buffer has none)
+static struct {
+  VkCommandBuffer cb;
+  uint64_t epoch, serial;
+  VkBuffer vb, ib;
+  VkDeviceSize vb_off, ib_off;
+} V;
+
+#include "nvk_tape.h"
+static int tape_may;  // the draw that is set up may be written down instead of called (v_drawIndexed)
+static uint32_t tape_n;
+static VkDescriptorImageInfo tape_img[MAXB];
+static uint32_t tape_at[MAXB];
+
+// The draw before, when it left everything set: most of a crowd (6000 draws of 7000 in a battle) differ from it by one atlas
+static struct {
+  nvk_pso *p;  // NULL: nothing to go on from
+  const uint8_t *ds;
+  VkPipeline pipe;
+  uint64_t pass, epoch;
+  int mask[2];
+  uint32_t samp[MAXB];
+} Q;
+
+// Only the pictures that changed are bound. 2: they are in tape_img, not bound yet. 0: the whole way. In the same open pass no picture has left the shaders' layout
+// (that ends the pass), so only those that come new are looked at.
+static int draw_setup_again(void) {
+  nvk_pso *p = B.p;
+  if (Q.p != p || !p || !S.open || (H.on && S.fbo == H.fbo) || S.pass_fbo != S.fbo || S.pass != Q.pass || S.epoch != Q.epoch || S.epoch != vk_cmd_epoch ||
+      !dlast_valid || S.pipe != Q.pipe || B.ds != Q.ds || S.mask[0] != Q.mask[0] || S.mask[1] != Q.mask[1]) return 0;
+  program *g = p->prog;
+  VkWriteDescriptorSet w[MAXB];
+  VkDescriptorImageInfo img[MAXB];
+  uint32_t n = 0;
+  for (int i = 0; i < p->nbind; i++) {
+    int r = p->slot[i];
+    if (r < 0) continue;
+    if (g->sp.res[r].kind == FNVK_RES_UBO) {
+      nvk_buf *b = nvk_buf_get(B.ubo[i]);
+      if (!b || b->cur.buf != Dlast.buf[r].buffer || b->cur.off != Dlast.buf[r].offset || (b->size ? b->size : 256) != Dlast.buf[r].range) return 0;
+      continue;
+    }
+    if (g->sp.res[r].kind != FNVK_RES_SAMPLER) return 0;
+    nvk_tex *t = nvk_tex_get(B.tex[i]);
+    if (!t || !t->img) return 0;
+    if (t->img->view == Dlast.img[r].imageView && B.samp[i] == Q.samp[i]) continue;
+    if (t->img->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL || t->img->pending || t->img->dirty || is_target(&S.t, t->img) ||
+        (H.on && is_target(&H.t, t->img))) return 0;  // a held pass must be ended before its picture is read
+    VkSampler sm = integer_format(t->img->format) ? nearest_sampler() : nvk_sampler_get(B.samp[i]);
+    if (!sm) sm = nearest_sampler();
+    img[n] = (VkDescriptorImageInfo){sm, t->img->view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    w[n] = (VkWriteDescriptorSet){VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    w[n].dstBinding = (uint32_t)r;
+    w[n].descriptorCount = 1;
+    w[n].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w[n].pImageInfo = &img[n];
+    n++;
+    t->img->sampled = S.pass;
+    Q.samp[i] = B.samp[i];
+  }
+  for (uint32_t i = 0; i < n; i++) Dlast.img[w[i].dstBinding] = img[i];
+  vks.descriptor_writes += n;
+  if (tape_may && !S.dyn_dirty && tape_on()) {
+    tape_n = n;
+    for (uint32_t i = 0; i < n; i++) tape_img[i] = img[i], tape_at[i] = w[i].dstBinding;
+    return 2;
+  }
+  if (n) vk.push_descriptors(vk_cmd(), VK_PIPELINE_BIND_POINT_GRAPHICS, g->layout, 0, n, w);
+  if (S.dyn_dirty) set_dynamic();
+  return 1;
+}
+
 // Everything a draw needs; 0 = skip it.
 static int draw_setup(void) {
   nvk_pso *p = B.p;
+  int again = vk.push_descriptors && !fg_is_playing();
+  int quick = again ? draw_setup_again() : 0;
+  if (quick) return quick;
+  Q.p = NULL;
+  tape.row = 0;
   if (!p) return skipped[0]++, 0;
+  if (!S.fbo) {
+    vk_image *whole = NULL;
+    if (!p->blend.blendEnable && strstr(p->fs, "simple") && (p->is & 4 /* the whole target: FG_IS_WHOLE */))
+      for (int i = 0; i < p->nbind && !whole; i++)
+        if (p->slot[i] >= 0 && p->prog->sp.res[p->slot[i]].kind == FNVK_RES_SAMPLER) {
+          nvk_tex *t = nvk_tex_get(B.tex[i]);
+          whole = t ? t->img : NULL;
+        }
+    if (whole && fnvk_window_from(whole)) {
+      nvk_end_pass();
+      return 0;
+    }
+    fnvk_window_drawn();
+  }
   if (!p->prog->ok) return skipped[1]++, 0;
   if (S.epoch != vk_cmd_epoch) {  // a new command buffer: nothing is bound in it
     S.epoch = vk_cmd_epoch;
@@ -1330,15 +1506,28 @@ static int draw_setup(void) {
   }
   if (S.dyn_dirty) set_dynamic();
   write_descriptors(p);
+  if (again) {
+    Q.p = p, Q.ds = B.ds, Q.pipe = S.pipe, Q.pass = S.pass, Q.epoch = S.epoch;
+    Q.mask[0] = S.mask[0], Q.mask[1] = S.mask[1];
+    memcpy(Q.samp, B.samp, sizeof Q.samp);
+  }
   return 1;
+}
+
+static VkCommandBuffer vertex_cb(void) {
+  VkCommandBuffer c = vk_cmd();
+  if (V.cb != c || V.epoch != vk_cmd_epoch || V.serial != vk_frame_serial) V.cb = c, V.epoch = vk_cmd_epoch, V.serial = vk_frame_serial, V.vb = V.ib = VK_NULL_HANDLE;
+  return c;
 }
 
 static int bind_vertex_buffer(nvk_pso *p, void *vbo) {
   if (!p->nattr) return 1;
   nvk_buf *b = vbo ? nvk_buf_get(F32(vbo, VB_NAME)) : NULL;
   if (!b || !b->cur.buf) return skipped[4]++, 0;
-  VkDeviceSize off = b->cur.off;
-  vkCmdBindVertexBuffers(vk_cmd(), 0, 1, &b->cur.buf, &off);
+  VkCommandBuffer c = vertex_cb();
+  if (V.vb == b->cur.buf && V.vb_off == b->cur.off) return 1;
+  V.vb = b->cur.buf, V.vb_off = b->cur.off;
+  vkCmdBindVertexBuffers(c, 0, 1, &V.vb, &V.vb_off);
   return 1;
 }
 
@@ -1348,12 +1537,24 @@ static void count_draw(void *gi) {
   pass_draws++;
 }
 
+#include "nvk_fg.h"
+
+static int fg_is_playing(void) { return fg.playing; }
+static int fg_uniform(int i, VkDescriptorBufferInfo *out) {
+  const fg_rec *r = fg.playing ? fg.rec : NULL;
+  for (int k = 0; r && k < r->nubo; k++)
+    if (r->ubo_at[k] == i) return *out = (VkDescriptorBufferInfo){r->ubo[k].buf, r->ubo[k].off, r->ubo[k].size}, 1;
+  return 0;
+}
+
 // Before a draw the ASTC atlas writes still on the encoders are put (tex/astc.c): a draw may sample any atlas. Their
 // uploads end the render pass; draw_setup starts it again.
 static void v_draw(void *gi, const void *bindings, void *vbo, uint32_t count, uint32_t first) {
   tex_astc_finish();
   bind_bindings(gi, bindings);
   trace_draw("draw", count);
+  sd_draw(0, vbo, NULL, count, first, 1);
+  fg_draw(FG_ARRAYS, vbo, NULL, count, first, 1, 0);
   if (!draw_setup() || !bind_vertex_buffer(B.p, vbo)) return;
   vkCmdDraw(vk_cmd(), count, 1, first, 0);
   count_draw(gi);
@@ -1363,11 +1564,35 @@ static void v_drawIndexed(void *gi, const void *bindings, void *vbo, void *ibo, 
   tex_astc_finish();
   bind_bindings(gi, bindings);
   trace_draw("indexed", count);
-  if (!draw_setup() || !bind_vertex_buffer(B.p, vbo)) return;
-  nvk_buf *ib = ibo ? nvk_buf_get(F32(ibo, VB_NAME)) : NULL;
+  sd_draw(1, vbo, ibo, count, first, 1);
+  fg_draw(FG_INDEXED, vbo, ibo, count, first, 1, 0);
+  nvk_buf *ib = ibo ? nvk_buf_get(F32(ibo, VB_NAME)) : NULL, *vb = vbo ? nvk_buf_get(F32(vbo, VB_NAME)) : NULL;
+  tape_may = ib && ib->cur.buf && vb && vb->cur.buf && V.cb && V.epoch == vk_cmd_epoch && V.serial == vk_frame_serial;
+  int how = draw_setup();
+  tape_may = 0;
+  if (how == 2) {
+    tape_begin(V.cb, B.p->prog->layout);
+    if (V.vb != vb->cur.buf || V.vb_off != vb->cur.off) {
+      V.vb = vb->cur.buf, V.vb_off = vb->cur.off;
+      tape_put(TAPE_VERTICES), tape_put((uint64_t)V.vb), tape_put(V.vb_off);
+    }
+    if (V.ib != ib->cur.buf || V.ib_off != ib->cur.off) {
+      V.ib = ib->cur.buf, V.ib_off = ib->cur.off;
+      tape_put(TAPE_INDICES), tape_put((uint64_t)V.ib), tape_put(V.ib_off);
+    }
+    tape_put(TAPE_DRAW | (uint64_t)tape_n << 4 | (uint64_t)count << 32), tape_put(first);
+    for (uint32_t i = 0; i < tape_n; i++) tape_put((uint64_t)tape_img[i].sampler), tape_put((uint64_t)tape_img[i].imageView), tape_put(tape_at[i]);
+    count_draw(gi);
+    return;
+  }
+  if (!how || !bind_vertex_buffer(B.p, vbo)) return;
   if (!ib || !ib->cur.buf) return (void)skipped[5]++;
-  vkCmdBindIndexBuffer(vk_cmd(), ib->cur.buf, ib->cur.off, VK_INDEX_TYPE_UINT32);
-  vkCmdDrawIndexed(vk_cmd(), count, 1, first, 0, 0);
+  VkCommandBuffer c = vertex_cb();
+  if (V.ib != ib->cur.buf || V.ib_off != ib->cur.off) {
+    V.ib = ib->cur.buf, V.ib_off = ib->cur.off;
+    vkCmdBindIndexBuffer(c, V.ib, V.ib_off, VK_INDEX_TYPE_UINT32);
+  }
+  vkCmdDrawIndexed(c, count, 1, first, 0, 0);
   count_draw(gi);
 }
 
@@ -1376,6 +1601,8 @@ static void v_drawInstanced(void *gi, const void *bindings, void *ibo, void *vbo
   tex_astc_finish();
   bind_bindings(gi, bindings);
   trace_draw("instanced", count * 1000 + instances);
+  sd_draw(2, vbo, NULL, count, first, instances);
+  fg_draw(FG_INSTANCED, vbo, NULL, count, first, instances, base);
   if (ibo) {
     static int told;
     if (!told++) nvk_log("indexed instanced draw: not supported by the game's GL path either");
@@ -1502,6 +1729,7 @@ int nvk_read_pixels(int x, int y, int w, int h, uint8_t *out) {
 
 // FramebufferOpenGL::copyTo(other): color 0, the whole size of this framebuffer's color 0
 static void v_fbCopyTo(void *fb, void *other) {
+  if (fg.phase >= 2) fg_break("a copy of a framebuffer");
   nvk_targets a, b;
   nvk_targets_of(F32(fb, FB_NAME), &a);
   nvk_targets_of(other ? F32(other, FB_NAME) : 0, &b);
@@ -1536,6 +1764,7 @@ static void v_fbCopyTo(void *fb, void *other) {
 
 // FramebufferOpenGL::blitTo(bitmap, dst x, dst y, src x, src y, w, h): glCopyTexSubImage2D from color 0
 static void v_fbBlitTo(void *fb, void *bm, int dx, int dy, int sx, int sy, int w, int h) {
+  if (fg.phase >= 2) fg_break("a copy from a framebuffer");
   nvk_targets a;
   nvk_targets_of(F32(fb, FB_NAME), &a);
   nvk_tex *t = nvk_bitmap_tex(bm);
@@ -1741,6 +1970,8 @@ static void report(double dt) {
 }
 
 void nvk_draw_frame_end(void) {
+  sd_frame();
+  fg_swap();
   static double start, last, traced, trace_at = -1;
   double now = ms_now() / 1e3;
   if (trace_at < 0) {

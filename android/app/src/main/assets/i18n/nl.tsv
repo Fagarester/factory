@@ -143,7 +143,6 @@ factorio.com не сообщил размер	factorio.com gaf de grootte niet o
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Trilling in toetsenbord-en-muismodus (Aanraken, Cursor)
 Ограничение FPS: 	FPS-limiet: 
 нет	geen
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Minder beelden — minder batterijverbruik, dezelfde spelsnelheid (UPS). 30 beelden — ongeveer een vijfde minder watt.
 Подключён геймпад «%s» — экранное управление скрыто	Gamepad „%s” verbonden — schermbesturing verborgen
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Toetsenbord of muis „%s” verbonden — schermbesturing verborgen
 Внешнее управление отключено — экранное управление снова на экране	Externe besturing losgekoppeld — schermbesturing is terug
@@ -1165,3 +1164,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Aangevinkte sturen
 Засчитано игрой, не отправлено: %d	Door het spel gegeven, niet verstuurd: %d
 Из твоего аккаунта Steam.	Van je Steam-account.
+Экран сейчас: %d Гц	Scherm nu: %d Hz
+Выключен	Uit
+Генератор кадров (Vulkan)	Framegenerator (Vulkan)
+Нативный ×2	Origineel ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	Beste beeld: het beeld wordt opnieuw getekend. De zwaarste.
+Ещё ×2: до 240 FPS	Nog ×2: tot 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Voegt lichte beelden toe. Het scherm neemt wat het kan.
+Дым, огонь и взрывы без генерации	Rook, vuur en explosies niet genereren
+Кровь и ошмётки без генерации	Bloed en resten niet genereren
+Меньше нагрузка в боях.	Minder belasting in gevechten.
+Облегчённый ×2	Licht ×2
+Стандартный ×2	Standaard ×2
+Нейросеть (NPU) ×2	Neuraal (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Proef: een neuraal netwerk vindt zelf de beweging uit twee beelden. Is de NPU te traag, dan werkt de lichte.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	De lichtste: de camera wordt vloeiend. Bewegende dingen lijken licht dubbel.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Alles beweegt vloeiend: de camera en de dingen. Randen zijn in beweging iets zacht.
+Нужен рендер Vulkan.	Vereist de Vulkan-renderer.

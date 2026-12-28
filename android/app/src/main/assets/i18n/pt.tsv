@@ -143,7 +143,6 @@ factorio.com не сообщил размер	factorio.com não informou o taman
 Вибрация в режиме клавиатуры и мыши (Тач, Курсор)	Vibração no modo teclado e mouse (Toque, Cursor)
 Ограничение FPS: 	Limite de FPS: 
 нет	nenhum
-Меньше кадров — меньше расход батареи, скорость игры (UPS) та же. 30 кадров — примерно на пятую часть меньше ватт.	Menos quadros — menos gasto de bateria, a mesma velocidade de jogo (UPS). 30 quadros — cerca de um quinto a menos de watts.
 Подключён геймпад «%s» — экранное управление скрыто	Controle «%s» conectado — controles na tela ocultos
 Подключены клавиатура или мышь «%s» — экранное управление скрыто	Teclado ou mouse «%s» conectado — controles na tela ocultos
 Внешнее управление отключено — экранное управление снова на экране	Controles externos desconectados — os controles na tela voltaram
@@ -1165,3 +1164,20 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Отправить отмеченные	Enviar as marcadas
 Засчитано игрой, не отправлено: %d	Concedidas pelo jogo, não enviadas: %d
 Из твоего аккаунта Steam.	Da sua conta Steam.
+Экран сейчас: %d Гц	Tela agora: %d Hz
+Выключен	Desligado
+Генератор кадров (Vulkan)	Gerador de quadros (Vulkan)
+Нативный ×2	Nativo ×2
+Лучшая картинка: кадр рисуется заново. Самый тяжёлый.	Melhor imagem: o quadro é desenhado de novo. O mais pesado.
+Ещё ×2: до 240 FPS	Mais ×2: até 240 FPS
+Добавляет облегчённые кадры. Экран берёт сколько может.	Adiciona quadros leves. A tela pega quantos consegue.
+Дым, огонь и взрывы без генерации	Fumaça, fogo e explosões sem geração
+Кровь и ошмётки без генерации	Sangue e restos sem geração
+Меньше нагрузка в боях.	Menos carga em batalhas.
+Облегчённый ×2	Leve ×2
+Стандартный ×2	Padrão ×2
+Нейросеть (NPU) ×2	Neural (NPU) ×2
+Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Em teste: uma rede neural encontra sozinha o movimento entre dois quadros. Se a NPU for lenta demais, funciona o leve.
+Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	O mais leve: a câmera fica fluida. Objetos em movimento ficam levemente duplicados.
+Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Tudo se move com fluidez: a câmera e os objetos. As bordas ficam um pouco suaves em movimento.
+Нужен рендер Vulkan.	Requer o renderizador Vulkan.

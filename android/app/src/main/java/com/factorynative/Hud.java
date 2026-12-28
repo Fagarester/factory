@@ -309,13 +309,27 @@ final class Hud {
         }
     };
 
+    private int madeLast, seenLast;
+    private long madeAt;
+
     private void update() {
         try {
             GameActivity.nativeStats(stats);
         } catch (UnsatisfiedLinkError e) {
             return;
         }
-        fpsT.setText(String.format(Locale.ROOT, "FPS %2.0f", stats[0]));
+        // the game's frames, and with those made between them (nvk_fg.h)
+        long now = android.os.SystemClock.uptimeMillis();
+        int made = GameActivity.nativeGenerated();
+        int seen = GameActivity.nativeShown();
+        float more = madeAt > 0 && now > madeAt ? (made - madeLast) * 1000f / (now - madeAt) : 0, all = stats[0] + more;
+        if (seen != 0 && now > madeAt) all = (seen - seenLast) * 1000f / (now - madeAt);  // what the screen has shown of them
+        madeLast = made;
+        seenLast = seen;
+        madeAt = now;
+        int limit = act.getSharedPreferences("game", android.content.Context.MODE_PRIVATE).getInt("fpsLimit", 0);
+        String fps = String.format(Locale.ROOT, "FPS %2.0f", stats[0]) + (limit > 0 ? "/" + limit : "");  // held by the player's own limit
+        fpsT.setText(more >= 1 ? fps + String.format(Locale.ROOT, "→%.0f", all) : fps);
         upsT.setText(String.format(Locale.ROOT, "UPS %2.0f", stats[1]));
         if (itemOn(2)) wattT.setText(dev.batteryWatts());
         if (ramOn) ramLoad.setText(ramText != null ? ramText : "RAM –");
