@@ -1826,7 +1826,29 @@ public class GameActivity extends SDLActivity {
 
     /** The frame generator: the Vulkan renderer makes one more between two of the game's (fnsdl/nvk/nvk_fg.h). */
     private boolean frameGen() {
-        return launcherPrefs().getBoolean("vulkan", false) && gamePrefs().getBoolean("frameGen", false);
+        return vulkanRuns() && gamePrefs().getBoolean("frameGen", false);
+    }
+
+    private Boolean vulkanRuns;  // known once the game has said it (vk-status.txt)
+
+    /** Whether the game draws with Vulkan now; the choice in the menu is for its next start. */
+    private boolean vulkanRuns() {
+        if (vulkanRuns == null) vulkanRuns = GraphicsPage.vulkanNow();
+        String asked = startedWith("FN_RENDERER");
+        return vulkanRuns != null ? vulkanRuns : asked != null && !asked.equals("gles");
+    }
+
+    private Runnable framesRefresh;
+
+    /** The frame generator is grey and cannot be touched while the game does not draw with Vulkan. */
+    void framesRefresh() {
+        if (framesRefresh != null) framesRefresh.run();
+    }
+
+    private static void enableAll(View v, boolean on) {
+        v.setEnabled(on);
+        if (v instanceof android.view.ViewGroup)
+            for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) enableAll(((android.view.ViewGroup) v).getChildAt(i), on);
     }
 
     /** This chip's NPU has a network of the generator, and this APK has its files (one for each version of the NPU: Updates.pick). */
@@ -1888,6 +1910,9 @@ public class GameActivity extends SDLActivity {
         TextView genHead = menuNote(Tr.t("Генератор кадров (Vulkan)"));
         genHead.setTextSize(15);
         limits.addView(genHead, fl);
+        TextView needs = menuNote("");  // why it is grey, and what to do
+        needs.setTextColor(0xFFFF9F1C);
+        limits.addView(needs);
         LinearLayout nativeBox = new LinearLayout(this);
         nativeBox.setOrientation(LinearLayout.VERTICAL);
         nativeBox.setPadding(dp(24), 0, 0, dp(4));
@@ -1960,7 +1985,17 @@ public class GameActivity extends SDLActivity {
         nativeBox.setVisibility(genNow == 0 ? View.VISIBLE : View.GONE);
         npuBox.setVisibility(genNow == 4 ? View.VISIBLE : View.GONE);
         limits.addView(gen, fl);
-        if (!launcherPrefs().getBoolean("vulkan", false)) limits.addView(menuNote(Tr.t("Нужен рендер Vulkan.")));
+        framesRefresh = () -> {
+            boolean on = vulkanRuns(), chosen = launcherPrefs().getBoolean("vulkan", false), asked = startedWith("FN_RENDERER") != null && !"gles".equals(startedWith("FN_RENDERER"));
+            enableAll(gen, on);
+            blood.setEnabled(on && still.isChecked());
+            dimOff(on, genHead, gen);
+            needs.setVisibility(on ? View.GONE : View.VISIBLE);
+            needs.setText(!chosen ? Tr.t("Нужен рендер Vulkan: выберите его ниже и перезапустите игру.")
+                    : asked ? Tr.t("Vulkan не запустился, поэтому генератор не работает. Причина — ниже, у рендера.")
+                    : Tr.t("Vulkan выбран. Генератор станет доступен после перезапуска игры."));
+        };
+        framesRefresh.run();
         genScreen = menuNote("");
         limits.addView(genScreen);
         limits.addView(fpsText, fl);

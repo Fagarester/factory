@@ -236,6 +236,16 @@ final class GraphicsPage {
         return dir != null ? dir : "system";
     }
 
+    /** Whether this start draws with Vulkan: from its vk-status.txt; null: not written yet. */
+    static Boolean vulkanNow() {
+        try {
+            String said = new String(java.nio.file.Files.readAllBytes(Dirs.work("vk-status.txt").toPath()), "UTF-8").trim();
+            return said.isEmpty() ? null : (Boolean) said.startsWith("vulkan");  // empty: just being written
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** "Сейчас работает: …" from this start's vk-status.txt (libfnsdl vk_window.c write_status), or "". */
     private String runningNow() {
         java.io.File f = Dirs.work("vk-status.txt");
@@ -454,6 +464,7 @@ final class GraphicsPage {
         // shows); without it (not Vulkan now) the start's own setting
         Runnable mark = () -> {
             fmtRefresh.run();
+            a.framesRefresh();
             String now = runningNow();
             running.setText(now);
             running.setVisibility(now.isEmpty() ? View.GONE : View.VISIBLE);

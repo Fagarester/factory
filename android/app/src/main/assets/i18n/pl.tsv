@@ -1180,4 +1180,6 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Próbny: sieć neuronowa sama znajduje ruch na podstawie dwóch klatek. Jeśli NPU nie nadąża, działa lekki.
 Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	Najlżejszy: płynna staje się kamera. Ruchome przedmioty lekko się dwoją.
 Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Wszystko porusza się płynnie: kamera i przedmioty. Krawędzie w ruchu są lekko miękkie.
-Нужен рендер Vulkan.	Wymaga renderera Vulkan.
+Нужен рендер Vulkan: выберите его ниже и перезапустите игру.	Wymaga renderera Vulkan: wybierz go poniżej i uruchom grę ponownie.
+Vulkan не запустился, поэтому генератор не работает. Причина — ниже, у рендера.	Vulkan się nie uruchomił, więc generator nie działa. Przyczyna jest poniżej, przy rendererze.
+Vulkan выбран. Генератор станет доступен после перезапуска игры.	Vulkan jest wybrany. Generator będzie dostępny po ponownym uruchomieniu gry.

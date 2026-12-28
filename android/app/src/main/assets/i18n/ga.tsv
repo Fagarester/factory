@@ -1180,4 +1180,6 @@ Factorio занимает около 2,4 ГБ, со Space Age — около 7,7
 Пробный: нейросеть сама находит движение по двум кадрам. Не успевает NPU — работает облегчённый.	Trialach: aimsíonn líonra néarach an ghluaiseacht féin ó dhá fhráma. Má tá an NPU rómhall, oibríonn an ceann éadrom.
 Самый лёгкий: плавной становится камера. Предметы в движении слегка двоятся.	An ceann is éadroime: éiríonn an ceamara réidh. Tá cuma bheagán dúbailte ar rudaí atá ag gluaiseacht.
 Плавно движется всё: и камера, и предметы. Края в движении слегка смазаны.	Gluaiseann gach rud go réidh: an ceamara agus na rudaí. Bíonn imill beagán bog agus iad ag gluaiseacht.
-Нужен рендер Vulkan.	Teastaíonn an rindreálaí Vulkan.
+Нужен рендер Vulkan: выберите его ниже и перезапустите игру.	Teastaíonn an rindreálaí Vulkan: roghnaigh thíos é agus atosaigh an cluiche.
+Vulkan не запустился, поэтому генератор не работает. Причина — ниже, у рендера.	Níor thosaigh Vulkan, mar sin ní oibríonn an gineadóir. Tá an chúis thíos, in aice leis an rindreálaí.
+Vulkan выбран. Генератор станет доступен после перезапуска игры.	Tá Vulkan roghnaithe. Beidh an gineadóir ar fáil tar éis an cluiche a atosú.
